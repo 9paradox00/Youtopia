@@ -1,0 +1,65 @@
+package io.github.smarttubemobile.data
+
+import android.util.Log
+import com.liskovsoft.mediaserviceinterfaces.ServiceManager
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Where to get a video from.
+ *
+ * The core asks YouTube on behalf of one of YouTube's own apps (a TV, a browser and so on), here called a client. To
+ * some of them YouTube offers only SABR, a protocol of its own that Media3 can't play, so this goes through the
+ * clients until one gets something else. The core goes on with the client that worked.
+ */
+class StreamRepository(private val service: ServiceManager) {
+    /** @throws AppException with [AppError.VideoUnavailable] if YouTube refuses to play it */
+    suspend fun streams(videoId: String): VideoStreams {
+        var progressive: VideoStreams? = null
+        repeat(CLIENTS) {
+            val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitCore()
+            // By now the core has gone through all the clients itself.
+            if (info == null || info.isUnplayable || !info.containsMedia()) {
+                throw AppException(AppError.VideoUnavailable(info?.playabilityReason?.takeIf { it.isNotBlank() }))
+            }
+
+            val source = withContext(Dispatchers.IO) { info.toSource() }
+            Log.d(TAG, "Client ${info.clientInfo?.clientName}: ${source?.javaClass?.simpleName ?: "nothing to play"}")
+            if (source != null) {
+                val streams = VideoStreams(source, info.isLive)
+                // A single file is 360p at most, another client may do better.
+                if (source !is StreamSource.Progressive) return streams
+                if (progressive == null) progressive = streams
+            }
+            switchClient(renewOnly = false)
+        }
+        return progressive ?: throw AppException(AppError.VideoUnavailable(null))
+    }
+
+    /**
+     * For when YouTube stops giving the streams away.
+     *
+     * @param renewOnly whether they have played before: then new ones from the same client may do
+     */
+    suspend fun switchClient(renewOnly: Boolean) = withContext(Dispatchers.IO) {
+        if (renewOnly) service.switchNextClient() else service.switchNextClientNow()
+    }
+
+    private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
+        // For a stream that is on now the core makes a manifest that changes, which only Media3 itself can reload.
+        isLive && containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
+        isLive && containsDashUrl() -> StreamSource.DashUrl(dashManifestUrl)
+        isLive -> null
+        containsDashFormats() -> StreamSource.DashManifest(createMpdStream().use { it.readBytes() })
+        containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
+        containsUrlFormats() -> createUrlList()?.firstOrNull()?.let(StreamSource::Progressive)
+        else -> null
+    }
+
+    private companion object {
+        const val TAG = "Streams"
+        /** That's how many the core has. */
+        const val CLIENTS = 11
+    }
+}

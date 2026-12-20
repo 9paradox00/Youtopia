@@ -1,0 +1,61 @@
+package io.github.smarttubemobile.data
+
+import kotlinx.serialization.Serializable
+
+/** A video as it's shown in a feed: enough to show it on its own screen before anything else is loaded. */
+@Serializable
+data class Video(
+    val id: String,
+    val title: String,
+    val author: String? = null,
+    /** Like "Channel • 1.2M views • 3 days ago", as YouTube puts it. */
+    val subtitle: String? = null,
+    val thumbnailUrl: String? = null,
+    /** The duration as a rule, or another short note over the thumbnail. */
+    val badge: String? = null,
+    val isLive: Boolean = false,
+    val isShorts: Boolean = false,
+    /** How much of it has been watched, from 0 to 1, null if none. */
+    val progress: Float? = null,
+)
+
+/**
+ * Videos under one title. YouTube gives them out page by page.
+ *
+ * @property title null for the first group of a feed as a rule
+ * @property next the next page of the same group, null if this one is the last
+ */
+class FeedGroup(
+    val title: String?,
+    val videos: List<Video>,
+    val next: (suspend () -> FeedGroup?)?,
+)
+
+/** Where the player gets a video from. */
+sealed interface StreamSource {
+    /** A manifest the core has put together from the formats YouTube listed. */
+    class DashManifest(val xml: ByteArray) : StreamSource
+    class DashUrl(val url: String) : StreamSource
+    class Hls(val url: String) : StreamSource
+    /** A single file with both picture and sound, 360p as a rule. */
+    class Progressive(val url: String) : StreamSource
+}
+
+class VideoStreams(val source: StreamSource, val isLive: Boolean)
+
+/** A part of a video to skip, as marked by SponsorBlock users. */
+data class SkipSegment(val startMs: Long, val endMs: Long, val category: SkipCategory)
+
+/**
+ * What to skip: what SmartTube skips by default. Left out are "filler" (it's the author's content after all) and
+ * "poi_highlight" (a point, not a part).
+ */
+enum class SkipCategory(val id: String) {
+    Sponsor("sponsor"),
+    SelfPromotion("selfpromo"),
+    Interaction("interaction"),
+    Intro("intro"),
+    Outro("outro"),
+    Preview("preview"),
+    NonMusic("music_offtopic"),
+}
