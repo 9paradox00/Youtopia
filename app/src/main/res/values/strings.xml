@@ -4,6 +4,21 @@
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="remove">Remove</string>
+    <string name="retry">Try again</string>
+
+    <string name="home">Home</string>
+    <string name="subscriptions">Subscriptions</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Search YouTube</string>
+    <string name="clear">Clear</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="live">LIVE</string>
+    <string name="feed_empty">YouTube hasn\'t returned any videos.</string>
+    <string name="feed_error">Couldn\'t load videos.</string>
+    <string name="feed_network_error">No connection to YouTube. Check your internet.</string>
+    <string name="guest_hint">Sign in to see recommendations and subscriptions. Search works without an account.</string>
+    <string name="sign_in_action">Sign in</string>
+    <string name="no_player_yet">Playback comes in the next step</string>
 
     <string name="account">Account</string>
     <string name="not_signed_in">You\'re not signed in</string>

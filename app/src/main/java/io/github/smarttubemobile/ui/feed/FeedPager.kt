@@ -31,6 +31,8 @@ sealed interface FeedStatus {
 data class FeedState(
     val sections: List<FeedSection> = emptyList(),
     val status: FeedStatus = FeedStatus.Initial,
+    /** Changes when other videos come in place of the old ones, rather than after them. */
+    val generation: Int = 0,
 )
 
 /**
@@ -54,7 +56,7 @@ class FeedPager(private val scope: CoroutineScope) {
     /** Drops what's there and loads a new feed. */
     fun load(source: () -> Flow<List<FeedGroup>>) {
         this.source = source
-        _state.value = FeedState()
+        _state.update { FeedState(generation = it.generation + 1) }
         refresh()
     }
 
@@ -63,9 +65,10 @@ class FeedPager(private val scope: CoroutineScope) {
         continuations.clear()
         seen.clear()
         var sections = emptyList<FeedSection>()
+        val generation = _state.value.generation + 1
         source().collect { groups ->
             sections = sections + groups.mapNotNull(::addGroup)
-            if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading)
+            if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation)
         }
         // With a single group its next pages belong right under it.
         lastSectionIsOpen = sections.size == 1 && continuations.size == 1

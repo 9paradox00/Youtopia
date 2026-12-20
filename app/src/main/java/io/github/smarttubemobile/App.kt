@@ -4,6 +4,7 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.network.NetworkFetcher
 import coil3.request.crossfade
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
@@ -24,6 +25,7 @@ class App : Application(), SingletonImageLoader.Factory {
         GlobalPreferences.instance(this)
     }
 
+    @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components { add(NetworkFetcher.Factory(networkClient = { UrlConnectionNetworkClient() })) }

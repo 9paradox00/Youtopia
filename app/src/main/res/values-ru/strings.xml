@@ -3,6 +3,21 @@
     <string name="back">Назад</string>
     <string name="cancel">Отмена</string>
     <string name="remove">Удалить</string>
+    <string name="retry">Повторить</string>
+
+    <string name="home">Главная</string>
+    <string name="subscriptions">Подписки</string>
+    <string name="search">Поиск</string>
+    <string name="search_hint">Поиск на YouTube</string>
+    <string name="clear">Очистить</string>
+    <string name="nothing_found">Ничего не найдено</string>
+    <string name="live">В ЭФИРЕ</string>
+    <string name="feed_empty">YouTube не прислал ни одного видео.</string>
+    <string name="feed_error">Не удалось загрузить видео.</string>
+    <string name="feed_network_error">Нет связи с YouTube. Проверьте интернет.</string>
+    <string name="guest_hint">Войдите, чтобы видеть рекомендации и подписки. Поиск работает и без аккаунта.</string>
+    <string name="sign_in_action">Войти</string>
+    <string name="no_player_yet">Воспроизведение появится на следующем шаге</string>
 
     <string name="account">Аккаунт</string>
     <string name="not_signed_in">Вы не вошли в аккаунт</string>
