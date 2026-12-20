@@ -19,7 +19,7 @@ git clone --recurse-submodules <адрес репозитория>
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Проверка поиска на настоящем YouTube (по умолчанию тест пропускается):
+Проверки на настоящем YouTube: лента, поиск, вход (по умолчанию они пропускаются):
 
 ```bash
 ./gradlew :app:testDebugUnitTest -PliveTests
