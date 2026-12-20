@@ -6,9 +6,9 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -16,8 +16,8 @@ import androidx.compose.ui.test.performTextInput
 import io.github.smarttubemobile.App
 import io.github.smarttubemobile.MainActivity
 import io.github.smarttubemobile.R
-import org.junit.Assert.assertTrue
 import io.github.smarttubemobile.data.assumeLiveTests
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

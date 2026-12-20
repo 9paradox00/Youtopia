@@ -1,0 +1,167 @@
+package io.github.smarttubemobile.playback
+
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.manifest.DashManifest
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.CompositeMediaSource
+import androidx.media3.exoplayer.source.ForwardingTimeline
+import androidx.media3.exoplayer.source.MediaPeriod
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.Allocator
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import io.github.smarttubemobile.data.AppException
+import io.github.smarttubemobile.data.StreamRepository
+import io.github.smarttubemobile.data.StreamSource
+import io.github.smarttubemobile.data.toAppError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/** What's learnt about a video once its streams are found. */
+class ResolvedVideo(
+    val isLive: Boolean,
+    /** The core marks the sound in the author's own language like "en (original)"; null if it isn't dubbed. */
+    val originalAudioLanguage: String?,
+)
+
+/**
+ * Plays [VideoItems]: looks up the streams of each once the player gets to it. Meanwhile the player is buffering, and
+ * if they can't be found, it fails with an [AppException] among the causes.
+ *
+ * @param scope where to look them up, on the main thread
+ * @param onResolved called on the main thread once they're found, before the player gets them
+ */
+@OptIn(UnstableApi::class)
+class YouTubeMediaSourceFactory(
+    private val streams: StreamRepository,
+    private val scope: CoroutineScope,
+    http: DataSource.Factory,
+    private val onResolved: (MediaItem, ResolvedVideo) -> Unit,
+) : MediaSource.Factory {
+    private val dash = DashMediaSource.Factory(http)
+    private val hls = HlsMediaSource.Factory(http)
+    private val progressive = ProgressiveMediaSource.Factory(http)
+    private val factories = listOf(dash, hls, progressive)
+
+    override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider) = apply {
+        factories.forEach { it.setDrmSessionManagerProvider(provider) }
+    }
+
+    override fun setLoadErrorHandlingPolicy(policy: LoadErrorHandlingPolicy) = apply {
+        factories.forEach { it.setLoadErrorHandlingPolicy(policy) }
+    }
+
+    override fun getSupportedTypes(): IntArray = intArrayOf(C.CONTENT_TYPE_DASH, C.CONTENT_TYPE_HLS, C.CONTENT_TYPE_OTHER)
+
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+        require(VideoItems.isVideo(mediaItem)) { "Not a video of this app" }
+        return ResolvingMediaSource(mediaItem)
+    }
+
+    /** Looks up the streams, then plays them through one of the factories. */
+    private inner class ResolvingMediaSource(private val item: MediaItem) : CompositeMediaSource<Int>() {
+        // All of these are used on the playback thread.
+        private var job: Job? = null
+        private var isReleased = false
+        private var child: MediaSource? = null
+        private var error: IOException? = null
+
+        override fun getMediaItem(): MediaItem = item
+
+        override fun prepareSourceInternal(mediaTransferListener: TransferListener?) {
+            super.prepareSourceInternal(mediaTransferListener)
+            isReleased = false
+            error = null
+            val playbackThread = Util.createHandlerForCurrentLooper()
+            job = scope.launch {
+                val result = try {
+                    Result.success(resolve())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                playbackThread.post {
+                    if (isReleased) return@post
+                    result.fold(
+                        onSuccess = { source ->
+                            child = source
+                            prepareChildSource(0, source)
+                        },
+                        onFailure = { e -> error = e as? IOException ?: AppException(e.toAppError(), e) },
+                    )
+                }
+            }
+        }
+
+        private suspend fun resolve(): MediaSource {
+            val found = streams.streams(item.mediaId)
+            var originalAudio: String? = null
+            val source = when (val source = found.source) {
+                is StreamSource.DashManifest -> {
+                    val manifest = withContext(Dispatchers.Default) {
+                        DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream())
+                    }
+                    originalAudio = manifest.originalAudioLanguage()
+                    dash.createMediaSource(manifest, item)
+                }
+                is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
+                is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))
+                is StreamSource.Progressive -> progressive.createMediaSource(item.withUri(source.url))
+            }
+            onResolved(item, ResolvedVideo(found.isLive, originalAudio))
+            return source
+        }
+
+        override fun maybeThrowSourceInfoRefreshError() {
+            error?.let { throw it }
+            super.maybeThrowSourceInfoRefreshError()
+        }
+
+        // The streams' own item would carry their signed address to whoever looks at the player.
+        override fun onChildSourceInfoRefreshed(childSourceId: Int, mediaSource: MediaSource, newTimeline: Timeline) =
+            refreshSourceInfo(ItemTimeline(newTimeline, item))
+
+        override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod =
+            checkNotNull(child).createPeriod(id, allocator, startPositionUs)
+
+        override fun releasePeriod(mediaPeriod: MediaPeriod) = checkNotNull(child).releasePeriod(mediaPeriod)
+
+        override fun releaseSourceInternal() {
+            isReleased = true
+            job?.cancel()
+            child = null
+            super.releaseSourceInternal()
+        }
+    }
+
+    private class ItemTimeline(timeline: Timeline, private val item: MediaItem) : ForwardingTimeline(timeline) {
+        override fun getWindow(windowIndex: Int, window: Window, defaultPositionProjectionUs: Long): Window =
+            super.getWindow(windowIndex, window, defaultPositionProjectionUs).also { it.mediaItem = item }
+    }
+
+    private fun MediaItem.withUri(url: String) = buildUpon().setUri(url).build()
+
+    private fun DashManifest.originalAudioLanguage(): String? = (0 until periodCount).asSequence()
+        .flatMap { getPeriod(it).adaptationSets }
+        .filter { it.type == C.TRACK_TYPE_AUDIO }
+        .flatMap { it.representations }
+        .mapNotNull { it.format.language }
+        .firstOrNull { "original" in it }
+}

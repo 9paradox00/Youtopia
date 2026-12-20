@@ -6,6 +6,8 @@
     <!-- For the controls in the notification shade. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- To keep loading the video with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- To find the browser that opens the sign-in page. -->
     <queries>
@@ -33,7 +35,7 @@
         </activity>
 
         <service
-            android:name=".player.PlaybackService"
+            android:name=".playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>

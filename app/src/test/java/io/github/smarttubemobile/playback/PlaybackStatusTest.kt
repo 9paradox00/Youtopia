@@ -1,0 +1,52 @@
+package io.github.smarttubemobile.playback
+
+import android.app.Application
+import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.SkipCategory
+import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.Video
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class PlaybackStatusTest {
+    private val segments = listOf(
+        SkipSegment(1_000, 5_000, SkipCategory.Intro),
+        SkipSegment(60_000, 90_000, SkipCategory.Sponsor),
+    )
+
+    @Test
+    fun statusGoesThroughBundle() {
+        listOf(
+            PlaybackStatus(),
+            PlaybackStatus(AppError.Network, segments),
+            PlaybackStatus(AppError.VideoUnavailable("Private video")),
+            PlaybackStatus(AppError.VideoUnavailable(null)),
+            PlaybackStatus(AppError.Unknown),
+        ).forEach { assertEquals(it, PlaybackStatus.from(it.toBundle())) }
+    }
+
+    @Test
+    fun skippedSegmentGoesThroughBundle() {
+        assertEquals(segments[1], PlaybackCommands.skippedSegment(PlaybackCommands.skippedArgs(segments[1])))
+    }
+
+    @Test
+    fun videoItemKeepsIdAndMetadata() {
+        val item = VideoItems.create(Video(id = "abc", title = "Title", author = "Author"))
+        assertTrue(VideoItems.isVideo(item))
+        assertEquals("abc", item.mediaId)
+        assertEquals("Author", item.mediaMetadata.artist)
+
+        // What a controller may send: no address.
+        val stripped = item.buildUpon().setUri(null as String?).build()
+        assertFalse(VideoItems.isVideo(stripped))
+        assertEquals(item, VideoItems.playable(stripped))
+    }
+}

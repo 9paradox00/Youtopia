@@ -1,0 +1,39 @@
+package io.github.smarttubemobile.playback
+
+import android.net.Uri
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import io.github.smarttubemobile.data.Video
+
+/**
+ * A video in the player is a [MediaItem] with the video's id and an address of this app's own: its streams are looked
+ * up only once the player gets to it, see [YouTubeMediaSourceFactory].
+ */
+object VideoItems {
+    private const val SCHEME = "smarttube"
+    private const val HOST = "video"
+
+    fun create(video: Video): MediaItem = forId(
+        video.id,
+        MediaMetadata.Builder()
+            .setTitle(video.title)
+            .setArtist(video.author)
+            .setArtworkUri(video.thumbnailUrl?.toUri())
+            .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .build(),
+    )
+
+    /** The same item with its address: one that comes from a controller may have lost it on the way. */
+    fun playable(item: MediaItem): MediaItem = forId(item.mediaId, item.mediaMetadata)
+
+    fun isVideo(item: MediaItem): Boolean = item.localConfiguration?.uri?.let { it.scheme == SCHEME && it.host == HOST } == true
+
+    private fun forId(id: String, metadata: MediaMetadata): MediaItem = MediaItem.Builder()
+        .setMediaId(id)
+        .setUri(Uri.Builder().scheme(SCHEME).authority(HOST).appendPath(id).build())
+        .setMediaMetadata(metadata)
+        .build()
+}
