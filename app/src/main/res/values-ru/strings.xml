@@ -4,6 +4,7 @@
     <string name="cancel">Отмена</string>
     <string name="remove">Удалить</string>
     <string name="retry">Повторить</string>
+    <string name="unknown_error">Что-то пошло не так.</string>
 
     <string name="home">Главная</string>
     <string name="subscriptions">Подписки</string>
@@ -13,8 +14,7 @@
     <string name="nothing_found">Ничего не найдено</string>
     <string name="live">В ЭФИРЕ</string>
     <string name="feed_empty">YouTube не прислал ни одного видео.</string>
-    <string name="feed_error">Не удалось загрузить видео.</string>
-    <string name="feed_network_error">Нет связи с YouTube. Проверьте интернет.</string>
+    <string name="network_error">Нет связи с YouTube. Проверьте интернет.</string>
     <string name="guest_hint">Войдите, чтобы видеть рекомендации и подписки. Поиск работает и без аккаунта.</string>
     <string name="sign_in_action">Войти</string>
 
@@ -39,7 +39,6 @@
     <string name="skip_preview">анонс или пересказ</string>
     <string name="skip_nonmusic">фрагмент без музыки</string>
     <string name="video_unavailable">YouTube не воспроизводит это видео.</string>
-    <string name="playback_error">Не удалось воспроизвести видео.</string>
 
     <string name="account">Аккаунт</string>
     <string name="not_signed_in">Вы не вошли в аккаунт</string>
@@ -57,8 +56,7 @@
     <string name="copy_and_open">Скопировать код и открыть страницу</string>
     <string name="waiting_for_confirmation">Ждём подтверждения…</string>
     <string name="get_new_code">Получить новый код</string>
-    <string name="sign_in_network_error">Нет связи с YouTube. Проверьте интернет и получите новый код.</string>
-    <string name="sign_in_error">Не удалось войти. Возможно, код устарел, получите новый.</string>
+    <string name="sign_in_failed_hint">Возможно, код устарел. Получите новый.</string>
     <string name="no_browser">Браузер не найден. Откройте youtube.com/activate на другом устройстве.</string>
     <string name="seek_back">Назад на 10 секунд</string>
     <string name="seek_forward">Вперёд на 10 секунд</string>

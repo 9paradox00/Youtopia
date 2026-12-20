@@ -5,6 +5,7 @@
     <string name="cancel">Cancel</string>
     <string name="remove">Remove</string>
     <string name="retry">Try again</string>
+    <string name="unknown_error">Something went wrong.</string>
 
     <string name="home">Home</string>
     <string name="subscriptions">Subscriptions</string>
@@ -14,8 +15,7 @@
     <string name="nothing_found">Nothing found</string>
     <string name="live">LIVE</string>
     <string name="feed_empty">YouTube hasn\'t returned any videos.</string>
-    <string name="feed_error">Couldn\'t load videos.</string>
-    <string name="feed_network_error">No connection to YouTube. Check your internet.</string>
+    <string name="network_error">No connection to YouTube. Check your internet.</string>
     <string name="guest_hint">Sign in to see recommendations and subscriptions. Search works without an account.</string>
     <string name="sign_in_action">Sign in</string>
 
@@ -40,7 +40,6 @@
     <string name="skip_preview">preview or recap</string>
     <string name="skip_nonmusic">part without music</string>
     <string name="video_unavailable">YouTube doesn\'t play this video.</string>
-    <string name="playback_error">Couldn\'t play the video.</string>
 
     <string name="account">Account</string>
     <string name="not_signed_in">You\'re not signed in</string>
@@ -58,8 +57,7 @@
     <string name="copy_and_open">Copy code and open page</string>
     <string name="waiting_for_confirmation">Waiting for confirmation…</string>
     <string name="get_new_code">Get a new code</string>
-    <string name="sign_in_network_error">No connection to YouTube. Check your internet and get a new code.</string>
-    <string name="sign_in_error">Couldn\'t sign in. The code may have expired, get a new one.</string>
+    <string name="sign_in_failed_hint">The code may have expired. Get a new one.</string>
     <string name="no_browser">No browser found. Open youtube.com/activate on another device.</string>
     <string name="seek_back">10 seconds back</string>
     <string name="seek_forward">10 seconds forward</string>
