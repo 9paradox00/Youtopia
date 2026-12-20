@@ -64,6 +64,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipCategory
@@ -209,7 +212,7 @@ private fun BoxScope.Player(
         }
     }
 
-    ContentFrame(player)
+    ContentFrame(player, Modifier.hazeSource(SpikeHaze), surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
     Box(Modifier.matchParentSize().playerGestures(player, toggleControls))
     AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         PlayerControls(
@@ -348,3 +351,5 @@ private fun Modifier.cutoutPadding(isFullscreen: Boolean) =
     if (isFullscreen) displayCutoutPadding() else this
 
 private const val CONTROLS_TIMEOUT_MS = 3_000L
+
+val SpikeHaze = HazeState()

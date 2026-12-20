@@ -2,8 +2,10 @@ package io.github.smarttubemobile.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -11,14 +13,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +24,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -41,6 +41,17 @@ import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedStatus
+import io.github.smarttubemobile.ui.glass.GlassBarHeight
+import io.github.smarttubemobile.ui.glass.GlassButtonSurface
+import io.github.smarttubemobile.ui.glass.GlassIconButton
+import io.github.smarttubemobile.ui.glass.GlassNavigationBar
+import io.github.smarttubemobile.ui.glass.GlassNavigationItem
+import io.github.smarttubemobile.ui.glass.GlassScreen
+import io.github.smarttubemobile.ui.glass.GlassTopBar
+import io.github.smarttubemobile.ui.glass.StatusBarBlur
+import io.github.smarttubemobile.ui.glass.glassBarsPadding
+import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import kotlinx.coroutines.launch
 
 private enum class Tab { Home, Subscriptions }
@@ -63,42 +74,18 @@ fun HomeScreen(
     // With accounts there already it's enough to select one.
     val onGuestSignIn = if (accounts?.accounts.isNullOrEmpty()) onSignInClick else onAccountClick
 
+    val topBar = rememberHidingBarState()
+    val padding = glassBarsPadding()
+
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
 
     fun onTabClick(clicked: Tab) {
+        topBar.show()
         if (tab == clicked) scope.launch { grids.getValue(tab).animateScrollToItem(0) } else tab = clicked
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (tab == Tab.Home) R.string.app_name else R.string.subscriptions)) },
-                actions = {
-                    IconButton(onClick = onSearchClick) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
-                    IconButton(onClick = onAccountClick) {
-                        Avatar(accounts?.selected?.avatarUrl, stringResource(R.string.account), size = 32.dp)
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == Tab.Home,
-                    onClick = { onTabClick(Tab.Home) },
-                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                    label = { Text(stringResource(R.string.home)) },
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.Subscriptions,
-                    onClick = { onTabClick(Tab.Subscriptions) },
-                    icon = { Icon(ImageVector.vectorResource(R.drawable.ic_subscriptions), contentDescription = null) },
-                    label = { Text(stringResource(R.string.subscriptions)) },
-                )
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+    GlassScreen {
+        Box(Modifier.fillMaxSize().nestedScroll(topBar.nestedScrollConnection)) {
             savedTabs.SaveableStateProvider(tab) {
                 AccountFeed(
                     viewModel = when (tab) {
@@ -108,11 +95,33 @@ fun HomeScreen(
                         }
                     },
                     gridState = grids.getValue(tab),
+                    contentPadding = padding,
                     onVideoClick = onVideoClick,
                     onSignInClick = onGuestSignIn,
                 )
             }
         }
+        StatusBarBlur(Modifier.align(Alignment.TopCenter))
+        GlassTopBar(
+            title = stringResource(if (tab == Tab.Home) R.string.home else R.string.subscriptions),
+            modifier = Modifier.align(Alignment.TopCenter),
+            state = topBar,
+        ) {
+            GlassIconButton(Icons.Default.Search, stringResource(R.string.search), onSearchClick)
+            GlassButtonSurface(onAccountClick, Modifier.size(GlassBarHeight)) {
+                Avatar(accounts?.selected?.avatarUrl, stringResource(R.string.account), size = 36.dp)
+            }
+        }
+        GlassNavigationBar(
+            items = listOf(
+                GlassNavigationItem(stringResource(R.string.home), Icons.Default.Home) { onTabClick(Tab.Home) },
+                GlassNavigationItem(stringResource(R.string.subscriptions), ImageVector.vectorResource(R.drawable.ic_subscriptions)) {
+                    onTabClick(Tab.Subscriptions)
+                },
+            ),
+            selected = tab.ordinal,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 }
 
@@ -121,23 +130,36 @@ fun HomeScreen(
 private fun AccountFeed(
     viewModel: AccountFeedViewModel,
     gridState: LazyGridState,
+    contentPadding: PaddingValues,
     onVideoClick: (Video) -> Unit,
     onSignInClick: () -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val isGuest by viewModel.isGuest.collectAsStateWithLifecycle()
 
+    val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
+    val refresh = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty(),
+        isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
         modifier = Modifier.fillMaxSize(),
+        state = refresh,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = refresh,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
+            )
+        },
     ) {
         Feed(
             state = feed,
             onVideoClick = onVideoClick,
             onLoadMore = viewModel::loadMore,
             onRetry = viewModel::retry,
+            modifier = Modifier.glassContent(),
             gridState = gridState,
+            contentPadding = contentPadding,
         ) {
             if (isGuest) {
                 CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {

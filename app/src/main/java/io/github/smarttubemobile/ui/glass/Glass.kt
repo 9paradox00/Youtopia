@@ -1,0 +1,236 @@
+package io.github.smarttubemobile.ui.glass
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.glass.GlassAccessibilitySettings
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.LocalGlassAccessibilitySettings
+import dev.chrisbanes.haze.glass.hazeGlass
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+
+/*
+ * Glass floats over the content and refracts it. What's under the glass of a screen is drawn into its sources:
+ * the background at the bottom, the scrolling content over it. Glass inside the content only sees the background.
+ */
+
+/** The sources of the screen being shown. */
+val LocalHazeState = staticCompositionLocalOf<HazeState> { error("No GlassScreen around") }
+
+private const val BACKGROUND_LAYER = 0f
+private const val CONTENT_LAYER = 1f
+
+object GlassStyles {
+    /** Diffuses what's behind it: for text and controls over anything. */
+    val Regular: GlassStyle = GlassStyle.regular.then {
+        pressed {
+            scale(0.96f)
+            lightingIntensity(1f)
+        }
+    }
+
+    /** Keeps what's behind it visible: for controls over a picture or video, with a dimming layer under them. */
+    val Clear: GlassStyle = GlassStyle.clear.then {
+        pressed {
+            scale(0.94f)
+            lightingIntensity(1f)
+        }
+    }
+}
+
+/** Corners that ease into the edges, as the glass has them. */
+fun smoothShape(radius: Dp): Shape = ContinuousRoundedCornerShape(radius)
+
+/**
+ * Lets the glass follow the accessibility wish for less transparency: in power saving the system turns blur off
+ * anyway, so the glass is made calm there as well.
+ */
+@Composable
+fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) {
+    val isPowerSaving = rememberIsPowerSaveMode()
+    val base = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
+    CompositionLocalProvider(
+        LocalGlassAccessibilitySettings provides GlassAccessibilitySettings(
+            reduceTransparency = reduceTransparency || isPowerSaving,
+            reducedTransparencyFallbackColor = base,
+        ),
+        content = content,
+    )
+}
+
+/**
+ * A screen with glass: its own sources, and a [background] for the glass to show. The content goes over it.
+ */
+@Composable
+fun GlassScreen(
+    modifier: Modifier = Modifier,
+    background: @Composable BoxScope.() -> Unit = { AmbientBackground() },
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val state = rememberHazeState()
+    CompositionLocalProvider(LocalHazeState provides state) {
+        Box(modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().hazeSource(state, BACKGROUND_LAYER)) { background() }
+            content()
+        }
+    }
+}
+
+/** Marks scrolling content, which the glass floating over it refracts. */
+@Composable
+fun Modifier.glassContent(): Modifier = hazeSource(LocalHazeState.current, CONTENT_LAYER)
+
+/**
+ * Soft patches of the wallpaper's colours: something for the glass to show without catching the eye.
+ */
+@Composable
+fun AmbientBackground(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(modifier.fillMaxSize()) {
+        drawRect(colors.surface)
+        fun patch(color: Color, center: Offset, radius: Float) = drawCircle(
+            Brush.radialGradient(listOf(color.copy(alpha = 0.85f), color.copy(alpha = 0f)), center, radius),
+            radius,
+            center,
+        )
+        patch(colors.primaryContainer, Offset(size.width * 0.1f, size.height * 0.08f), size.width * 0.95f)
+        patch(colors.tertiaryContainer, Offset(size.width * 1.05f, size.height * 0.45f), size.width * 0.9f)
+        patch(colors.secondaryContainer, Offset(size.width * 0.15f, size.height * 0.92f), size.width)
+    }
+}
+
+/**
+ * Glass under this element's content. Only corner shapes can be glass: [smoothShape], [RoundedCornerShape] and
+ * [CircleShape].
+ */
+@Composable
+fun Modifier.glass(
+    shape: Shape,
+    style: GlassStyle = GlassStyles.Regular,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier {
+    val state = LocalHazeState.current
+    val shaped = remember(style, shape) {
+        style.then {
+            when (shape) {
+                is ContinuousRoundedCornerShape -> shape(shape)
+                is RoundedCornerShape -> shape(shape)
+                else -> error("Glass needs a corner shape, not $shape")
+            }
+        }
+    }
+    return hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
+}
+
+/** A surface of glass. Its content is clipped to the [shape]. */
+@Composable
+fun GlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = smoothShape(28.dp),
+    style: GlassStyle = GlassStyles.Regular,
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier.glass(shape, style).clip(shape), contentAlignment = contentAlignment, content = content)
+}
+
+/** Glass that can be pressed: it gives way under the finger. */
+@Composable
+fun GlassButtonSurface(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    style: GlassStyle = GlassStyles.Regular,
+    role: Role = Role.Button,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .glass(shape, style, interactions)
+            .clip(shape)
+            .clickable(interactionSource = interactions, indication = null, role = role, onClick = onClick),
+        contentAlignment = contentAlignment,
+        content = content,
+    )
+}
+
+/** A round glass button with an icon: 48 dp, as a finger needs. */
+@Composable
+fun GlassIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    iconSize: Dp = 24.dp,
+    style: GlassStyle = GlassStyles.Regular,
+    tint: Color = LocalContentColor.current,
+) {
+    GlassButtonSurface(onClick, modifier.size(size), style = style) {
+        Icon(icon, contentDescription, Modifier.size(iconSize), tint = tint)
+    }
+}
+
+@Composable
+private fun rememberIsPowerSaveMode(): Boolean {
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var isSaving by remember(power) { mutableStateOf(power.isPowerSaveMode) }
+    DisposableEffect(context, power) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                isSaving = power.isPowerSaveMode
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        isSaving = power.isPowerSaveMode
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return isSaving
+}

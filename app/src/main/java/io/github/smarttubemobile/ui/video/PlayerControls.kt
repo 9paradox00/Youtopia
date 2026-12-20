@@ -47,6 +47,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.SkipSegment
 import java.util.Locale
@@ -112,7 +115,7 @@ fun PlayerControls(
 private fun PlayPauseButton(player: Player, isEnded: Boolean, modifier: Modifier) {
     // Also starts over once the video has ended.
     val button = rememberPlayPauseButtonState(player)
-    IconButton(button::onClick, modifier.size(72.dp), enabled = button.isEnabled) {
+    IconButton(button::onClick, modifier.size(72.dp).hazeGlass(HazeInput.Sources(SpikeHaze), GlassStyle.clear.then { shape(CircleShape) }), enabled = button.isEnabled) {
         val (icon, text) = when {
             !button.showPlay -> ImageVector.vectorResource(R.drawable.ic_pause) to R.string.pause
             isEnded -> Icons.Default.Refresh to R.string.play

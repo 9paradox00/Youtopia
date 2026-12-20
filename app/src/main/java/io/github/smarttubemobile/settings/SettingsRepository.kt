@@ -52,6 +52,17 @@ class SettingsRepository(context: Context) {
         }
         .distinctUntilChanged()
 
+    /** The glass made calm and plain, for those it disturbs. */
+    val reduceTransparency: Flow<Boolean> = store.data
+        .catch { e ->
+            if (e !is IOException) throw e
+            emit(emptyPreferences())
+        }
+        .map { it[REDUCE_TRANSPARENCY] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setReduceTransparency(reduce: Boolean) = store.edit { it[REDUCE_TRANSPARENCY] = reduce }
+
     /** @param lines null to let the player decide */
     suspend fun setQuality(lines: Int?) = store.edit { it[QUALITY] = lines ?: 0 }
 
@@ -65,6 +76,7 @@ class SettingsRepository(context: Context) {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
+        val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
     }

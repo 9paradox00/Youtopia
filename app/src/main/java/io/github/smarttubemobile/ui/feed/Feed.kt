@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +34,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.glass.GlassSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
@@ -51,6 +52,7 @@ fun Feed(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
+    contentPadding: PaddingValues = PaddingValues(),
     empty: @Composable () -> Unit,
 ) {
     // Otherwise the grid would stay at the index it's at, whatever video is there now.
@@ -67,9 +69,10 @@ fun Feed(
         when (status) {
             FeedStatus.Idle -> {}
             FeedStatus.Loading, FeedStatus.LoadingMore ->
-                Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            is FeedStatus.Failed -> CenteredMessage(status.error.message(), modifier) { RetryButton(onRetry) }
-            FeedStatus.HasMore, FeedStatus.End -> Box(modifier.fillMaxSize()) { empty() }
+                Box(modifier.fillMaxSize().padding(contentPadding), Alignment.Center) { CircularWavyProgressIndicator() }
+            is FeedStatus.Failed ->
+                CenteredMessage(status.error.message(), modifier.padding(contentPadding)) { RetryButton(onRetry) }
+            FeedStatus.HasMore, FeedStatus.End -> Box(modifier.fillMaxSize().padding(contentPadding)) { empty() }
         }
         return
     }
@@ -88,7 +91,7 @@ fun Feed(
         columns = GridCells.Adaptive(minSize = 320.dp),
         modifier = modifier.fillMaxSize(),
         state = gridState,
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = contentPadding,
     ) {
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
@@ -97,15 +100,15 @@ fun Feed(
                 fullWidthItem("title $index") {
                     Text(
                         text = section.title,
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp),
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                 }
             }
             if (section.isShorts) {
                 fullWidthItem("shorts $index") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(section.videos, key = { it.id }) { ShortsCard(it, onClick = { onVideoClick(it) }) }
@@ -121,7 +124,7 @@ fun Feed(
         if (status is FeedStatus.Failed && status.isMore) fullWidthItem("more error") { ErrorRow(status, onRetry) }
         if (status == FeedStatus.LoadingMore) {
             fullWidthItem("loading more") {
-                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
             }
         }
     }
@@ -129,13 +132,15 @@ fun Feed(
 
 @Composable
 private fun ErrorRow(failure: FeedStatus.Failed, onRetry: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(failure.error.message(), textAlign = TextAlign.Center)
-        RetryButton(onRetry)
+    GlassSurface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(failure.error.message(), textAlign = TextAlign.Center)
+            RetryButton(onRetry)
+        }
     }
 }
 
