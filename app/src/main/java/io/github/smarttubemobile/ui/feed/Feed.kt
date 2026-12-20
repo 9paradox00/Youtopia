@@ -1,0 +1,145 @@
+package io.github.smarttubemobile.ui.feed
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.ui.common.CenteredMessage
+import io.github.smarttubemobile.ui.common.RetryButton
+import io.github.smarttubemobile.ui.common.message
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+
+/**
+ * Videos one under another, or in several columns where there's room, with Shorts in rows of their own. Asks for more
+ * as the end comes near.
+ *
+ * @param empty shown if there turn out to be no videos at all
+ */
+@Composable
+fun Feed(
+    state: FeedState,
+    onVideoClick: (Video) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    gridState: LazyGridState = rememberLazyGridState(),
+    empty: @Composable () -> Unit,
+) {
+    // Otherwise the grid would stay at the index it's at, whatever video is there now.
+    var shownGeneration by rememberSaveable { mutableIntStateOf(state.generation) }
+    LaunchedEffect(state.generation) {
+        if (shownGeneration != state.generation) {
+            shownGeneration = state.generation
+            gridState.scrollToItem(0)
+        }
+    }
+
+    val status = state.status
+    if (state.sections.isEmpty()) {
+        when (status) {
+            FeedStatus.Idle -> {}
+            FeedStatus.Loading, FeedStatus.LoadingMore ->
+                Box(modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            is FeedStatus.Failed -> CenteredMessage(status.error.message(), modifier) { RetryButton(onRetry) }
+            FeedStatus.HasMore, FeedStatus.End -> Box(modifier.fillMaxSize()) { empty() }
+        }
+        return
+    }
+
+    // The status changes with every page, so a page too short to scroll is followed by the next one.
+    LaunchedEffect(gridState, status) {
+        if (status != FeedStatus.HasMore) return@LaunchedEffect
+        snapshotFlow {
+            val layout = gridState.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull()?.index ?: 0
+            layout.totalItemsCount > 0 && last >= layout.totalItemsCount - LOAD_MORE_AHEAD
+        }.distinctUntilChanged().filter { it }.collect { onLoadMore() }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 320.dp),
+        modifier = modifier.fillMaxSize(),
+        state = gridState,
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
+
+        state.sections.forEachIndexed { index, section ->
+            if (section.title != null) {
+                fullWidthItem("title $index") {
+                    Text(
+                        text = section.title,
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+            }
+            if (section.isShorts) {
+                fullWidthItem("shorts $index") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(section.videos, key = { it.id }) { ShortsCard(it, onClick = { onVideoClick(it) }) }
+                    }
+                }
+            } else {
+                items(section.videos, key = { "video ${it.id}" }, contentType = { "video" }) {
+                    VideoCard(it, onClick = { onVideoClick(it) })
+                }
+            }
+        }
+
+        if (status is FeedStatus.Failed && status.isMore) fullWidthItem("more error") { ErrorRow(status, onRetry) }
+        if (status == FeedStatus.LoadingMore) {
+            fullWidthItem("loading more") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorRow(failure: FeedStatus.Failed, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(failure.error.message(), textAlign = TextAlign.Center)
+        RetryButton(onRetry)
+    }
+}
+
+private fun LazyGridScope.fullWidthItem(key: String, content: @Composable () -> Unit) =
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key.substringBefore(' ')) { content() }
+
+private const val LOAD_MORE_AHEAD = 6

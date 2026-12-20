@@ -2,7 +2,6 @@ package io.github.smarttubemobile.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -14,12 +13,22 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
+import io.github.smarttubemobile.ui.home.HomeScreen
+import io.github.smarttubemobile.ui.search.SearchScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object HomeKey : NavKey
+
+@Serializable
+data object SearchKey : NavKey
+
+/** The video as it was in the feed: enough to show it before anything else is loaded. */
+@Serializable
+data class VideoKey(val video: Video) : NavKey
 
 @Serializable
 data object AccountKey : NavKey
@@ -30,6 +39,7 @@ data object SignInKey : NavKey
 @Composable
 fun AppNavigation() {
     val backStack = rememberNavBackStack(HomeKey)
+    val openVideo = { video: Video -> backStack.open(VideoKey(video)) }
 
     NavDisplay(
         backStack = backStack,
@@ -40,9 +50,18 @@ fun AppNavigation() {
         ),
         entryProvider = entryProvider {
             entry<HomeKey> {
-                Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Button(onClick = { backStack.open(AccountKey) }) { Text("Account") }
-                }
+                HomeScreen(
+                    onVideoClick = openVideo,
+                    onSearchClick = { backStack.open(SearchKey) },
+                    onAccountClick = { backStack.open(AccountKey) },
+                    onSignInClick = { backStack.open(SignInKey) },
+                )
+            }
+            entry<SearchKey> {
+                SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
+            }
+            entry<VideoKey> { key ->
+                Box(Modifier.fillMaxSize(), Alignment.Center) { Text(key.video.title) }
             }
             entry<AccountKey> {
                 AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })

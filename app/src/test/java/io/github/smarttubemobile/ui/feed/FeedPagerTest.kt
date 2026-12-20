@@ -1,0 +1,119 @@
+package io.github.smarttubemobile.ui.feed
+
+import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.FeedGroup
+import io.github.smarttubemobile.data.Video
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.IOException
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class FeedPagerTest {
+    private val pager = FeedPager(CoroutineScope(Dispatchers.Unconfined))
+
+    private fun videos(vararg ids: String, shorts: Boolean = false) =
+        ids.map { Video(id = it, title = it, isShorts = shorts) }
+
+    private fun group(title: String?, vararg ids: String, more: (suspend () -> FeedGroup?)? = null) =
+        FeedGroup(title, videos(*ids), more)
+
+    private val sections get() = pager.state.value.sections.map { s -> s.title to s.videos.joinToString("") { it.id } }
+    private val status get() = pager.state.value.status
+
+    @Test
+    fun singleGroupGrowsInPlace() {
+        pager.load { flowOf(listOf(group(null, "a", "b") { group(null, "c") { group(null, "d") } })) }
+        assertEquals(FeedStatus.HasMore, status)
+        pager.loadMore()
+        pager.loadMore()
+        assertEquals(listOf(null to "abcd"), sections)
+        assertEquals(FeedStatus.End, status)
+        pager.loadMore()
+        assertEquals(FeedStatus.End, status)
+    }
+
+    @Test
+    fun groupsContinueAfterAllOfThem() {
+        pager.load {
+            flowOf(
+                listOf(group("1", "a") { group("1", "c") { group("1", "d") } }),
+                listOf(group("2", "b") { group("2", "e") }),
+            )
+        }
+        assertEquals(listOf("1" to "a", "2" to "b"), sections)
+        repeat(3) { pager.loadMore() }
+        assertEquals(listOf("1" to "a", "2" to "b", "1" to "cd", "2" to "e"), sections)
+        assertEquals(FeedStatus.End, status)
+    }
+
+    @Test
+    fun repeatsAreDroppedAndStartingOverEndsTheFeed() {
+        var loads = 0
+        fun same(): FeedGroup = group(null, "a", "b") { loads++; same() }
+        pager.load { flowOf(listOf(same())) }
+        pager.loadMore()
+        assertEquals(listOf(null to "ab"), sections)
+        assertEquals(FeedStatus.End, status)
+        assertEquals(3, loads)
+    }
+
+    @Test
+    fun shortsShelfIsNotContinued() {
+        pager.load {
+            flowOf(listOf(FeedGroup("Shorts", videos("s", shorts = true)) { error("Not expected") }))
+        }
+        assertEquals(true, pager.state.value.sections.single().isShorts)
+        assertEquals(FeedStatus.End, status)
+    }
+
+    @Test
+    fun failedPageCanBeRetried() {
+        var online = false
+        val more: suspend () -> FeedGroup? = {
+            if (!online) throw IllegalStateException(IOException())
+            group(null, "b")
+        }
+        pager.load { flowOf(listOf(group(null, "a", more = more))) }
+        pager.loadMore()
+        assertEquals(FeedStatus.Failed(AppError.Network, isMore = true), status)
+        assertEquals(listOf(null to "a"), sections)
+        online = true
+        pager.retry()
+        assertEquals(listOf(null to "ab"), sections)
+    }
+
+    @Test
+    fun failedRefreshKeepsVideos() {
+        var online = true
+        pager.load { flow { if (online) emit(listOf(group(null, "a"))) else throw IOException() } }
+        online = false
+        pager.refresh()
+        assertEquals(FeedStatus.Failed(AppError.Network, isMore = false), status)
+        assertEquals(listOf(null to "a"), sections)
+        online = true
+        pager.retry()
+        assertEquals(listOf(null to "a"), sections)
+        assertEquals(FeedStatus.End, status)
+    }
+
+    @Test
+    fun newFeedReplacesOneStillLoading() {
+        val slow = CompletableDeferred<Unit>()
+        val old: Flow<List<FeedGroup>> = flow { slow.await(); emit(listOf(group(null, "old"))) }
+        pager.load { old }
+        assertEquals(FeedStatus.Loading, status)
+        pager.load { flowOf(listOf(group(null, "new"))) }
+        slow.complete(Unit)
+        assertEquals(listOf(null to "new"), sections)
+    }
+}
