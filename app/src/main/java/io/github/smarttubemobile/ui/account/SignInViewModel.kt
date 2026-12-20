@@ -4,13 +4,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.smarttubemobile.data.AccountRepository
+import io.github.smarttubemobile.data.isNetworkError
 import io.github.smarttubemobile.ui.appViewModelFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 sealed interface SignInState {
     data object Loading : SignInState
@@ -38,7 +38,7 @@ class SignInViewModel(private val repository: AccountRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val isNetwork = generateSequence<Throwable>(e) { it.cause }.any { it is IOException }
+                val isNetwork = e.isNetworkError
                 // Not the message: the core puts the device code and the client's secret there.
                 Log.e(TAG, "Sign-in failed: ${e.javaClass.simpleName}, network: $isNetwork")
                 SignInState.Error(isNetwork)

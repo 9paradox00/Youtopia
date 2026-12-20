@@ -5,9 +5,14 @@ import android.os.Looper
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.toList
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,23 +24,46 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class YouTubeRepositoryLiveTest {
-    @Test
-    fun searchReturnsVideos() {
+    private val repository by lazy { YouTubeRepository() }
+
+    @Before
+    fun setUp() {
         assumeTrue(System.getProperty("liveTests") == "true")
         GlobalPreferences.instance(RuntimeEnvironment.getApplication())
+    }
 
-        val search = CoroutineScope(Dispatchers.IO).async { YouTubeRepository().search("big buck bunny") }
+    @Test
+    fun searchGoesOnToNextPage() {
+        val groups = await { repository.search("big buck bunny").toList() }.flatten()
+        val first = groups.first { it.loadMore != null }
+        val second = await { first.loadMore!!() }!!
+
+        (first.videos.take(3) + second.videos.take(3)).forEach(::println)
+        assertTrue(first.videos.isNotEmpty())
+        assertTrue((second.videos - first.videos.toSet()).isNotEmpty())
+    }
+
+    @Test
+    fun suggestionsAreGiven() {
+        assertFalse(await { repository.suggestions("big bu") }.isEmpty())
+    }
+
+    @Test
+    fun guestFeedsAreEmptyRatherThanFailing() {
+        assertEquals(0, await { repository.home().toList() }.flatten().sumOf { it.videos.size })
+        assertEquals(0, await { repository.subscriptions().toList() }.flatten().sumOf { it.videos.size })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> await(block: suspend () -> T): T {
+        val result = CoroutineScope(Dispatchers.IO).async { block() }
         // The core delivers results on the main thread, which is this one: keep it going.
         val deadline = System.currentTimeMillis() + 60_000
-        while (!search.isCompleted && System.currentTimeMillis() < deadline) {
+        while (!result.isCompleted && System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(50)
         }
-
-        assertTrue("No answer in a minute", search.isCompleted)
-        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-        val videos = search.getCompleted().flatMap { it.mediaItems.orEmpty() }
-        videos.take(5).forEach { println("${it.videoId} | ${it.title} | ${it.secondTitle}") }
-        assertTrue("No videos", videos.any { it.videoId != null })
+        assertTrue("No answer in a minute", result.isCompleted)
+        return result.getCompleted()
     }
 }
