@@ -12,10 +12,13 @@ import com.liskovsoft.sharedutils.rx.RxHelper
 import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.UrlConnectionNetworkClient
 import io.github.smarttubemobile.data.YouTubeRepository
+import io.github.smarttubemobile.player.PlayerSettings
+import io.github.smarttubemobile.player.VideoPlayer
 
 class App : Application(), SingletonImageLoader.Factory {
     val youTube by lazy { YouTubeRepository() }
     val accounts by lazy { AccountRepository() }
+    val player by lazy { VideoPlayer(this, youTube, PlayerSettings(this)) }
 
     override fun onCreate() {
         super.onCreate()

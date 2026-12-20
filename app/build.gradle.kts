@@ -75,6 +75,11 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.ui.compose)
+
     // Coil's own network modules need OkHttp 4 or Ktor, see UrlConnectionNetworkClient.
     implementation(libs.coil.compose)
     implementation(libs.coil.network.core)

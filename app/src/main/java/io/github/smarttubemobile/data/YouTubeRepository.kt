@@ -4,6 +4,8 @@ import android.util.Log
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
+import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.reactivex.Observable
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +59,72 @@ class YouTubeRepository(
     suspend fun suggestions(query: String): List<String> =
         service.contentService.getSearchTagsObserve(query).awaitOrNull().orEmpty()
 
+    /**
+     * Where to get the video from, for the player.
+     *
+     * The core asks YouTube on behalf of one of its apps (a TV, a browser and so on), here called a client. To some
+     * of them YouTube only offers SABR, a protocol of its own that Media3 can't play, so this goes through the
+     * clients until there's something else. The core then starts with the one that worked.
+     *
+     * @throws VideoUnavailableException if YouTube refuses to play it
+     */
+    suspend fun streams(videoId: String): VideoStreams = withContext(Dispatchers.Default) {
+        var lowQuality: VideoStreams? = null
+        for (attempt in 1..MAX_CLIENTS) {
+            val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitOrNull()
+            // By now the core has tried all the clients itself.
+            if (info == null || info.isUnplayable || !info.containsMedia()) {
+                throw VideoUnavailableException(info?.playabilityReason)
+            }
+
+            val source = info.toSource()
+            Log.d(TAG, "Client ${info.clientInfo?.clientName}: ${source?.javaClass?.simpleName ?: "nothing to play"}")
+            if (source != null) {
+                val streams = VideoStreams(source, info.isLive)
+                if (source !is StreamSource.File) return@withContext streams
+                lowQuality = lowQuality ?: streams
+            }
+
+            service.switchNextClientNow()
+        }
+        lowQuality ?: throw VideoUnavailableException(null)
+    }
+
+    /**
+     * To be called when the streams have turned out not to work.
+     *
+     * @param havePlayed whether they did at first, then it may be enough to renew them
+     */
+    suspend fun dropStreams(havePlayed: Boolean) = withContext(Dispatchers.IO) {
+        if (havePlayed) service.switchNextClient() else service.switchNextClientNow()
+    }
+
+    suspend fun description(videoId: String): String? =
+        service.mediaItemService.getMetadataObserve(videoId).awaitOrNull()?.description?.takeIf { it.isNotBlank() }
+
+    /** Parts to skip according to SponsorBlock users, empty if nobody has marked any. */
+    suspend fun sponsorSegments(videoId: String): List<SkipSegment> =
+        service.mediaItemService.getSponsorSegmentsObserve(videoId, SkipCategory.entries.map { it.id }.toSet())
+            .awaitOrNull().orEmpty()
+            .mapNotNull { segment ->
+                val category = SkipCategory.entries.find { it.id == segment.category }
+                if (category == null || segment.action != SponsorSegment.ACTION_SKIP) null
+                else SkipSegment(segment.startMs, segment.endMs, category)
+            }
+            .filter { it.endMs > it.startMs }
+            .sortedBy { it.startMs }
+
+    private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
+        // For a stream that's on now the core makes a manifest that changes, which Media3 can only load itself.
+        isLive && containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
+        isLive && containsDashUrl() -> StreamSource.DashUrl(dashManifestUrl)
+        isLive -> null
+        containsDashFormats() -> StreamSource.DashManifest(createMpdStream().use { it.readBytes() })
+        containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
+        containsUrlFormats() -> createUrlList()?.firstOrNull()?.let { StreamSource.File(it) }
+        else -> null
+    }
+
     private fun MediaGroup.toFeedGroup(title: String? = this.title): FeedGroup = FeedGroup(
         title = title?.takeIf { it.isNotBlank() },
         videos = mediaItems.orEmpty().mapNotNull { it?.toVideo() },
@@ -99,6 +167,8 @@ class YouTubeRepository(
     private companion object {
         const val TAG = "YouTubeRepository"
         const val HOME_VIDEOS = 60
+        /** That's how many the core has. */
+        const val MAX_CLIENTS = 11
 
         /** The core puts it between the parts of a subtitle on some screens. */
         val WIDE_GAP = Regex(" +\u00A0 +")
