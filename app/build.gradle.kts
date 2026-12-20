@@ -35,6 +35,12 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // The core has Cronet on its classpath but doesn't use it. The library is 5 MB per ABI and isn't
+        // aligned for 16 KB memory pages, which newer Android versions warn about.
+        jniLibs.excludes += "**/libcronet.*.so"
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
