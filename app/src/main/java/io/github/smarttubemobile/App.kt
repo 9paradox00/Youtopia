@@ -1,10 +1,21 @@
 package io.github.smarttubemobile
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.NetworkFetcher
+import coil3.request.crossfade
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.sharedutils.rx.RxHelper
+import io.github.smarttubemobile.data.AccountRepository
+import io.github.smarttubemobile.data.UrlConnectionNetworkClient
+import io.github.smarttubemobile.data.YouTubeRepository
 
-class App : Application() {
+class App : Application(), SingletonImageLoader.Factory {
+    val youTube by lazy { YouTubeRepository() }
+    val accounts by lazy { AccountRepository() }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -12,4 +23,10 @@ class App : Application() {
         // Must run before any call to the core: gives it a context, its storage and the language.
         GlobalPreferences.instance(this)
     }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(NetworkFetcher.Factory(networkClient = { UrlConnectionNetworkClient() })) }
+            .crossfade(true)
+            .build()
 }
