@@ -21,8 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,11 +127,13 @@ private fun SeekBar(
         Spacer(modifier.height(48.dp))
         return
     }
+    val state = remember(duration) { SliderState(0f, 0, 0f..duration.toFloat()) }
+    // The player has the position, the slider only shows it.
+    SideEffect { state.value = positionMs.toFloat().coerceIn(0f, duration.toFloat()) }
     Slider(
-        value = positionMs.toFloat().coerceIn(0f, duration.toFloat()),
+        state = state,
         onValueChange = { onSeeking(it.toLong()) },
         onValueChangeFinished = onSeek,
-        valueRange = 0f..duration.toFloat(),
         modifier = modifier.semantics { contentDescription = description },
         thumb = { Box(Modifier.size(16.dp).background(Color.Red, CircleShape)) },
         track = {

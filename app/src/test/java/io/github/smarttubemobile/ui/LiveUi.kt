@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import io.github.smarttubemobile.MainActivity
 import java.io.File
 
@@ -25,6 +26,7 @@ fun AppRule.waitForText(id: Int) = waitFor(hasText(text(id)))
  * Leaves the thumbnails empty. Decoding many of them at once every so often takes the whole JVM down somewhere in
  * Robolectric's native code ("JniConstants: Class not found").
  */
+@OptIn(DelicateCoilApi::class)
 fun disableImages() = SingletonImageLoader.setUnsafe { context -> ImageLoader(context) }
 
 /** Goes to app/build/screenshots. */
