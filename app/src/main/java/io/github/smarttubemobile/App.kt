@@ -1,6 +1,7 @@
 package io.github.smarttubemobile
 
 import android.app.Application
+import android.content.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -9,24 +10,19 @@ import coil3.network.NetworkFetcher
 import coil3.request.crossfade
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.sharedutils.rx.RxHelper
-import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.UrlConnectionNetworkClient
-import io.github.smarttubemobile.data.YouTubeRepository
-import io.github.smarttubemobile.player.PlayerSettings
-import io.github.smarttubemobile.player.VideoPlayer
 
 class App : Application(), SingletonImageLoader.Factory {
-    val youTube by lazy { YouTubeRepository() }
-    val accounts by lazy { AccountRepository() }
-    val playerSettings by lazy { PlayerSettings(this) }
-    val player by lazy { VideoPlayer(this, youTube, playerSettings) }
+    lateinit var container: AppContainer
+        private set
 
     override fun onCreate() {
         super.onCreate()
-
+        // Otherwise an error the core doesn't handle on one of its threads takes the app down.
         RxHelper.setupGlobalErrorHandler()
-        // Must run before any call to the core: gives it a context, its storage and the language.
+        // Must come before any call to the core: gives it a context, its storage and the language.
         GlobalPreferences.instance(this)
+        container = AppContainer(this)
     }
 
     @OptIn(ExperimentalCoilApi::class)
@@ -36,3 +32,5 @@ class App : Application(), SingletonImageLoader.Factory {
             .crossfade(true)
             .build()
 }
+
+val Context.appContainer: AppContainer get() = (applicationContext as App).container
