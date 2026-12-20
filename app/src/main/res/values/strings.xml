@@ -40,6 +40,7 @@
     <string name="skip_preview">preview or recap</string>
     <string name="skip_nonmusic">part without music</string>
     <string name="video_unavailable">YouTube doesn\'t play this video.</string>
+    <string name="playback_error">Couldn\'t play the video.</string>
 
     <string name="account">Account</string>
     <string name="not_signed_in">You\'re not signed in</string>

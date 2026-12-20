@@ -1,11 +1,6 @@
 package io.github.smarttubemobile.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -18,6 +13,7 @@ import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
+import io.github.smarttubemobile.ui.video.VideoScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -61,7 +57,7 @@ fun AppNavigation() {
                 SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
             }
             entry<VideoKey> { key ->
-                Box(Modifier.fillMaxSize(), Alignment.Center) { Text(key.video.title) }
+                VideoScreen(key.video, onBack = { backStack.close(key) })
             }
             entry<AccountKey> {
                 AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })

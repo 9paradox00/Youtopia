@@ -39,6 +39,7 @@
     <string name="skip_preview">анонс или пересказ</string>
     <string name="skip_nonmusic">фрагмент без музыки</string>
     <string name="video_unavailable">YouTube не воспроизводит это видео.</string>
+    <string name="playback_error">Не удалось воспроизвести видео.</string>
 
     <string name="account">Аккаунт</string>
     <string name="not_signed_in">Вы не вошли в аккаунт</string>

@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
 /** Everything that lives as long as the app, created on first use. */
-class AppContainer(private val context: Context) {
+class AppContainer(val context: Context) {
     private val core by lazy { YouTubeServiceManager.instance() }
 
     /** For work that outlives any screen. */
