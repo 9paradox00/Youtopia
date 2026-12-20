@@ -36,6 +36,7 @@ class BrowseLiveTest {
     @Test
     fun guestSearches() {
         assumeTrue(System.getProperty("liveTests") == "true")
+        disableImages()
 
         rule.waitForText(R.string.not_signed_in)
         rule.onAllNodes(hasText(rule.text(R.string.subscriptions))).onFirst().performClick()
@@ -50,7 +51,6 @@ class BrowseLiveTest {
         rule.onNode(hasSetTextAction()).performImeAction()
         val grid = hasScrollToIndexAction() and hasNoHorizontalScroll
         rule.waitFor(hasText(" • ", substring = true))
-        Thread.sleep(3_000) // for the images
         rule.screenshot("results")
 
         // The grid only tells how many items it has got by refusing to go further.
@@ -59,7 +59,7 @@ class BrowseLiveTest {
         repeat(12) {
             index += 5
             rule.waitUntil(30_000) { runCatching { rule.onAllNodes(grid).onFirst().performScrollToIndex(index) }.isSuccess }
-            if (index == 35) { Thread.sleep(3_000); rule.screenshot("results_35") }
+            if (index == 35) rule.screenshot("results_35")
         }
         assertTrue(index > 40)
         rule.waitForIdle()

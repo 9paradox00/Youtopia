@@ -6,6 +6,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import io.github.smarttubemobile.MainActivity
 import java.io.File
 
@@ -18,6 +20,12 @@ fun AppRule.waitFor(matcher: SemanticsMatcher) = waitUntil(30_000) {
 }
 
 fun AppRule.waitForText(id: Int) = waitFor(hasText(text(id)))
+
+/**
+ * Leaves the thumbnails empty. Decoding many of them at once every so often takes the whole JVM down somewhere in
+ * Robolectric's native code ("JniConstants: Class not found").
+ */
+fun disableImages() = SingletonImageLoader.setUnsafe { context -> ImageLoader(context) }
 
 /** Goes to app/build/screenshots. */
 fun AppRule.screenshot(name: String) {
