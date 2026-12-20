@@ -30,6 +30,8 @@
     <string name="speed">Speed</string>
     <string name="skip_sponsors">Skip sponsors</string>
     <string name="skip_sponsors_hint">Parts marked by SponsorBlock users: ads, intros, calls to subscribe</string>
+    <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="picture_in_picture_hint">On leaving the app the video goes on in a small window over other apps. When off, only the sound goes on</string>
     <string name="skipped">Skipped: %1$s</string>
     <string name="undo">Undo</string>
     <string name="skip_sponsor">sponsor</string>

@@ -3,6 +3,7 @@ package io.github.smarttubemobile.ui.video
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
@@ -43,9 +44,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -85,11 +89,32 @@ fun VideoScreen(
     val description by viewModel.description.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
     val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true)
+    val isInPictureInPicture = rememberIsInPictureInPicture()
+    val fillsWindow = fullscreen.isFullscreen || isInPictureInPicture
+    var playerBounds by remember { mutableStateOf<Rect?>(null) }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var areControlsVisible by remember { mutableStateOf(true) }
     val snackbar = remember { SnackbarHostState() }
 
     HideVideoWhenUnseen(player)
+    player?.let {
+        if (playerState == null) return@let
+        AutoPictureInPicture(
+            player = it,
+            isEnabled = settings.pictureInPicture && playerState.isPlaying && status.error == null,
+            isPlaying = playerState.isPlaying,
+            videoWidth = playerState.videoWidth,
+            videoHeight = playerState.videoHeight,
+            bounds = playerBounds,
+        )
+    }
+    // The small window only has room for the picture.
+    LaunchedEffect(isInPictureInPicture) {
+        if (isInPictureInPicture) {
+            areControlsVisible = false
+            areSettingsOpen = false
+        }
+    }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
     BackHandler(enabled = fullscreen.isFullscreen) { fullscreen.set(false) }
@@ -97,15 +122,16 @@ fun VideoScreen(
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
     Surface(
         modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.keepScreenOn() else Modifier),
-        color = if (fullscreen.isFullscreen) Color.Black else MaterialTheme.colorScheme.surface,
+        color = if (fillsWindow) Color.Black else MaterialTheme.colorScheme.surface,
     ) {
         Box {
             // The player stays at the same place in the tree, or else its surface would be made anew.
-            Column(if (fullscreen.isFullscreen) Modifier else Modifier.statusBarsPadding()) {
+            Column(if (fillsWindow) Modifier else Modifier.statusBarsPadding()) {
                 Box(
                     modifier = Modifier
-                        .then(if (fullscreen.isFullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9))
-                        .background(Color.Black),
+                        .then(if (fillsWindow) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9))
+                        .background(Color.Black)
+                        .onGloballyPositioned { playerBounds = it.boundsInWindow() },
                     contentAlignment = Alignment.Center,
                 ) {
                     val current = player
@@ -125,7 +151,7 @@ fun VideoScreen(
                         )
                     }
                     status.error?.let { PlayerError(it, viewModel::retry) }
-                    if (areControlsVisible || current == null || status.error != null) {
+                    if (!isInPictureInPicture && (areControlsVisible || current == null || status.error != null)) {
                         BackButton(
                             onClick = { if (fullscreen.isFullscreen) fullscreen.set(false) else onBack() },
                             modifier = Modifier.align(Alignment.TopStart).cutoutPadding(fullscreen.isFullscreen),
@@ -133,9 +159,9 @@ fun VideoScreen(
                         )
                     }
                 }
-                if (!fullscreen.isFullscreen) Details(video, description)
+                if (!fillsWindow) Details(video, description)
             }
-            SnackbarHost(
+            if (!isInPictureInPicture) SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                     .padding(bottom = if (fullscreen.isFullscreen) 56.dp else 0.dp),
@@ -149,9 +175,11 @@ fun VideoScreen(
             selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
             speed = playerState.speed,
             skipSponsors = settings.skipSponsors,
+            pictureInPicture = settings.pictureInPicture,
             onQuality = { viewModel.setQuality(it?.lines) },
             onSpeed = { player?.setPlaybackSpeed(it) },
             onSkipSponsors = viewModel::setSkipSponsors,
+            onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
         )
     }
@@ -265,14 +293,17 @@ private val SkipCategory.title: Int
     }
 
 /**
- * Out of sight only the sound goes on: the picture would only waste traffic. Follows the lifecycle directly, since
- * nothing is recomposed while the app is out of sight.
+ * Out of sight only the sound goes on: the picture would only waste traffic. Closing the small window stops the video,
+ * since there's a setting for the sound alone. Follows the lifecycle directly, since nothing is recomposed while the
+ * app is out of sight.
  */
 @Composable
 private fun HideVideoWhenUnseen(player: Player?) {
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(player, owner) {
-        val observer = LifecycleEventObserver { source, _ ->
+    val activity = LocalActivity.current
+    DisposableEffect(player, owner, activity) {
+        val observer = LifecycleEventObserver { source, event ->
+            if (event == Lifecycle.Event.ON_STOP && activity?.isInPictureInPictureMode == true) player?.pause()
             player?.setVideoHidden(!source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
         // Also tells the current state right away.

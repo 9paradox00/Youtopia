@@ -22,6 +22,8 @@ data class PlayerSettings(
     /** Like 1080, null to let the player decide. */
     val quality: Int? = null,
     val skipSponsors: Boolean = true,
+    /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
+    val pictureInPicture: Boolean = true,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
     val askedForNotifications: Boolean = false,
 )
@@ -44,6 +46,7 @@ class SettingsRepository(context: Context) {
             PlayerSettings(
                 quality = it[QUALITY]?.takeIf { lines -> lines > 0 },
                 skipSponsors = it[SKIP_SPONSORS] ?: true,
+                pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
             )
         }
@@ -54,12 +57,15 @@ class SettingsRepository(context: Context) {
 
     suspend fun setSkipSponsors(skip: Boolean) = store.edit { it[SKIP_SPONSORS] = skip }
 
+    suspend fun setPictureInPicture(enabled: Boolean) = store.edit { it[PICTURE_IN_PICTURE] = enabled }
+
     suspend fun setAskedForNotifications() = store.edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 
     private companion object {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
+        val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
     }
 }

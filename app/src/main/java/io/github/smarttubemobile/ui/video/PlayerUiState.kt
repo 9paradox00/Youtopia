@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,8 +29,12 @@ class PlayerUiState(player: Player) {
         private set
     var isLive by mutableStateOf(false)
         private set
-    var isPortrait by mutableStateOf(false)
+    /** Of the last picture: there's none while it's hidden. */
+    var videoWidth by mutableIntStateOf(0)
         private set
+    var videoHeight by mutableIntStateOf(0)
+        private set
+    val isPortrait: Boolean get() = videoHeight > videoWidth
     var speed by mutableFloatStateOf(1f)
         private set
 
@@ -50,7 +55,10 @@ class PlayerUiState(player: Player) {
         isPlaying = it.isPlaying
         isEnded = it.playbackState == Player.STATE_ENDED
         isLive = it.isCurrentMediaItemLive
-        isPortrait = it.videoSize.height > it.videoSize.width
+        if (it.videoSize.width > 0 && it.videoSize.height > 0) {
+            videoWidth = it.videoSize.width
+            videoHeight = it.videoSize.height
+        }
         speed = it.playbackParameters.speed
         // Between two sources there are none: keep the old ones.
         it.currentTracks.qualities().takeIf(List<Quality>::isNotEmpty)?.let { found -> qualities = found }

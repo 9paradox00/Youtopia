@@ -34,9 +34,11 @@ fun PlaybackSettingsSheet(
     selectedQuality: Quality?,
     speed: Float,
     skipSponsors: Boolean,
+    pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
     onSkipSponsors: (Boolean) -> Unit,
+    onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -62,25 +64,37 @@ fun PlaybackSettingsSheet(
                 label = { "${it.toString().removeSuffix(".0")}×" },
                 onSelect = onSpeed,
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(skipSponsors, role = Role.Switch, onValueChange = onSkipSponsors)
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.skip_sponsors), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = stringResource(R.string.skip_sponsors_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Switch(skipSponsors, onCheckedChange = null)
-            }
+            SwitchRow(
+                title = stringResource(R.string.skip_sponsors),
+                hint = stringResource(R.string.skip_sponsors_hint),
+                checked = skipSponsors,
+                onChange = onSkipSponsors,
+            )
+            SwitchRow(
+                title = stringResource(R.string.picture_in_picture),
+                hint = stringResource(R.string.picture_in_picture_hint),
+                checked = pictureInPicture,
+                onChange = onPictureInPicture,
+            )
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        Switch(checked, onCheckedChange = null)
     }
 }
 

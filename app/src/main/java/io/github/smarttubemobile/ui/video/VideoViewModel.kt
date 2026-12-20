@@ -108,6 +108,10 @@ class VideoViewModel(
         viewModelScope.launch { settingsRepository.setSkipSponsors(skip) }
     }
 
+    fun setPictureInPicture(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPictureInPicture(enabled) }
+    }
+
     /** True the first time only: after a refusal or two the system won't ask anyway. */
     suspend fun shouldAskForNotifications(): Boolean {
         if (settingsRepository.player.first().askedForNotifications) return false

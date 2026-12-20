@@ -29,6 +29,8 @@
     <string name="speed">Скорость</string>
     <string name="skip_sponsors">Пропускать рекламу в видео</string>
     <string name="skip_sponsors_hint">Фрагменты, отмеченные пользователями SponsorBlock: реклама, заставки, просьбы подписаться</string>
+    <string name="picture_in_picture">Окно поверх других приложений</string>
+    <string name="picture_in_picture_hint">При выходе из приложения видео продолжится в маленьком окне. Если выключено, продолжится только звук</string>
     <string name="skipped">Пропущено: %1$s</string>
     <string name="undo">Вернуть</string>
     <string name="skip_sponsor">реклама</string>
