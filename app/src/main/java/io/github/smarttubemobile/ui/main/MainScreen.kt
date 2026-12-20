@@ -63,6 +63,9 @@ fun MainScreen(
     val savedTabs = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
 
+    // With accounts there already it's enough to select one.
+    val onGuestSignIn = if (accounts?.accounts.isNullOrEmpty()) onSignInClick else onAccountClick
+
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
 
     fun onTabClick(clicked: Tab) {
@@ -114,13 +117,13 @@ fun MainScreen(
                         viewModel = viewModel(key = "home", factory = AccountFeedViewModel.HomeFactory),
                         gridState = homeGrid,
                         onVideoClick = onVideoClick,
-                        onSignInClick = onSignInClick,
+                        onSignInClick = onGuestSignIn,
                     )
                     Tab.Subscriptions -> AccountFeed(
                         viewModel = viewModel(key = "subscriptions", factory = AccountFeedViewModel.SubscriptionsFactory),
                         gridState = subscriptionsGrid,
                         onVideoClick = onVideoClick,
-                        onSignInClick = onSignInClick,
+                        onSignInClick = onGuestSignIn,
                     )
                 }
             }
