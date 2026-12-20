@@ -17,7 +17,29 @@
     <string name="feed_network_error">Нет связи с YouTube. Проверьте интернет.</string>
     <string name="guest_hint">Войдите, чтобы видеть рекомендации и подписки. Поиск работает и без аккаунта.</string>
     <string name="sign_in_action">Войти</string>
-    <string name="no_player_yet">Воспроизведение появится на следующем шаге</string>
+
+    <string name="play">Воспроизвести</string>
+    <string name="pause">Пауза</string>
+    <string name="playback_position">Позиция воспроизведения</string>
+    <string name="fullscreen">На весь экран</string>
+    <string name="exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="playback_settings">Настройки воспроизведения</string>
+    <string name="quality">Качество</string>
+    <string name="quality_auto">Авто</string>
+    <string name="speed">Скорость</string>
+    <string name="skip_sponsors">Пропускать рекламу в видео</string>
+    <string name="skip_sponsors_hint">Фрагменты, отмеченные пользователями SponsorBlock: реклама, заставки, просьбы подписаться</string>
+    <string name="skipped">Пропущено: %1$s</string>
+    <string name="undo">Вернуть</string>
+    <string name="skip_sponsor">реклама</string>
+    <string name="skip_selfpromo">самореклама</string>
+    <string name="skip_interaction">просьба подписаться</string>
+    <string name="skip_intro">заставка</string>
+    <string name="skip_outro">титры</string>
+    <string name="skip_preview">анонс или пересказ</string>
+    <string name="skip_nonmusic">фрагмент без музыки</string>
+    <string name="video_unavailable">YouTube не воспроизводит это видео.</string>
+    <string name="playback_error">Не удалось воспроизвести видео.</string>
 
     <string name="account">Аккаунт</string>
     <string name="not_signed_in">Вы не вошли в аккаунт</string>

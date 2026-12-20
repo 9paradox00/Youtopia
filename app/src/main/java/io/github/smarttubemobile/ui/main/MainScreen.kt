@@ -52,7 +52,6 @@ fun MainScreen(
     onSearchClick: () -> Unit,
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
-    snackbarHost: @Composable () -> Unit,
     accountViewModel: AccountViewModel = viewModel(factory = AccountViewModel.Factory),
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
@@ -108,7 +107,6 @@ fun MainScreen(
                 )
             }
         },
-        snackbarHost = snackbarHost,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             savedTabs.SaveableStateProvider(tab) {

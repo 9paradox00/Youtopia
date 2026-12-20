@@ -65,8 +65,6 @@ class BrowseLiveTest {
         rule.waitForIdle()
         rule.screenshot("results_more")
 
-        rule.onAllNodes(hasText(" • ", substring = true)).onFirst().performClick()
-        rule.waitForText(R.string.no_player_yet)
         rule.onNodeWithContentDescription(rule.text(R.string.back)).performClick()
         rule.waitForText(R.string.not_signed_in)
         rule.onNodeWithText(rule.text(R.string.sign_in_action)).assertExists()

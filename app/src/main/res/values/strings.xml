@@ -18,7 +18,29 @@
     <string name="feed_network_error">No connection to YouTube. Check your internet.</string>
     <string name="guest_hint">Sign in to see recommendations and subscriptions. Search works without an account.</string>
     <string name="sign_in_action">Sign in</string>
-    <string name="no_player_yet">Playback comes in the next step</string>
+
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="playback_position">Playback position</string>
+    <string name="fullscreen">Full screen</string>
+    <string name="exit_fullscreen">Exit full screen</string>
+    <string name="playback_settings">Playback settings</string>
+    <string name="quality">Quality</string>
+    <string name="quality_auto">Auto</string>
+    <string name="speed">Speed</string>
+    <string name="skip_sponsors">Skip sponsors</string>
+    <string name="skip_sponsors_hint">Parts marked by SponsorBlock users: ads, intros, calls to subscribe</string>
+    <string name="skipped">Skipped: %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="skip_sponsor">sponsor</string>
+    <string name="skip_selfpromo">self-promotion</string>
+    <string name="skip_interaction">call to subscribe</string>
+    <string name="skip_intro">intro</string>
+    <string name="skip_outro">end credits</string>
+    <string name="skip_preview">preview or recap</string>
+    <string name="skip_nonmusic">part without music</string>
+    <string name="video_unavailable">YouTube doesn\'t play this video.</string>
+    <string name="playback_error">Couldn\'t play the video.</string>
 
     <string name="account">Account</string>
     <string name="not_signed_in">You\'re not signed in</string>

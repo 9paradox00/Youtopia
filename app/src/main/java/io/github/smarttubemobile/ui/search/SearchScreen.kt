@@ -54,7 +54,6 @@ import io.github.smarttubemobile.ui.feed.FeedMessage
 fun SearchScreen(
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
-    snackbarHost: @Composable () -> Unit,
     viewModel: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
 ) {
     val results by viewModel.results.collectAsStateWithLifecycle()
@@ -133,7 +132,6 @@ fun SearchScreen(
                 },
             )
         },
-        snackbarHost = snackbarHost,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (isEditing) {
