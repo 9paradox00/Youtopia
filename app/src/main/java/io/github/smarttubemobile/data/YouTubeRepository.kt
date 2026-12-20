@@ -142,6 +142,7 @@ class YouTubeRepository(
             id = id,
             title = title.orEmpty(),
             subtitle = secondTitle?.toString()?.replace(WIDE_GAP, " • ")?.takeIf { it.isNotBlank() },
+            author = author?.takeIf { it.isNotBlank() },
             thumbnailUrl = cardImageUrl,
             badge = badgeText?.takeIf { it.isNotBlank() },
             isLive = isLive,

@@ -61,4 +61,6 @@
     <string name="sign_in_network_error">No connection to YouTube. Check your internet and get a new code.</string>
     <string name="sign_in_error">Couldn\'t sign in. The code may have expired, get a new one.</string>
     <string name="no_browser">No browser found. Open youtube.com/activate on another device.</string>
+    <string name="seek_back">10 seconds back</string>
+    <string name="seek_forward">10 seconds forward</string>
 </resources>

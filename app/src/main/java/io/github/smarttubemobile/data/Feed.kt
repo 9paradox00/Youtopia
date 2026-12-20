@@ -12,6 +12,8 @@ data class Video(
     val isShorts: Boolean = false,
     /** From 0 to 1, null if the video hasn't been watched. */
     val progress: Float? = null,
+    /** The channel. */
+    val author: String? = null,
 )
 
 /**

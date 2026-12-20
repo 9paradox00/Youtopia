@@ -60,4 +60,6 @@
     <string name="sign_in_network_error">Нет связи с YouTube. Проверьте интернет и получите новый код.</string>
     <string name="sign_in_error">Не удалось войти. Возможно, код устарел, получите новый.</string>
     <string name="no_browser">Браузер не найден. Откройте youtube.com/activate на другом устройстве.</string>
+    <string name="seek_back">Назад на 10 секунд</string>
+    <string name="seek_forward">Вперёд на 10 секунд</string>
 </resources>

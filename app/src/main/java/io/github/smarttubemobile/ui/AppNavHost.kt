@@ -1,6 +1,7 @@
 package io.github.smarttubemobile.ui
 
 import androidx.compose.runtime.Composable
+import io.github.smarttubemobile.player.VideoInfo
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,7 +23,13 @@ data object SearchRoute
 
 /** @property title known already, so there's no need to wait for it, same as [subtitle] */
 @Serializable
-data class VideoRoute(val id: String, val title: String = "", val subtitle: String = "")
+data class VideoRoute(
+    val id: String,
+    val title: String = "",
+    val subtitle: String = "",
+    val author: String? = null,
+    val thumbnailUrl: String? = null,
+)
 
 @Serializable
 data object AccountRoute
@@ -34,7 +41,7 @@ data object SignInRoute
 fun AppNavHost() {
     val navController = rememberNavController()
 
-    fun openVideo(video: Video) = navController.navigate(VideoRoute(video.id, video.title, video.subtitle.orEmpty()))
+    fun openVideo(video: Video) = navController.navigate(VideoRoute(video.id, video.title, video.subtitle.orEmpty(), video.author, video.thumbnailUrl))
 
     NavHost(navController, startDestination = MainRoute) {
         composable<MainRoute> {
@@ -54,8 +61,7 @@ fun AppNavHost() {
         composable<VideoRoute> {
             val route = it.toRoute<VideoRoute>()
             VideoScreen(
-                videoId = route.id,
-                title = route.title,
+                video = VideoInfo(route.id, route.title, route.author ?: route.subtitle, route.thumbnailUrl),
                 subtitle = route.subtitle,
                 onBack = dropUnlessResumed { navController.popBackStack() },
             )

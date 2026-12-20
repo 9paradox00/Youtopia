@@ -1,6 +1,11 @@
 package io.github.smarttubemobile.ui.video
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,11 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +70,7 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.player.VideoError
+import io.github.smarttubemobile.player.VideoInfo
 import io.github.smarttubemobile.ui.feed.RetryButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -70,13 +78,13 @@ import kotlinx.coroutines.flow.Flow
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoScreen(
-    videoId: String,
-    title: String,
+    video: VideoInfo,
     subtitle: String,
     onBack: () -> Unit,
     viewModel: VideoViewModel = viewModel(factory = VideoViewModel.Factory),
 ) {
-    LaunchedEffect(videoId) { viewModel.open(videoId) }
+    LaunchedEffect(video.id) { viewModel.open(video) }
+    val title = video.title
 
     val videoPlayer = viewModel.player
     val player = videoPlayer.player
@@ -90,9 +98,11 @@ fun VideoScreen(
     var isSeeking by remember { mutableStateOf(false) }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Playing with the screen off needs a service, which is yet to come.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
+    // Out of sight only the sound goes on, the picture would waste the traffic.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { videoPlayer.setVideoHidden(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { videoPlayer.setVideoHidden(false) }
     KeepScreenOn(progress.isPlayRequested && state.error == null)
+    AskForNotifications(viewModel::shouldAskForNotifications)
     BackHandler(enabled = fullscreen.isFullscreen) { fullscreen.set(false) }
 
     LaunchedEffect(areControlsVisible, progress.isPlaying, isSeeking, areSettingsOpen) {
@@ -286,3 +296,16 @@ private fun KeepScreenOn(enabled: Boolean) {
 }
 
 private const val CONTROLS_TIMEOUT_MS = 3_000L
+
+/** Without the permission the sound still goes on out of the app, but there's nothing to stop it with. */
+@Composable
+private fun AskForNotifications(shouldAsk: () -> Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted && shouldAsk()) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}

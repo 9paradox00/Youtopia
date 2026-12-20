@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -42,6 +43,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** What there is to know about a video before it's loaded, for the notification. */
+data class VideoInfo(val id: String, val title: String, val author: String?, val thumbnailUrl: String?)
 
 data class VideoState(
     val videoId: String? = null,
@@ -104,6 +108,7 @@ class VideoPlayer(
     /** Segments that have just been skipped. */
     val skipped = _skipped.asSharedFlow()
 
+    private var mediaItem = MediaItem.EMPTY
     private var loadJob: Job? = null
     private var descriptionJob: Job? = null
     private var sponsorJob: Job? = null
@@ -125,9 +130,20 @@ class VideoPlayer(
     }
 
     /** Starts the video unless it's the current one already. */
-    fun open(videoId: String) {
+    fun open(video: VideoInfo) {
+        val videoId = video.id
         if (videoId == _state.value.videoId) return
         close()
+        mediaItem = MediaItem.Builder()
+            .setMediaId(videoId)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(video.title)
+                    .setArtist(video.author)
+                    .setArtworkUri(video.thumbnailUrl?.let(Uri::parse))
+                    .build(),
+            )
+            .build()
         _state.update { it.copy(videoId = videoId) }
         load(videoId, startPositionMs = null)
         loadDescription(videoId)
@@ -143,6 +159,7 @@ class VideoPlayer(
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         exoPlayer.setPlaybackSpeed(1f)
+        setVideoHidden(false)
         _state.value = VideoState(skipSponsors = settings.skipSponsors)
     }
 
@@ -156,6 +173,14 @@ class VideoPlayer(
         } else {
             load(videoId, currentPosition())
         }
+    }
+
+    /** Plays only the sound while nobody sees the picture. */
+    fun setVideoHidden(hidden: Boolean) {
+        if (exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO) == hidden) return
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, hidden)
+            .build()
     }
 
     /** @param quality null to let the player decide */
@@ -205,12 +230,14 @@ class VideoPlayer(
                 DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream())
             }
             preferOriginalAudio(manifest)
-            DashMediaSource.Factory(http).createMediaSource(manifest)
+            DashMediaSource.Factory(http).createMediaSource(manifest, mediaItem)
         }
-        is StreamSource.DashUrl -> DashMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(source.url))
-        is StreamSource.Hls -> HlsMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(source.url))
-        is StreamSource.File -> ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(source.url))
+        is StreamSource.DashUrl -> DashMediaSource.Factory(http).createMediaSource(mediaItem.withUri(source.url))
+        is StreamSource.Hls -> HlsMediaSource.Factory(http).createMediaSource(mediaItem.withUri(source.url))
+        is StreamSource.File -> ProgressiveMediaSource.Factory(http).createMediaSource(mediaItem.withUri(source.url))
     }
+
+    private fun MediaItem.withUri(url: String) = buildUpon().setUri(url).build()
 
     /** Or the player would take a dub in the language of the phone. The core names the tracks like "en (original)". */
     private fun preferOriginalAudio(manifest: DashManifest) {

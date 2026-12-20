@@ -18,7 +18,8 @@ import io.github.smarttubemobile.player.VideoPlayer
 class App : Application(), SingletonImageLoader.Factory {
     val youTube by lazy { YouTubeRepository() }
     val accounts by lazy { AccountRepository() }
-    val player by lazy { VideoPlayer(this, youTube, PlayerSettings(this)) }
+    val playerSettings by lazy { PlayerSettings(this) }
+    val player by lazy { VideoPlayer(this, youTube, playerSettings) }
 
     override fun onCreate() {
         super.onCreate()

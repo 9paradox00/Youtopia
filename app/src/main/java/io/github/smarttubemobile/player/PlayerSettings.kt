@@ -15,4 +15,9 @@ class PlayerSettings(context: Context) {
     var skipSponsors: Boolean
         get() = prefs.getBoolean("skip_sponsors", true)
         set(value) = prefs.edit { putBoolean("skip_sponsors", value) }
+
+    /** Whether the app has asked to show the controls in the notification shade: once is enough. */
+    var askedForNotifications: Boolean
+        get() = prefs.getBoolean("asked_for_notifications", false)
+        set(value) = prefs.edit { putBoolean("asked_for_notifications", value) }
 }
