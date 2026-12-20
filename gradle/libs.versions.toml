@@ -1,6 +1,7 @@
 [versions]
-# AGP 9 drops the 'kotlin-android' plugin that MediaServiceCore applies, so stay on 8.x.
-agp = "8.13.2"
+compileSdk = "36"
+minSdk = "26"
+agp = "9.5.3"
 kotlin = "2.2.21"
 coroutines = "1.10.2"
 composeBom = "2025.12.01"
@@ -47,6 +48,5 @@ robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectr
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

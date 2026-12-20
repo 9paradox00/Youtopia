@@ -16,6 +16,18 @@ dependencyResolutionManagement {
 rootProject.name = "SmartTubeMobile"
 include(":app")
 
-// The core ships its own module list. It expects SharedModules to be a sibling of MediaServiceCore.
-(gradle as ExtensionAware).extra["mediaServiceCoreRoot"] = file("MediaServiceCore")
-apply(from = "MediaServiceCore/core_settings.gradle")
+// The modules of the core that the app needs. Their sources are in the submodules and stay unmodified; their build
+// scripts are ours, in core-build/: the core's own ones are written for AGP 4 and its kotlin-android plugin, which
+// AGP 9 no longer takes. See core-build/README.md.
+val coreModules = mapOf(
+    "mediaserviceinterfaces" to "MediaServiceCore/mediaserviceinterfaces",
+    "youtubeapi" to "MediaServiceCore/youtubeapi",
+    "sharedutils" to "SharedModules/sharedutils",
+    "commons-io-2.8.0" to "SharedModules/commons-io-2.8.0",
+    "j2v8" to "SharedModules/j2v8",
+)
+for (name in coreModules.keys) {
+    include(":$name")
+    project(":$name").projectDir = file("core-build/$name")
+}
+(gradle as ExtensionAware).extra["coreModules"] = coreModules
