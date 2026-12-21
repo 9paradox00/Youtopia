@@ -63,7 +63,6 @@ import io.github.smarttubemobile.ui.glass.glassContent
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-
 /** What the player shows over the picture for a moment after a gesture. */
 @Stable
 class PlayerHints {
@@ -138,6 +137,8 @@ fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifie
  * Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages.
  *
  * @param next what to offer at the end, null if there's nothing
+ * @param nextAtMs when it begins by itself, null unless it's about to
+ * @param onStay not to go on by itself
  * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
  */
@@ -157,8 +158,10 @@ fun PlayerOverlay(
     canHideControls: Boolean,
     isLiked: Boolean,
     next: Video?,
+    nextAtMs: Long?,
     onControlsVisible: (Boolean) -> Unit,
     onLike: ((Boolean) -> Unit)?,
+    onStay: () -> Unit,
     onSubtitles: (show: Boolean) -> Unit,
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
@@ -195,7 +198,8 @@ fun PlayerOverlay(
 
     val gestures = rememberGestures(
         player, chapters, place, zoom, hints, isFullscreen,
-        onTap = { onControlsVisible(!areControlsVisible) },
+        // The first tap beside the offer refuses it, the next one leaves only the picture.
+        onTap = { if (nextAtMs != null) onStay() else onControlsVisible(!areControlsVisible) },
         onControlsHidden = { onControlsVisible(false) },
         onFullscreen = onFullscreen,
         onMinimize = onMinimize,
@@ -223,6 +227,8 @@ fun PlayerOverlay(
                     isFullscreen = isFullscreen,
                     isLiked = isLiked,
                     next = next,
+                    nextAtMs = nextAtMs,
+                    onStay = onStay,
                     onLike = onLike,
                     onSeeking = {
                         isSeeking = it

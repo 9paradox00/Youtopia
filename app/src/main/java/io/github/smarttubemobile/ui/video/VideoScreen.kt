@@ -206,6 +206,10 @@ fun VideoScreen(
             menus.close()
         }
     }
+    // What's being read or chosen would close along with this video.
+    val isBusy = !isMinimized && !isInPictureInPicture && (areSettingsOpen || areVoicesOpen || isSleepOpen || areSubtitlesOpen ||
+        areRelatedOpen || isDownloadOpen || menus.isOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown))
+    LaunchedEffect(isBusy, status.nextAtMs) { if (isBusy && status.nextAtMs != null) viewModel.stay() }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
     SubtitleMessages(snackbar, viewModel.subtitlesRefused)
@@ -314,6 +318,8 @@ fun VideoScreen(
                         canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
                         isLiked = marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true),
                         next = status.next,
+                        nextAtMs = status.nextAtMs,
+                        onStay = viewModel::stay,
                         onControlsVisible = { areControlsVisible = it },
                         // Otherwise it's below the picture.
                         onLike = { liked: Boolean -> viewModel.setLiked(liked) }.takeIf { fullscreen.isFullscreen && details != null },
@@ -357,6 +363,7 @@ fun VideoScreen(
                 subtitles = playerState.subtitles,
                 shownSubtitles = playerState.shownSubtitles,
                 sleep = status.sleep,
+                autoplay = settings.autoplay,
                 skipSponsors = settings.skipSponsors,
                 pictureInPicture = settings.pictureInPicture,
                 onQuality = { viewModel.setQuality(it?.lines) },
@@ -373,6 +380,7 @@ fun VideoScreen(
                     areSettingsOpen = false
                     isSleepOpen = true
                 },
+                onAutoplay = viewModel::setAutoplay,
                 onSkipSponsors = viewModel::setSkipSponsors,
                 onPictureInPicture = viewModel::setPictureInPicture,
                 onDismiss = { areSettingsOpen = false },

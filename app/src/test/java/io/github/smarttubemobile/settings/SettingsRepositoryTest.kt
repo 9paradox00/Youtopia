@@ -37,7 +37,8 @@ class SettingsRepositoryTest {
         val settings = SettingsRepository(context)
         settings.setQuality(1080)
         settings.setSkipSponsors(false)
-        assertEquals(PlayerSettings(1080, skipSponsors = false), settings.player.first())
+        settings.setAutoplay(false)
+        assertEquals(PlayerSettings(1080, skipSponsors = false, autoplay = false), settings.player.first())
         settings.setQuality(null)
         assertEquals(null, settings.player.first().quality)
     }

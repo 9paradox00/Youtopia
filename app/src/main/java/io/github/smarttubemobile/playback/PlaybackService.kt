@@ -2,6 +2,8 @@ package io.github.smarttubemobile.playback
 
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -18,6 +20,7 @@ import io.github.smarttubemobile.openAppIntent
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -31,6 +34,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var playback: VideoPlayback
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
+    private lateinit var upNext: UpNext
 
     override fun onCreate() {
         super.onCreate()
@@ -65,8 +69,17 @@ class PlaybackService : MediaSessionService() {
         )
         sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
             .also(player::addListener)
+        upNext = UpNext(
+            hasNext = queue.next.map { it != null && !it.isInList },
+            isEnabled = app.settings.player.map { it.autoplay },
+            isSeen = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
+            scope = scope,
+            goOn = queue::goOn,
+        ).also(player::addListener)
         scope.launch {
-            combine(playback.status, sleepTimer.sleep, queue.next) { status, sleep, next -> status.copy(sleep = sleep, next = next) }
+            combine(playback.status, sleepTimer.sleep, queue.next, upNext.startsAtMs) { status, sleep, next, nextAt ->
+                status.copy(sleep = sleep, next = next?.video, nextAtMs = nextAt)
+            }
                 .collect { session.setSessionExtras(it.toBundle()) }
         }
     }
@@ -93,6 +106,7 @@ class PlaybackService : MediaSessionService() {
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(PlaybackCommands.RETRY)
                         .add(PlaybackCommands.SLEEP)
+                        .add(PlaybackCommands.STAY)
                         .build(),
                 )
                 .build()
@@ -115,6 +129,7 @@ class PlaybackService : MediaSessionService() {
             when (customCommand.customAction) {
                 PlaybackCommands.RETRY.customAction -> playback.retry()
                 PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
+                PlaybackCommands.STAY.customAction -> upNext.stay()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))

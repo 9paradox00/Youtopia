@@ -31,11 +31,13 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.playback.Sleep
+import io.github.smarttubemobile.playback.UpNext
 import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import io.github.smarttubemobile.ui.glass.smoothShape
+
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
@@ -51,6 +53,7 @@ fun BoxScope.PlaybackSettingsSheet(
     subtitles: List<Subtitles>,
     shownSubtitles: Subtitles?,
     sleep: Sleep?,
+    autoplay: Boolean,
     skipSponsors: Boolean,
     pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
@@ -58,6 +61,7 @@ fun BoxScope.PlaybackSettingsSheet(
     onVoice: () -> Unit,
     onSubtitles: () -> Unit,
     onSleep: () -> Unit,
+    onAutoplay: (Boolean) -> Unit,
     onSkipSponsors: (Boolean) -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -104,6 +108,13 @@ fun BoxScope.PlaybackSettingsSheet(
                 SheetRow(stringResource(R.string.sleep_timer), sleepText(sleep), onSleep)
             }
             GlassGroup {
+                SwitchRow(
+                    title = stringResource(R.string.autoplay),
+                    hint = stringResource(R.string.autoplay_hint, UpNext.COUNTDOWN_MS / 1000),
+                    checked = autoplay,
+                    onChange = onAutoplay,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(
                     title = stringResource(R.string.skip_sponsors),
                     hint = stringResource(R.string.skip_sponsors_hint),

@@ -10,7 +10,6 @@ import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
 
-
 /**
  * What the playback service knows beyond the player's own state. It reaches the screens as the session's extras.
  *
@@ -18,6 +17,7 @@ import io.github.smarttubemobile.data.Video
  *   and go meanwhile, while other streams are being tried.
  * @property segments the parts that are skipped, in order
  * @property sleep when playback stops by itself, null if it doesn't
+ * @property nextAtMs when [next] begins by itself, by [android.os.SystemClock.elapsedRealtime]. Null unless it's about to
  * @property next what the player goes on to when asked for the next one, null if there's none or it isn't known yet
  */
 data class PlaybackStatus(
@@ -25,6 +25,7 @@ data class PlaybackStatus(
     val segments: List<SkipSegment> = emptyList(),
     val sleep: Sleep? = null,
     val next: Video? = null,
+    val nextAtMs: Long? = null,
 ) {
     fun toBundle(): Bundle = bundleOf(
         ERROR to when (error) {
@@ -41,6 +42,7 @@ data class PlaybackStatus(
         SLEEP_MINUTES to (sleep as? Sleep.After)?.minutes,
         SLEEP_AT to (sleep as? Sleep.After)?.atMs,
         NEXT to next?.let { encodeToSavedState(it) },
+        NEXT_AT to nextAtMs,
     )
 
     companion object {
@@ -56,6 +58,7 @@ data class PlaybackStatus(
         private const val SLEEP_MINUTES = "sleep_minutes"
         private const val SLEEP_AT = "sleep_at"
         private const val NEXT = "next"
+        private const val NEXT_AT = "next_at"
 
         fun from(bundle: Bundle): PlaybackStatus {
             val starts = bundle.getLongArray(SEGMENT_STARTS) ?: LongArray(0)
@@ -78,6 +81,7 @@ data class PlaybackStatus(
                     else -> null
                 },
                 next = bundle.getBundle(NEXT)?.let { decodeFromSavedState<Video>(it) },
+                nextAtMs = bundle.getLong(NEXT_AT).takeIf { it > 0 },
             )
         }
     }
@@ -90,6 +94,9 @@ object PlaybackCommands {
 
     /** From a screen: stop by itself, see [sleepArgs]. */
     val SLEEP = SessionCommand("io.github.smarttubemobile.SLEEP", Bundle.EMPTY)
+
+    /** From a screen: not to go on with the next video by itself this time. */
+    val STAY = SessionCommand("io.github.smarttubemobile.STAY", Bundle.EMPTY)
 
     /** From the service: it was time to sleep, and playback has stopped. */
     val SLEPT = SessionCommand("io.github.smarttubemobile.SLEPT", Bundle.EMPTY)

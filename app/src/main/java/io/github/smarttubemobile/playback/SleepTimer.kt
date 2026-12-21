@@ -62,7 +62,8 @@ class SleepTimer(
         }
         val wasPlaying = player.playWhenReady &&
             (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
-        if (wasPlaying) player.pause()
+        // After the end as well, or the next video would begin.
+        if (player.playWhenReady) player.pause()
         set(null)
         if (wasPlaying) onStopped()
     }

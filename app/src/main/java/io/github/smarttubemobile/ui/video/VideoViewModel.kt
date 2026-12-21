@@ -441,6 +441,11 @@ class VideoViewModel(
         (_player.value as? MediaController)?.sendCustomCommand(PlaybackCommands.SLEEP, PlaybackCommands.sleepArgs(sleep))
     }
 
+    /** Not to go on with the next video by itself this time. */
+    fun stay() {
+        (_player.value as? MediaController)?.sendCustomCommand(PlaybackCommands.STAY, Bundle.EMPTY)
+    }
+
     /** The sleep timer has stopped the video too early. */
     fun sleepLater(minutes: Int) {
         setSleep(Sleep.After(minutes))
@@ -468,6 +473,10 @@ class VideoViewModel(
 
     fun setSkipSponsors(skip: Boolean) {
         viewModelScope.launch { settingsRepository.setSkipSponsors(skip) }
+    }
+
+    fun setAutoplay(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoplay(enabled) }
     }
 
     fun setPictureInPicture(enabled: Boolean) {

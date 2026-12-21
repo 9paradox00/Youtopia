@@ -1,5 +1,6 @@
 package io.github.smarttubemobile.ui.video
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,14 +44,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -80,6 +87,7 @@ import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.playback.UpNext
 import io.github.smarttubemobile.ui.feed.Thumbnail
 import io.github.smarttubemobile.ui.glass.GlassButtonSurface
 import io.github.smarttubemobile.ui.glass.GlassIconButton
@@ -87,6 +95,7 @@ import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 
@@ -107,6 +116,8 @@ fun PlayerControls(
     isFullscreen: Boolean,
     isLiked: Boolean,
     next: Video?,
+    nextAtMs: Long?,
+    onStay: () -> Unit,
     onSeeking: (Boolean) -> Unit,
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
@@ -145,7 +156,7 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, next, onLike, onSubtitles, onChat, onSettings)
+                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -205,6 +216,8 @@ private fun BoxScope.UsualControls(
     sizes: ControlSizes,
     isLiked: Boolean,
     next: Video?,
+    nextAtMs: Long?,
+    onStay: () -> Unit,
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
@@ -231,15 +244,15 @@ private fun BoxScope.UsualControls(
         // The bar below has as much room around it.
         Modifier.align(Alignment.BottomStart).padding(start = ControlsPadding).semantics { toggleableState = ToggleableState(isLiked) },
     )
+    // Of one opened by its address there may be nothing to show.
+    val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
     Row(
         modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(sizes.between),
+        horizontalArrangement = Arrangement.spacedBy(if (offered == null) sizes.between else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Of one opened by its address there may be nothing to show.
-        val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
         // Beside the offer there's only room for what can be used.
-        if (offered == null || state.hasPrevious) {
+        if (offered == null || state.hasPrevious && nextAtMs == null) {
             AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, sizes.anotherVideo, player::seekToPrevious)
         }
         if (state.isBuffering) {
@@ -248,7 +261,8 @@ private fun BoxScope.UsualControls(
             PlayPauseButton(player, state.isEnded, sizes.play)
         }
         if (offered != null) {
-            NextVideo(offered, sizes, player::seekToNext, Modifier.weight(1f, fill = false))
+            NextVideo(offered, nextAtMs, sizes, player::seekToNext, Modifier.weight(1f, fill = false))
+            if (nextAtMs != null) CornerButton(Icons.Default.Close, R.string.cancel, sizes, onStay)
         } else {
             AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
         }
@@ -272,9 +286,9 @@ private fun CornerButton(
     tint = Color.White,
 )
 
-/** What to go on with, offered once the video is over. It doesn't begin by itself. */
+/** What to go on with, offered once the video is over. @param startsAtMs when it begins by itself, null if it doesn't */
 @Composable
-private fun NextVideo(video: Video, sizes: ControlSizes, onClick: () -> Unit, modifier: Modifier) = GlassButtonSurface(
+private fun NextVideo(video: Video, startsAtMs: Long?, sizes: ControlSizes, onClick: () -> Unit, modifier: Modifier) = GlassButtonSurface(
     onClick = onClick,
     modifier = modifier.widthIn(max = 420.dp),
     shape = smoothShape(24.dp),
@@ -286,15 +300,42 @@ private fun NextVideo(video: Video, sizes: ControlSizes, onClick: () -> Unit, mo
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(video, Modifier.height(sizes.nextPicture).aspectRatio(16f / 9), smoothShape(16.dp))
+        Box(Modifier.height(sizes.nextPicture).aspectRatio(16f / 9)) {
+            // Its length would only get in the way of the seconds.
+            Thumbnail(if (startsAtMs == null) video else video.copy(badge = null), Modifier.matchParentSize(), smoothShape(16.dp))
+            if (startsAtMs != null) Countdown(startsAtMs, Modifier.matchParentSize().clip(smoothShape(16.dp)))
+        }
         Column(Modifier.weight(1f, fill = false).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val style = TextStyle(color = Color.White, shadow = OverPicture.shadow)
-            Text(stringResource(R.string.next_video), style = MaterialTheme.typography.labelMedium.merge(style), maxLines = 1)
+            Text(
+                stringResource(if (startsAtMs == null) R.string.next_video else R.string.next_starts),
+                style = MaterialTheme.typography.labelMedium.merge(style),
+                maxLines = 1,
+            )
             Text(video.title, style = MaterialTheme.typography.titleSmall.merge(style), maxLines = 2, overflow = TextOverflow.Ellipsis)
             (video.author ?: video.subtitle?.substringBefore(" • "))?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall.merge(style), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** The seconds left, and a ring that closes as they go. */
+@Composable
+private fun Countdown(toMs: Long, modifier: Modifier) {
+    val left = remember(toMs) { mutableLongStateOf(toMs - SystemClock.elapsedRealtime()) }
+    LaunchedEffect(toMs) { while (true) withFrameMillis { left.longValue = toMs - SystemClock.elapsedRealtime() } }
+    val seconds by remember(toMs) { derivedStateOf { ceil(left.longValue / 1000f).toInt().coerceAtLeast(0) } }
+    Box(modifier.background(Color.Black.copy(alpha = 0.5f)).clearAndSetSemantics {}, Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { 1 - left.longValue / UpNext.COUNTDOWN_MS.toFloat() },
+            modifier = Modifier.fillMaxHeight(0.72f).aspectRatio(1f),
+            color = Color.White,
+            strokeWidth = 3.dp,
+            trackColor = Color.White.copy(alpha = 0.3f),
+            gapSize = 0.dp,
+        )
+        Text(seconds.toString(), color = Color.White, style = MaterialTheme.typography.titleMedium)
     }
 }
 

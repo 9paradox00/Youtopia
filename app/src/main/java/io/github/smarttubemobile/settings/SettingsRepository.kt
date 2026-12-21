@@ -12,17 +12,19 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 /** What's kept from one video to another. */
 data class PlayerSettings(
     /** Like 1080, null to let the player decide. */
     val quality: Int? = null,
     val skipSponsors: Boolean = true,
+    /** Whether a suggested video begins by itself after the current one. */
+    val autoplay: Boolean = true,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
@@ -56,6 +58,7 @@ class SettingsRepository(context: Context) {
             PlayerSettings(
                 quality = it[QUALITY]?.takeIf { lines -> lines > 0 },
                 skipSponsors = it[SKIP_SPONSORS] ?: true,
+                autoplay = it[AUTOPLAY] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
                 keepHistory = it[KEEP_HISTORY] ?: true,
@@ -83,6 +86,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setSkipSponsors(skip: Boolean) = store.edit { it[SKIP_SPONSORS] = skip }
 
+    suspend fun setAutoplay(enabled: Boolean) = store.edit { it[AUTOPLAY] = enabled }
+
     suspend fun setPictureInPicture(enabled: Boolean) = store.edit { it[PICTURE_IN_PICTURE] = enabled }
 
     suspend fun setAskedForNotifications() = store.edit { it[ASKED_FOR_NOTIFICATIONS] = true }
@@ -104,6 +109,7 @@ class SettingsRepository(context: Context) {
     private companion object {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
+        val AUTOPLAY = booleanPreferencesKey("autoplay")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")

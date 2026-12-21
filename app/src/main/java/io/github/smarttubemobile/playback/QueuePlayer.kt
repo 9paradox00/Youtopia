@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-
 /**
  * What the screens, the notification and headphones control: [player] that can also go to the next and the previous
  * video. The player itself only ever has the current one. The others aren't in its playlist, or it'd go on to the next
@@ -26,10 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 @OptIn(UnstableApi::class)
 class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : ForwardingSimpleBasePlayer(player) {
     private val queue = WatchQueue()
-    private val _next = MutableStateFlow<Video?>(null)
+    private val _next = MutableStateFlow<Next?>(null)
 
     /** What comes after the current video, null if there's nothing or it isn't known yet. */
-    val next: StateFlow<Video?> = _next.asStateFlow()
+    val next: StateFlow<Next?> = _next.asStateFlow()
 
     init {
         val handler = Handler(player.applicationLooper)
@@ -41,9 +40,13 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         })
     }
 
-    /** A list is played in a row. After other videos nothing begins by itself. */
+    /** A list is played in a row. After other videos it's up to [UpNext]. */
     private fun goOnWithList() {
-        if (player.playbackState != STATE_ENDED || !player.playWhenReady || !queue.isList) return
+        if (player.playbackState == STATE_ENDED && player.playWhenReady && queue.isList) goOn()
+    }
+
+    /** Plays the next video, if there's any. */
+    fun goOn() {
         play(queue.goToNext() ?: return)
         invalidateState()
     }
@@ -57,7 +60,7 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
     override fun getState(): State {
         val state = super.getState()
         // Asked for whenever anything has changed.
-        _next.value = queue.next
+        _next.value = queue.next?.let { Next(it, isInList = queue.isList) }
         val commands = state.availableCommands.buildUpon()
             .removeAll(*NEXT, *PREVIOUS)
             .apply { if (queue.next != null) addAll(*NEXT) }
@@ -113,6 +116,9 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
     }
 
     private fun positionOf(video: Video): Long = resumeMs(video) ?: C.TIME_UNSET
+
+    /** @property isInList whether it's from the same list as the current one, and not a suggestion */
+    data class Next(val video: Video, val isInList: Boolean)
 
     private companion object {
         /** A position is a little late by the time it gets here. */

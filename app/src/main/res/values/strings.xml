@@ -188,4 +188,8 @@
     <string name="live_chat">Live chat</string>
     <string name="chat_empty">Chat messages will appear here</string>
     <string name="to_new_messages">To new messages</string>
+
+    <string name="autoplay">Autoplay</string>
+    <string name="autoplay_hint">The next video starts %1$d s after the current one. You can cancel the countdown</string>
+    <string name="next_starts">Starts soon</string>
 </resources>

@@ -186,4 +186,8 @@
     <string name="live_chat">Чат</string>
     <string name="chat_empty">Здесь появятся сообщения из чата</string>
     <string name="to_new_messages">К новым сообщениям</string>
+
+    <string name="autoplay">Автовоспроизведение</string>
+    <string name="autoplay_hint">После видео через %1$d с начнётся следующее. Отсчёт можно отменить</string>
+    <string name="next_starts">Сейчас начнётся</string>
 </resources>
