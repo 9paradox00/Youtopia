@@ -81,6 +81,7 @@ fun AccountScreen(
     val touchFeedback by viewModel.touchFeedback.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
+    val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
     var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
@@ -161,13 +162,21 @@ fun AccountScreen(
             }
             SectionTitle(stringResource(R.string.playback))
             GlassSurface(Modifier.fillMaxWidth()) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.skip_title)) },
-                    modifier = Modifier.clickable(onClick = { isChoosingSkip = true }.felt()),
-                    supportingContent = { Text(skipText(skipped)) },
-                    leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_fast_forward), contentDescription = null) },
-                    colors = onGlass(),
-                )
+                Column {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.skip_title)) },
+                        modifier = Modifier.clickable(onClick = { isChoosingSkip = true }.felt()),
+                        supportingContent = { Text(skipText(skipped)) },
+                        leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_fast_forward), contentDescription = null) },
+                        colors = onGlass(),
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.pause_on_leave),
+                        hint = stringResource(R.string.pause_on_leave_hint),
+                        checked = pauseOnLeave,
+                        onChange = viewModel::setPauseOnLeave,
+                    )
+                }
             }
             SectionTitle(stringResource(R.string.links))
             GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }

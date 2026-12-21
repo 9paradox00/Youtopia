@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -39,6 +40,14 @@ class PlaybackService : MediaSessionService() {
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
     private lateinit var upNext: UpNext
+
+    /** Whether playback stops when the app is left, the screen turned off included. */
+    private var pausesOnLeave = false
+
+    /** A small window keeps the app started: what plays in it isn't left. */
+    private val leaving = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_STOP && pausesOnLeave) session?.player?.pause()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -81,6 +90,8 @@ class PlaybackService : MediaSessionService() {
             scope = scope,
             goOn = queue::goOn,
         ).also(player::addListener)
+        scope.launch { app.settings.player.collect { pausesOnLeave = it.pauseOnLeave } }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(leaving)
         scope.launch {
             combine(playback.status, sleepTimer.sleep, queue.next, upNext.startsAtMs) { status, sleep, next, nextAt ->
                 status.copy(sleep = sleep, next = next?.video, nextAtMs = nextAt)
@@ -114,6 +125,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(leaving)
         tracker.stopped()
         scope.cancel()
         session?.run {

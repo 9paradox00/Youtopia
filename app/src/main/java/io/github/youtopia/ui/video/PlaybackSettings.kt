@@ -60,6 +60,7 @@ fun BoxScope.PlaybackSettingsSheet(
     autoplay: Boolean,
     skipped: Set<SkipCategory>,
     pictureInPicture: Boolean,
+    pauseOnLeave: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
     onVoice: () -> Unit,
@@ -68,6 +69,7 @@ fun BoxScope.PlaybackSettingsSheet(
     onAutoplay: (Boolean) -> Unit,
     onSkip: () -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
+    onPauseOnLeave: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     GlassSheet(visible, onDismiss) {
@@ -125,6 +127,13 @@ fun BoxScope.PlaybackSettingsSheet(
                     hint = stringResource(R.string.picture_in_picture_hint),
                     checked = pictureInPicture,
                     onChange = onPictureInPicture,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    title = stringResource(R.string.pause_on_leave),
+                    hint = stringResource(R.string.pause_on_leave_hint),
+                    checked = pauseOnLeave,
+                    onChange = onPauseOnLeave,
                 )
             }
         }

@@ -369,6 +369,7 @@ fun VideoScreen(
                 autoplay = settings.autoplay,
                 skipped = settings.skipCategories,
                 pictureInPicture = settings.pictureInPicture,
+                pauseOnLeave = settings.pauseOnLeave,
                 onQuality = { viewModel.setQuality(it?.lines) },
                 onSpeed = { player?.setPlaybackSpeed(it) },
                 onVoice = {
@@ -389,6 +390,7 @@ fun VideoScreen(
                     isSkipOpen = true
                 },
                 onPictureInPicture = viewModel::setPictureInPicture,
+                onPauseOnLeave = viewModel::setPauseOnLeave,
                 onDismiss = { areSettingsOpen = false },
             )
             if (playerState != null) SkipSheet(

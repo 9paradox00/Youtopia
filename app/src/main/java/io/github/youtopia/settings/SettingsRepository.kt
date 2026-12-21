@@ -30,6 +30,8 @@ data class PlayerSettings(
     val autoplay: Boolean = true,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
+    /** Playback stops when the app is left or the screen turned off; a small window goes on playing. */
+    val pauseOnLeave: Boolean = false,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
     val askedForNotifications: Boolean = false,
     /** Whether YouTube learns what's watched. */
@@ -65,6 +67,7 @@ class SettingsRepository(context: Context) {
                     ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
                 autoplay = it[AUTOPLAY] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
+                pauseOnLeave = it[PAUSE_ON_LEAVE] ?: false,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
                 keepHistory = it[KEEP_HISTORY] ?: true,
                 voice = it[VOICE],
@@ -120,6 +123,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setPictureInPicture(enabled: Boolean) = store.edit { it[PICTURE_IN_PICTURE] = enabled }
 
+    suspend fun setPauseOnLeave(pause: Boolean) = store.edit { it[PAUSE_ON_LEAVE] = pause }
+
     suspend fun setAskedForNotifications() = store.edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 
     suspend fun setKeepHistory(keep: Boolean) = store.edit { it[KEEP_HISTORY] = keep }
@@ -145,6 +150,7 @@ class SettingsRepository(context: Context) {
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
+        val PAUSE_ON_LEAVE = booleanPreferencesKey("pause_on_leave")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
         val OFFERED_UPDATE = intPreferencesKey("offered_update")
         val KEEP_HISTORY = booleanPreferencesKey("keep_history")

@@ -476,6 +476,10 @@ class VideoViewModel(
         viewModelScope.launch { settingsRepository.setSkip(categories) }
     }
 
+    fun setPauseOnLeave(pause: Boolean) {
+        viewModelScope.launch { settingsRepository.setPauseOnLeave(pause) }
+    }
+
     fun setAutoplay(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoplay(enabled) }
     }

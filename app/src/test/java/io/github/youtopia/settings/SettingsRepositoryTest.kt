@@ -52,6 +52,14 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun pausingOnLeaveIsOffAtFirstAndKept() = runTest {
+        val settings = SettingsRepository(context)
+        assertEquals(false, settings.player.first().pauseOnLeave)
+        settings.setPauseOnLeave(true)
+        assertEquals(true, settings.player.first().pauseOnLeave)
+    }
+
+    @Test
     fun changesAreKept() = runTest {
         val settings = SettingsRepository(context)
         settings.setQuality(1080)

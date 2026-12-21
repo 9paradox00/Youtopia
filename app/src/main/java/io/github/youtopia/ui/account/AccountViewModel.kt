@@ -41,6 +41,13 @@ class AccountViewModel(
         viewModelScope.launch { settings.setKeepHistory(keep) }
     }
 
+    val pauseOnLeave: StateFlow<Boolean> =
+        settings.player.map { it.pauseOnLeave }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setPauseOnLeave(pause: Boolean) {
+        viewModelScope.launch { settings.setPauseOnLeave(pause) }
+    }
+
     val skipCategories: StateFlow<Set<SkipCategory>> =
         settings.player.map { it.skipCategories }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 

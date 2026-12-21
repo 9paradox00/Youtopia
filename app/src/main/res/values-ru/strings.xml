@@ -220,4 +220,6 @@
     <string name="skip_preview_hint">Что будет дальше или что было в прошлых видео</string>
     <string name="skip_nonmusic_hint">В клипах и концертах: разговоры и сцены без музыки</string>
     <string name="skip_filler_hint">Шутки и рассказы не по теме. Отмечают по-разному, может пропасть нужное</string>
+    <string name="pause_on_leave">Пауза при сворачивании</string>
+    <string name="pause_on_leave_hint">Видео останавливается, когда вы выходите из приложения или выключаете экран. Маленькое окно продолжает играть</string>
 </resources>
