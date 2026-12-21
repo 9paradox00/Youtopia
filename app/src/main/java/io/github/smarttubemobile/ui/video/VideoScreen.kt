@@ -94,8 +94,7 @@ import io.github.smarttubemobile.ui.common.MarkMessages
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.common.windowRoom
-import io.github.smarttubemobile.ui.downloads.DownloadOptionsSheet
-import io.github.smarttubemobile.ui.downloads.DownloadedSheet
+import io.github.smarttubemobile.ui.downloads.DownloadSheets
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.sideInsets
@@ -390,21 +389,10 @@ fun VideoScreen(
 fun BoxScope.DownloadSheets(viewModel: VideoViewModel, isOpen: Boolean, onDismiss: () -> Unit) {
     val download by viewModel.download.collectAsStateWithLifecycle()
     val options by viewModel.downloadOptions.collectAsStateWithLifecycle()
-    // Which one it is, is up to when it was opened: it shouldn't turn into the other.
-    val hasDownload = remember(isOpen) { download != null }
-    DownloadOptionsSheet(
-        visible = isOpen && !hasDownload,
-        state = options,
-        onSelect = {
-            viewModel.startDownload(it)
-            onDismiss()
-        },
-        onRetry = viewModel::loadDownloadOptions,
-        onDismiss = onDismiss,
-    )
-    DownloadedSheet(
-        visible = isOpen && hasDownload && download != null,
-        download = download,
+    DownloadSheets(
+        isOpen, download, options,
+        onSelect = viewModel::startDownload,
+        onReload = viewModel::loadDownloadOptions,
         onRetry = viewModel::retryDownload,
         onRemove = viewModel::removeDownload,
         onDismiss = onDismiss,

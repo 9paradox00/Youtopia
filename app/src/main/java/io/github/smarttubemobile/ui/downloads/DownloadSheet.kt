@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,6 +42,7 @@ import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import kotlin.math.roundToInt
 
+
 /** What a video can be downloaded in, as far as it's known. */
 sealed interface OptionsState {
     data object Loading : OptionsState
@@ -48,9 +50,36 @@ sealed interface OptionsState {
     class Failed(val error: AppError) : OptionsState
 }
 
+/** What a video can be downloaded in, or what to do with it if it's downloaded already. */
+@Composable
+fun BoxScope.DownloadSheets(
+    isOpen: Boolean,
+    download: VideoDownload?,
+    options: OptionsState,
+    onSelect: (DownloadOption) -> Unit,
+    onReload: () -> Unit,
+    onRetry: (VideoDownload) -> Unit,
+    onRemove: (VideoDownload) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // Which one it is, is up to when it was opened: it shouldn't turn into the other.
+    val hasDownload = remember(isOpen) { download != null }
+    DownloadOptionsSheet(
+        visible = isOpen && !hasDownload,
+        state = options,
+        onSelect = {
+            onSelect(it)
+            onDismiss()
+        },
+        onRetry = onReload,
+        onDismiss = onDismiss,
+    )
+    DownloadedSheet(isOpen && hasDownload && download != null, download, onRetry, onRemove, onDismiss)
+}
+
 /** To download a video: asks for the quality. */
 @Composable
-fun BoxScope.DownloadOptionsSheet(
+private fun BoxScope.DownloadOptionsSheet(
     visible: Boolean,
     state: OptionsState,
     onSelect: (DownloadOption) -> Unit,

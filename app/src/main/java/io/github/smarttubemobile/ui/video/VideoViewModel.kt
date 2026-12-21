@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.ui.video
+
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -33,7 +34,6 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
-import io.github.smarttubemobile.data.toAppError
 import io.github.smarttubemobile.downloads.DownloadOption
 import io.github.smarttubemobile.downloads.DownloadRepository
 import io.github.smarttubemobile.downloads.VideoDownload
@@ -44,6 +44,7 @@ import io.github.smarttubemobile.playback.VideoItems
 import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.settings.PlayerSettings
 import io.github.smarttubemobile.settings.SettingsRepository
+import io.github.smarttubemobile.ui.downloads.DownloadOptionsLoader
 import io.github.smarttubemobile.ui.downloads.OptionsState
 import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.feed.FeedState
@@ -158,11 +159,10 @@ class VideoViewModel(
         .flatMapLatest { id -> if (id == null) flowOf(null) else downloads.download(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _downloadOptions = MutableStateFlow<OptionsState>(OptionsState.Loading)
+    private val optionsLoader = DownloadOptionsLoader(viewModelScope, downloads) { settings.value.voice }
 
     /** What the open video can be downloaded in, once asked for. */
-    val downloadOptions: StateFlow<OptionsState> = _downloadOptions.asStateFlow()
-    private var optionsJob: Job? = null
+    val downloadOptions: StateFlow<OptionsState> = optionsLoader.state
 
     /** The one that has begun to play. */
     private val loadedId = MutableStateFlow<String?>(null)
@@ -399,19 +399,7 @@ class VideoViewModel(
     }
 
     fun loadDownloadOptions() {
-        val id = _video.value?.id ?: return
-        optionsJob?.cancel()
-        _downloadOptions.value = OptionsState.Loading
-        optionsJob = viewModelScope.launch {
-            _downloadOptions.value = try {
-                OptionsState.Ready(downloads.options(id, settings.value.voice))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Can't be downloaded: ${e.safeDescription}")
-                OptionsState.Failed(e.toAppError())
-            }
-        }
+        optionsLoader.load(_video.value?.id ?: return)
     }
 
     fun startDownload(option: DownloadOption) {

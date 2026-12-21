@@ -25,9 +25,11 @@ import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.StreamSource
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
+import io.github.smarttubemobile.data.safeDescription
 import io.github.smarttubemobile.data.toAppError
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.playback.Voice
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,7 +43,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
 
 /**
  * Videos kept on the device, to be watched without the internet. Media3 queues the downloads and remembers them, what
@@ -56,7 +61,7 @@ class DownloadRepository(
     private val streams: StreamRepository,
     private val http: DataSource.Factory,
     segments: suspend (videoId: String) -> List<SkipSegment>,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
 ) {
     private val database = StandaloneDatabaseProvider(context)
     private val files = DownloadFiles(context.filesDir.resolve("downloads"), database)
@@ -125,6 +130,25 @@ class DownloadRepository(
 
     fun start(video: Video, quality: Quality, details: VideoDetails?, voice: String?) =
         start(DownloadInfo(video, quality, details, voice))
+
+    /**
+     * For a video that hasn't been opened, so its details aren't there yet. It goes on when the screen it was asked for
+     * on is gone.
+     */
+    fun start(video: Video, quality: Quality, voice: String?, loadDetails: suspend () -> VideoDetails?) {
+        scope.launch {
+            // The video matters more than what there is to read about it.
+            val details = try {
+                withTimeoutOrNull(DETAILS_MS) { loadDetails() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "No details: ${e.safeDescription}")
+                null
+            }
+            start(video, quality, details, voice)
+        }
+    }
 
     /** Goes on from where it failed. */
     fun retry(download: VideoDownload) = start(download.info)
@@ -208,6 +232,7 @@ class DownloadRepository(
         const val TAG = "Downloads"
         const val PARALLEL = 2
         const val PROGRESS_MS = 500L
+        const val DETAILS_MS = 4_000L
         val GOING = setOf(Download.STATE_REMOVING, Download.STATE_RESTARTING)
         val UNFINISHED = intArrayOf(
             Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_REMOVING, Download.STATE_RESTARTING,
