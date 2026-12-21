@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.smarttubemobile"
+    namespace = "io.github.youtopia"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
@@ -13,7 +13,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.smarttubemobile"
+        applicationId = "io.github.youtopia"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1

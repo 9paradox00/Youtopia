@@ -1,0 +1,178 @@
+package io.github.youtopia.ui.video
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import io.github.youtopia.R
+import io.github.youtopia.data.Subtitles
+import io.github.youtopia.playback.Quality
+import io.github.youtopia.playback.Sleep
+import io.github.youtopia.playback.UpNext
+import io.github.youtopia.playback.Voice
+import io.github.youtopia.ui.common.SwitchRow
+import io.github.youtopia.ui.glass.GlassGroup
+import io.github.youtopia.ui.glass.GlassSheet
+import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.touch.Touch
+import io.github.youtopia.ui.touch.felt
+
+
+
+private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+
+/** Settings of the playing video, on a sheet of glass over it. */
+@Composable
+fun BoxScope.PlaybackSettingsSheet(
+    visible: Boolean,
+    qualities: List<Quality>,
+    selectedQuality: Quality?,
+    speed: Float,
+    voices: List<Voice>,
+    voice: Voice?,
+    subtitles: List<Subtitles>,
+    shownSubtitles: Subtitles?,
+    sleep: Sleep?,
+    autoplay: Boolean,
+    skipSponsors: Boolean,
+    pictureInPicture: Boolean,
+    onQuality: (Quality?) -> Unit,
+    onSpeed: (Float) -> Unit,
+    onVoice: () -> Unit,
+    onSubtitles: () -> Unit,
+    onSleep: () -> Unit,
+    onAutoplay: (Boolean) -> Unit,
+    onSkipSponsors: (Boolean) -> Unit,
+    onPictureInPicture: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GlassSheet(visible, onDismiss) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.playback_settings),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (qualities.isNotEmpty()) {
+                GlassGroup {
+                    Choice(
+                        title = stringResource(R.string.quality),
+                        options = listOf(null) + qualities,
+                        selected = selectedQuality,
+                        label = { it?.label ?: stringResource(R.string.quality_auto) },
+                        onSelect = onQuality,
+                    )
+                }
+            }
+            GlassGroup {
+                Choice(
+                    title = stringResource(R.string.speed),
+                    options = SPEEDS,
+                    selected = speed,
+                    label = { "${it.toString().removeSuffix(".0")}×" },
+                    onSelect = onSpeed,
+                )
+            }
+            GlassGroup {
+                if (voices.size > 1) SheetRow(stringResource(R.string.voice), voice?.let { voiceText(it) }.orEmpty(), onVoice)
+                if (subtitles.isNotEmpty()) SheetRow(
+                    stringResource(R.string.subtitles),
+                    shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
+                    onSubtitles,
+                )
+                SheetRow(stringResource(R.string.sleep_timer), sleepText(sleep), onSleep)
+            }
+            GlassGroup {
+                SwitchRow(
+                    title = stringResource(R.string.autoplay),
+                    hint = stringResource(R.string.autoplay_hint, UpNext.COUNTDOWN_MS / 1000),
+                    checked = autoplay,
+                    onChange = onAutoplay,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    title = stringResource(R.string.skip_sponsors),
+                    hint = stringResource(R.string.skip_sponsors_hint),
+                    checked = skipSponsors,
+                    onChange = onSkipSponsors,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    title = stringResource(R.string.picture_in_picture),
+                    hint = stringResource(R.string.picture_in_picture_hint),
+                    checked = pictureInPicture,
+                    onChange = onPictureInPicture,
+                )
+            }
+        }
+    }
+}
+
+/** Opens a sheet of its own. */
+@Composable
+private fun SheetRow(title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onClick.felt()).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    }
+}
+
+@Composable
+private fun <T> Choice(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    Text(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = MaterialTheme.typography.titleMedium)
+    FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach {
+            FilterChip(
+                selected = it == selected,
+                onClick = { onSelect(it) }.felt(Touch.Choice),
+                label = { Text(label(it)) },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.Transparent,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            )
+        }
+    }
+}

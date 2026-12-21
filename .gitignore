@@ -11,5 +11,4 @@ captures/
 # Keys never belong here.
 *.p12
 password.txt
-lineage
 *.apk

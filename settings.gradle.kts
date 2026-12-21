@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SmartTubeMobile"
+rootProject.name = "Youtopia"
 include(":app")
 
 // The modules of the core that the app needs. Their sources are in the submodules and stay unmodified; their build

@@ -1,5 +1,5 @@
-HSPLio/github/smarttubemobile/**->**(**)**
-Lio/github/smarttubemobile/**;
+HSPLio/github/youtopia/**->**(**)**
+Lio/github/youtopia/**;
 HSPLdev/chrisbanes/haze/**->**(**)**
 Ldev/chrisbanes/haze/**;
 HSPLcoil3/**->**(**)**
