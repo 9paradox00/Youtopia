@@ -1,7 +1,9 @@
 package io.github.smarttubemobile
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -31,6 +33,14 @@ class App : Application(), SingletonImageLoader.Factory {
             .components { add(NetworkFetcher.Factory(networkClient = { UrlConnectionNetworkClient() })) }
             .crossfade(true)
             .build()
+}
+
+/** Brings the app back as it was. */
+fun Context.openAppIntent(): PendingIntent {
+    val intent = checkNotNull(packageManager.getLaunchIntentForPackage(packageName))
+        .setPackage(null)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
 val Context.appContainer: AppContainer get() = (applicationContext as App).container

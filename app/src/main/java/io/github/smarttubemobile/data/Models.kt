@@ -85,6 +85,7 @@ data class Comment(
 class CommentPage(val comments: List<Comment>, val nextKey: String?)
 
 /** A part of a video with a title, up to the start of the next one. */
+@Serializable
 data class Chapter(val title: String, val startMs: Long)
 
 /**
@@ -117,6 +118,7 @@ sealed interface StreamSource {
 class VideoStreams(val source: StreamSource, val isLive: Boolean)
 
 /** A part of a video to skip, as marked by SponsorBlock users. */
+@Serializable
 data class SkipSegment(val startMs: Long, val endMs: Long, val category: SkipCategory)
 
 /**

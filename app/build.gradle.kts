@@ -92,6 +92,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.rx2)
+    implementation(libs.kotlinx.serialization.json)
     // Media3 speaks ListenableFuture.
     implementation(libs.kotlinx.coroutines.guava)
 

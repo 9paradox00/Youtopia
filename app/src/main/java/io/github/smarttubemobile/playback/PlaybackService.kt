@@ -1,14 +1,11 @@
 package io.github.smarttubemobile.playback
 
-import android.app.PendingIntent
-import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -16,8 +13,8 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import io.github.smarttubemobile.appContainer
+import io.github.smarttubemobile.openAppIntent
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -36,11 +33,8 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val app = appContainer
 
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(DefaultHeaders.APP_USER_AGENT)
-            .setAllowCrossProtocolRedirects(true)
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(YouTubeMediaSourceFactory(app.streams, scope, http) { item, video -> playback.onResolved(item, video) })
+            .setMediaSourceFactory(YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http) { item, video -> playback.onResolved(item, video) })
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 /* handleAudioFocus= */ true,
@@ -55,12 +49,12 @@ class PlaybackService : MediaSessionService() {
         val queue = QueuePlayer(player)
         val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
-            .setSessionActivity(openApp())
+            .setSessionActivity(openAppIntent())
             .build()
         this.session = session
 
         playback = VideoPlayback(
-            player, app.streams, app.youTube, app.settings.player, scope,
+            player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
             onRelated = queue::suggest,
         )
@@ -110,14 +104,6 @@ class PlaybackService : MediaSessionService() {
             playback.retry()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
-    }
-
-    /** Brings the app back as it was, on the video screen. */
-    private fun openApp(): PendingIntent {
-        val intent = checkNotNull(packageManager.getLaunchIntentForPackage(packageName))
-            .setPackage(null)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private companion object {

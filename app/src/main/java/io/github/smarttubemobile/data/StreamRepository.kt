@@ -14,8 +14,11 @@ import kotlinx.coroutines.withContext
  * clients until one gets something else. The core goes on with the client that worked.
  */
 class StreamRepository(private val service: ServiceManager) {
-    /** @throws AppException with [AppError.VideoUnavailable] if YouTube refuses to play it */
-    suspend fun streams(videoId: String): VideoStreams {
+    /**
+     * @param toKeep for a download: then only what can be kept as it is, which a stream that is on now can't
+     * @throws AppException with [AppError.VideoUnavailable] if YouTube refuses to play it
+     */
+    suspend fun streams(videoId: String, toKeep: Boolean = false): VideoStreams {
         var progressive: VideoStreams? = null
         repeat(CLIENTS) {
             val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitCore()
@@ -24,9 +27,11 @@ class StreamRepository(private val service: ServiceManager) {
                 throw AppException(AppError.VideoUnavailable(info?.playabilityReason?.takeIf { it.isNotBlank() }))
             }
 
+            if (toKeep && info.isLive) throw AppException(AppError.VideoUnavailable(null))
+
             val source = withContext(Dispatchers.IO) { info.toSource() }
             Log.d(TAG, "Client ${info.clientInfo?.clientName}: ${source?.javaClass?.simpleName ?: "nothing to play"}")
-            if (source != null) {
+            if (source != null && (!toKeep || source is StreamSource.DashManifest || source is StreamSource.Progressive)) {
                 val streams = VideoStreams(source, info.isLive)
                 // A single file is 360p at most, another client may do better.
                 if (source !is StreamSource.Progressive) return streams

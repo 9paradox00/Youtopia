@@ -91,4 +91,21 @@
     <string name="channel_empty">На этом канале нет видео.</string>
     <string name="mark_needs_account">Для лайков и подписок нужен аккаунт</string>
     <string name="mark_not_saved">YouTube не сохранил отметку. Попробуйте ещё раз</string>
+    <string name="downloads">Загрузки</string>
+    <string name="download">Скачать</string>
+    <string name="downloaded">Скачано</string>
+    <string name="download_title">Скачать видео</string>
+    <string name="free_space">Свободно: %1$s</string>
+    <string name="cannot_download">Это видео нельзя скачать.</string>
+    <string name="cancel_download">Отменить загрузку</string>
+    <string name="remove_download">Удалить с устройства</string>
+    <string name="downloaded_of">%1$s из %2$s</string>
+    <string name="download_waits">Ожидание</string>
+    <string name="download_waits_for_network">Ждёт интернета</string>
+    <string name="download_failed">Не удалось скачать.</string>
+    <string name="download_interrupted">Связь прервалась.</string>
+    <string name="download_failed_short">Ошибка</string>
+    <string name="no_downloads">Загрузок пока нет</string>
+    <string name="no_downloads_hint">Нажмите «Скачать» под видео, и его можно будет смотреть здесь без интернета.</string>
+    <string name="more_actions">Другие действия</string>
 </resources>

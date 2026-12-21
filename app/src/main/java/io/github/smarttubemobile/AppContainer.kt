@@ -1,11 +1,17 @@
 package io.github.smarttubemobile
 
 import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.MarkRepository
 import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.YouTubeRepository
+import io.github.smarttubemobile.downloads.DownloadRepository
 import io.github.smarttubemobile.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +27,14 @@ class AppContainer(val context: Context) {
     val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, { accounts.state.value?.selected?.id }) }
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val streams by lazy { StreamRepository(core) }
+    /** Reads the streams. */
+    @get:OptIn(UnstableApi::class)
+    val http: DataSource.Factory by lazy {
+        DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
+    }
+    val downloads by lazy {
+        DownloadRepository(context, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+    }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
 }

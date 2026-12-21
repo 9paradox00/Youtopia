@@ -1,0 +1,153 @@
+package io.github.smarttubemobile.downloads
+
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.StreamKey
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.CacheKeyFactory
+import androidx.media3.exoplayer.dash.DashUtil
+import androidx.media3.exoplayer.dash.manifest.DashManifest
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.dash.manifest.Representation
+import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.qualityLines
+import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
+
+/**
+ * What's needed to play a downloaded video besides its data in the cache.
+ *
+ * @property manifest the core's whole manifest, null if the video is a single file at [url]
+ * @property tracks those of the manifest that are downloaded, as indices of the period, the group and the track
+ */
+@Serializable
+class KeptStreams(
+    val manifest: String? = null,
+    val tracks: List<List<Int>> = emptyList(),
+    val url: String? = null,
+    val segments: List<SkipSegment> = emptyList(),
+) {
+    /** Only with what is downloaded. */
+    @OptIn(UnstableApi::class)
+    fun dashManifest(): DashManifest? = manifest?.let {
+        parseManifest(it.encodeToByteArray()).copy(tracks.map { (period, group, track) -> StreamKey(period, group, track) })
+    }
+}
+
+@OptIn(UnstableApi::class)
+internal fun parseManifest(xml: ByteArray): DashManifest = DashManifestParser().parse(Uri.EMPTY, xml.inputStream())
+
+/**
+ * Names a stream by what it is: YouTube gives it another address every time, while an interrupted download has to go on
+ * and the player has to find it.
+ */
+@OptIn(UnstableApi::class)
+class StreamCacheKeys(private val videoId: String) : CacheKeyFactory {
+    override fun buildCacheKey(dataSpec: DataSpec): String = prefix(videoId) + key(dataSpec.uri)
+
+    companion object {
+        /** All that belongs to a video starts with this. */
+        fun prefix(videoId: String) = "$videoId/"
+
+        // The format, when it was made (YouTube makes some anew), which of the sounds it is, the number of the part.
+        private fun key(uri: Uri) = listOf("itag", "lmt", "xtags", "sq").joinToString("/") { uri.streamParameter(it).orEmpty() }
+    }
+}
+
+/** YouTube has them after the question mark, or as parts of the path: /itag/137/. */
+internal fun Uri.streamParameter(name: String): String? = getQueryParameter(name)
+    ?: pathSegments.indexOf(name).takeIf { it >= 0 }?.let { pathSegments.getOrNull(it + 1) }
+
+/** A picture of some quality with the sound to it. */
+@UnstableApi
+class StreamChoice(val quality: Quality, val tracks: List<Track>) {
+    /** Null if YouTube doesn't tell. */
+    val bytes: Long? = tracks.map { it.bytes ?: 0 }.takeIf { 0L !in it }?.sum()
+}
+
+@UnstableApi
+class Track(val key: StreamKey, val representation: Representation) {
+    val format: Format get() = representation.format
+    private val uri = representation.baseUrls.firstOrNull()?.url?.toUri()
+
+    // The two can't be told apart by the format: with even loudness, and with louder speech.
+    val isAltered = uri?.streamParameter("xtags").orEmpty().let { "drc=1" in it || "vb=1" in it } || format.id.orEmpty().endsWith("-drc")
+
+    // Bright pictures take more space, and look dull on other screens.
+    val isHdr = format.codecs.orEmpty().let { it.startsWith("vp09.02") || it.startsWith("av01") && it.split('.').getOrNull(3) == "10" }
+
+    /** Null as well for one that comes in many parts. */
+    val bytes: Long? = if (representation is Representation.SingleSegmentRepresentation) uri?.contentLength else null
+}
+
+internal val Uri.contentLength: Long? get() = streamParameter("clen")?.toLongOrNull()?.takeIf { it > 0 }
+
+/**
+ * What the video can be downloaded in, the best first: for each quality one of its codecs.
+ *
+ * @param playability of a picture on this device: null if it can't be played, more if it's played with less effort
+ */
+@UnstableApi
+fun DashManifest.choices(playability: (Format) -> Int?): List<StreamChoice> {
+    val tracks = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
+        set.representations.mapIndexed { track, representation -> set.type to Track(StreamKey(0, group, track), representation) }
+    }
+    val sounds = tracks.filter { it.first == C.TRACK_TYPE_AUDIO }.map { it.second }
+    // The author's own rather than a dub, if there are any.
+    val sound = sounds.filter { "original" in it.format.language.orEmpty() }.ifEmpty { sounds }
+        .let { all -> all.filterNot { it.isAltered }.ifEmpty { all } }
+        // Surround sound takes three times as much, more than a small picture.
+        .let { all -> all.filter { it.format.bitrate <= MAX_SOUND_BITRATE }.maxByOrNull { it.format.bitrate } ?: all.minByOrNull { it.format.bitrate } }
+
+    return tracks.filter { it.first == C.TRACK_TYPE_VIDEO && it.second.format.run { width > 0 && height > 0 } }
+        .map { it.second }
+        .mapNotNull { track -> playability(track.format)?.let { track to it } }
+        .groupBy { (track, _) -> qualityLines(track.format.width, track.format.height) }
+        .toSortedMap(reverseOrder())
+        .map { (lines, same) ->
+            val best = same.sortedWith(
+                compareBy<Pair<Track, Int>> { it.first.isHdr }
+                    .thenByDescending { it.first.format.frameRate.roundToInt() }
+                    .thenByDescending { it.second }
+                    // The newer codecs need less for the same picture.
+                    .thenBy { it.first.format.bitrate },
+            ).first().first
+            val format = best.format
+            StreamChoice(
+                Quality(lines, format.width, format.height, format.frameRate.roundToInt().coerceAtLeast(0)),
+                listOfNotNull(best, sound),
+            )
+        }
+}
+
+/** @property bytes null until it's downloaded, if YouTube doesn't tell */
+class Piece(val spec: DataSpec, val bytes: Long?)
+
+/** What to ask YouTube for: a large file is given out faster in pieces. */
+@OptIn(UnstableApi::class)
+internal fun Representation.pieces(periodDurationUs: Long): List<Piece> {
+    val address = baseUrls.first().url
+    if (this is Representation.SingleSegmentRepresentation) return filePieces(address.toUri())
+
+    val index = checkNotNull(index)
+    val first = index.firstSegmentNum
+    val parts = listOfNotNull(initializationUri) + (first until first + index.getSegmentCount(periodDurationUs)).map(index::getSegmentUrl)
+    return parts.map { Piece(DashUtil.buildDataSpec(this, address, it, 0), null) }
+}
+
+@OptIn(UnstableApi::class)
+internal fun filePieces(uri: Uri): List<Piece> {
+    val length = uri.contentLength ?: return listOf(Piece(DataSpec(uri), null))
+    return (0 until length step PIECE_BYTES).map { start ->
+        val bytes = minOf(PIECE_BYTES, length - start)
+        Piece(DataSpec(uri, start, bytes), bytes)
+    }
+}
+
+private const val MAX_SOUND_BITRATE = 200_000
+private const val PIECE_BYTES = 10L * 1024 * 1024

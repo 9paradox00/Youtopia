@@ -92,4 +92,21 @@
     <string name="channel_empty">This channel has no videos.</string>
     <string name="mark_needs_account">Likes and subscriptions need an account</string>
     <string name="mark_not_saved">YouTube hasn\'t saved it. Try again</string>
+    <string name="downloads">Downloads</string>
+    <string name="download">Download</string>
+    <string name="downloaded">Downloaded</string>
+    <string name="download_title">Download the video</string>
+    <string name="free_space">%1$s free</string>
+    <string name="cannot_download">This video can’t be downloaded.</string>
+    <string name="cancel_download">Cancel the download</string>
+    <string name="remove_download">Remove from the device</string>
+    <string name="downloaded_of">%1$s of %2$s</string>
+    <string name="download_waits">Waiting</string>
+    <string name="download_waits_for_network">Waiting for the internet</string>
+    <string name="download_failed">The download failed.</string>
+    <string name="download_interrupted">The connection was lost.</string>
+    <string name="download_failed_short">Failed</string>
+    <string name="no_downloads">No downloads yet</string>
+    <string name="no_downloads_hint">Tap Download under a video to watch it here without the internet.</string>
+    <string name="more_actions">More actions</string>
 </resources>

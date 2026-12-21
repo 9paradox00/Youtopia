@@ -1,6 +1,7 @@
 package io.github.smarttubemobile.playback
 
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -25,6 +26,7 @@ import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.StreamSource
 import io.github.smarttubemobile.data.toAppError
+import io.github.smarttubemobile.downloads.DownloadRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,7 @@ class ResolvedVideo(
 )
 
 /**
- * Plays [VideoItems]: looks up the streams of each once the player gets to it. Meanwhile the player is buffering, and
+ * Plays [VideoItems]: from the device if the video is downloaded, or else looks up the streams of each once the player gets to it. Meanwhile the player is buffering, and
  * if they can't be found, it fails with an [AppException] among the causes.
  *
  * @param scope where to look them up, on the main thread
@@ -50,6 +52,7 @@ class ResolvedVideo(
 @OptIn(UnstableApi::class)
 class YouTubeMediaSourceFactory(
     private val streams: StreamRepository,
+    private val downloads: DownloadRepository,
     private val scope: CoroutineScope,
     http: DataSource.Factory,
     private val onResolved: (MediaItem, ResolvedVideo) -> Unit,
@@ -110,7 +113,24 @@ class YouTubeMediaSourceFactory(
             }
         }
 
-        private suspend fun resolve(): MediaSource {
+        private suspend fun resolve(): MediaSource = resolveDownloaded() ?: resolveOnline()
+
+        private suspend fun resolveDownloaded(): MediaSource? {
+            val kept = downloads.streams(item.mediaId) ?: return null
+            val data = downloads.dataSource(item.mediaId)
+            val manifest = withContext(Dispatchers.Default) { kept.dashManifest() }
+            val source = when {
+                manifest != null -> DashMediaSource.Factory(data).createMediaSource(manifest, item)
+                kept.url != null -> ProgressiveMediaSource.Factory(data).createMediaSource(item.withUri(kept.url))
+                else -> return null
+            }
+            Log.d(TAG, "Playing the downloaded video")
+            // Only the right sound has been downloaded.
+            onResolved(item, ResolvedVideo(isLive = false, originalAudioLanguage = null))
+            return source
+        }
+
+        private suspend fun resolveOnline(): MediaSource {
             val found = streams.streams(item.mediaId)
             var originalAudio: String? = null
             val source = when (val source = found.source) {
@@ -164,4 +184,8 @@ class YouTubeMediaSourceFactory(
         .flatMap { it.representations }
         .mapNotNull { it.format.language }
         .firstOrNull { "original" in it }
+
+    private companion object {
+        const val TAG = "Playback"
+    }
 }

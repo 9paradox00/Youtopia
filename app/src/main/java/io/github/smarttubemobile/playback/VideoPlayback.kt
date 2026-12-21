@@ -18,6 +18,7 @@ import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
+import io.github.smarttubemobile.downloads.DownloadRepository
 import io.github.smarttubemobile.settings.PlayerSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,7 @@ class VideoPlayback(
     private val player: ExoPlayer,
     private val streams: StreamRepository,
     private val youTube: YouTubeRepository,
+    private val downloads: DownloadRepository,
     settings: Flow<PlayerSettings>,
     private val scope: CoroutineScope,
     onSkipped: (SkipSegment) -> Unit,
@@ -157,9 +159,9 @@ class VideoPlayback(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The video plays without them.
                 Log.w(TAG, "No SponsorBlock segments: ${e.safeDescription}")
-                return@launch
+                // A downloaded video has its own, any other plays without them.
+                downloads.streams(id)?.segments ?: return@launch
             }
             Log.d(TAG, "Segments to skip: ${segments.size}")
             _status.update { it.copy(segments = segments) }

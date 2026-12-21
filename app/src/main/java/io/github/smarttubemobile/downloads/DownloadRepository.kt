@@ -1,0 +1,214 @@
+package io.github.smarttubemobile.downloads
+
+import android.content.Context
+import android.util.Log
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.offline.DefaultDownloadIndex
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.AppException
+import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.StreamRepository
+import io.github.smarttubemobile.data.StreamSource
+import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.VideoDetails
+import io.github.smarttubemobile.data.toAppError
+import io.github.smarttubemobile.playback.Quality
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+
+/**
+ * Videos kept on the device, to be watched without the internet. Media3 queues the downloads and remembers them, what
+ * each of them does is up to [VideoDownloader].
+ *
+ * @param segments the parts of a video to skip, which are kept along with it
+ * @param scope on the main thread
+ */
+@OptIn(UnstableApi::class, ExperimentalCoroutinesApi::class)
+class DownloadRepository(
+    private val context: Context,
+    private val streams: StreamRepository,
+    private val http: DataSource.Factory,
+    segments: suspend (videoId: String) -> List<SkipSegment>,
+    scope: CoroutineScope,
+) {
+    private val database = StandaloneDatabaseProvider(context)
+    private val files = DownloadFiles(context.filesDir.resolve("downloads"), database)
+    private val index = DefaultDownloadIndex(database)
+
+    /** Why they've failed. */
+    private val errors = mutableMapOf<String, AppError>()
+    private val changes = MutableStateFlow(0)
+
+    /** To be used on the main thread. */
+    val manager: DownloadManager by lazy {
+        DownloadManager(context, index) { request ->
+            VideoDownloader(request.id, DownloadInfo.from(request.data), files, http, streams, segments, ::playability)
+        }.apply {
+            maxParallelDownloads = PARALLEL
+            addListener(object : DownloadManager.Listener {
+                override fun onInitialized(downloadManager: DownloadManager) = changed()
+
+                override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) {
+                    val id = download.request.id
+                    if (finalException != null) errors[id] = finalException.toAppError() else errors -= id
+                    changed()
+                }
+
+                override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) = changed()
+
+                override fun onWaitingForRequirementsChanged(downloadManager: DownloadManager, waitingForRequirements: Boolean) = changed()
+
+                private fun changed() = changes.update { it + 1 }
+            })
+        }
+    }
+
+    /** The newest first, null until they're read. */
+    val downloads: StateFlow<List<VideoDownload>?> = changes
+        .transformLatest {
+            val current = manager.currentDownloads.associateBy { it.request.id }
+            val stored = withContext(Dispatchers.IO) { storedDownloads() }
+            do {
+                // Of these the manager knows more than what's stored: they're being downloaded.
+                emit(stored.map { current[it.request.id] ?: it }.filter { it.state !in GOING }.map(::toVideoDownload))
+                delay(PROGRESS_MS)
+            } while (current.values.any { it.state == Download.STATE_DOWNLOADING })
+        }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun download(videoId: String): Flow<VideoDownload?> =
+        downloads.map { all -> all?.find { it.video.id == videoId } }.distinctUntilChanged()
+
+    /** @throws AppException if it can't be downloaded */
+    suspend fun options(videoId: String): DownloadOptions {
+        val source = streams.streams(videoId, toKeep = true).source
+        return withContext(Dispatchers.IO) {
+            val options = when (source) {
+                is StreamSource.DashManifest -> parseManifest(source.xml).choices(::playability).map { DownloadOption(it.quality, it.bytes) }
+                is StreamSource.Progressive -> listOf(DownloadOption(SINGLE_FILE, source.url.toUri().contentLength))
+                else -> emptyList()
+            }
+            if (options.isEmpty()) throw AppException(AppError.VideoUnavailable(null))
+            DownloadOptions(options, files.freeBytes)
+        }
+    }
+
+    fun start(video: Video, quality: Quality, details: VideoDetails?) = start(DownloadInfo(video, quality, details))
+
+    /** Goes on from where it failed. */
+    fun retry(download: VideoDownload) = start(download.info)
+
+    private fun start(info: DownloadInfo) {
+        val id = info.video.id
+        // The address is only there because there has to be one.
+        val request = DownloadRequest.Builder(id, "https://youtu.be/$id".toUri()).setData(info.toBytes()).build()
+        DownloadService.sendAddDownload(context, VideoDownloadService::class.java, request, /* foreground= */ false)
+    }
+
+    /** Also stops one that's going on. */
+    fun remove(videoId: String) =
+        DownloadService.sendRemoveDownload(context, VideoDownloadService::class.java, videoId, /* foreground= */ false)
+
+    /** Goes on with what was left when the app was stopped. To be called while it's on screen. */
+    suspend fun resume() {
+        val isAnyLeft = withContext(Dispatchers.IO) { index.getDownloads(*UNFINISHED).use { it.count > 0 } }
+        if (!isAnyLeft) return
+        try {
+            DownloadService.start(context, VideoDownloadService::class.java)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "The app has been left already")
+        }
+    }
+
+    /** The streams of a downloaded video, null if it isn't. */
+    suspend fun streams(videoId: String): KeptStreams? = withContext(Dispatchers.IO) {
+        if (index.getDownload(videoId)?.state != Download.STATE_COMPLETED) return@withContext null
+        try {
+            files.readStreams(videoId)
+        } catch (e: Exception) {
+            Log.e(TAG, "A download can't be read", e)
+            null
+        }
+    }
+
+    /** What's told about a downloaded video, null if it isn't. */
+    suspend fun details(videoId: String): VideoDetails? = withContext(Dispatchers.IO) {
+        index.getDownload(videoId)?.let { DownloadInfo.from(it.request.data).details }
+    }
+
+    /** Reads a downloaded video. What isn't there, should anything be missing, is taken from YouTube. */
+    fun dataSource(videoId: String): DataSource.Factory = CacheDataSource.Factory()
+        .setCache(files.cache)
+        .setCacheKeyFactory(StreamCacheKeys(videoId))
+        .setUpstreamDataSourceFactory(http)
+        .setCacheWriteDataSinkFactory(null)
+
+    private fun storedDownloads(): List<Download> = index.getDownloads().use { cursor ->
+        buildList { while (cursor.moveToNext()) add(cursor.download) }
+    }.sortedByDescending { it.startTimeMs }
+
+    private fun toVideoDownload(download: Download): VideoDownload {
+        val info = DownloadInfo.from(download.request.data)
+        val thumbnail = files.thumbnail(info.video.id)
+        return VideoDownload(
+            info = if (thumbnail.exists()) info.copy(video = info.video.copy(thumbnailUrl = thumbnail.toUri().toString())) else info,
+            state = when (download.state) {
+                Download.STATE_COMPLETED -> DownloadState.Done
+                Download.STATE_FAILED -> DownloadState.Failed(errors[download.request.id])
+                Download.STATE_DOWNLOADING -> DownloadState.Running((download.percentDownloaded / 100).coerceIn(0f, 1f))
+                else -> DownloadState.Waiting(isOffline = manager.notMetRequirements != 0)
+            },
+            totalBytes = download.contentLength.takeIf { it != C.LENGTH_UNSET.toLong() },
+            downloadedBytes = download.bytesDownloaded,
+        )
+    }
+
+    private fun playability(format: Format): Int? {
+        val support = MediaCodecVideoRenderer.supportsFormat(context, MediaCodecSelector.DEFAULT, format)
+        return when {
+            RendererCapabilities.getFormatSupport(support) != C.FORMAT_HANDLED -> null
+            RendererCapabilities.getHardwareAccelerationSupport(support) ==
+                RendererCapabilities.HARDWARE_ACCELERATION_SUPPORTED -> 1
+            else -> 0
+        }
+    }
+
+    private companion object {
+        const val TAG = "Downloads"
+        const val PARALLEL = 2
+        const val PROGRESS_MS = 500L
+        val GOING = setOf(Download.STATE_REMOVING, Download.STATE_RESTARTING)
+        val UNFINISHED = intArrayOf(
+            Download.STATE_QUEUED, Download.STATE_DOWNLOADING, Download.STATE_REMOVING, Download.STATE_RESTARTING,
+        )
+
+        /** What YouTube's single files are, see [StreamSource.Progressive]. */
+        val SINGLE_FILE = Quality(360, 640, 360, 30)
+    }
+}
