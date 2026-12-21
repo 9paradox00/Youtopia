@@ -1,0 +1,47 @@
+#!/bin/bash
+# Puts a new version out for the installed apps to update themselves to.
+#   tools/release/publish.sh 0.3.0 notes.txt
+# The notes are shown to the user. The version's number goes up by one in app/build.gradle.kts, which is committed.
+# The APK goes to the public repository with nothing but releases, the code stays where it is.
+set -euo pipefail
+repo=9paradox00/Youtopia-releases
+name=${1:?version, like 0.3.0}
+notes=$(realpath "${2:?file with the notes}")
+cd "$(dirname "$(readlink -f "$0")")/../.."
+
+[[ $name =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $name" >&2; exit 1; }
+[ -s "$notes" ] || { echo "No notes in $notes" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "Commit the changes first" >&2; exit 1; }
+if gh release view "v$name" --repo "$repo" >/dev/null 2>&1; then echo "$name is out already" >&2; exit 1; fi
+
+gradle=app/build.gradle.kts
+current=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' $gradle)
+code=$(sed -n 's/.*versionCode = //p' $gradle)
+# Already there if publishing it has failed halfway.
+if [ "$current" != "$name" ]; then
+    code=$((code + 1))
+    sed -i "s/versionCode = .*/versionCode = $code/; s/versionName = .*/versionName = \"$name\"/" $gradle
+fi
+
+work=$(mktemp -d)
+trap 'rm -r "$work"' EXIT
+if ! tools/release/release.sh "$work/Youtopia.apk"; then git checkout -- $gradle; exit 1; fi
+if [ -n "$(git status --porcelain)" ]; then
+    git commit -qm "Version $name" -- $gradle
+fi
+
+python3 -I - "$work" "$code" "$name" "$notes" <<'PY'
+import json, os, sys
+work, code, name, notes = sys.argv[1:]
+version = dict(versionCode=int(code), versionName=name, sizeBytes=os.path.getsize(f"{work}/Youtopia.apk"),
+               notes=open(notes, encoding="utf-8").read().strip())
+json.dump(version, open(f"{work}/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+PY
+# It's a draft until both files are there.
+gh release create "v$name" "$work/Youtopia.apk" "$work/version.json" --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
+
+# As the app asks for them.
+address="https://github.com/$repo/releases"
+curl -sfL "$address/latest/download/version.json" | cmp - "$work/version.json"
+curl -sfL "$address/download/v$name/Youtopia.apk" | cmp - "$work/Youtopia.apk"
+echo "$name ($code) is out"
