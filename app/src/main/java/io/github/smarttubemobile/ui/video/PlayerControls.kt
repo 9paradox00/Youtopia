@@ -33,8 +33,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
@@ -68,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -101,7 +100,6 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 
-
 /**
  * Laid over the picture: clear glass that lets the video show, over a dimming layer that keeps it readable on any
  * picture.
@@ -116,6 +114,7 @@ fun PlayerControls(
     storyboard: Storyboard?,
     sizes: ControlSizes,
     isFullscreen: Boolean,
+    heading: Video?,
     isLiked: Boolean,
     next: Video?,
     nextAtMs: Long?,
@@ -159,7 +158,9 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings)
+                    !seeking.isActive -> UsualControls(
+                        player, state, sizes, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings,
+                    )
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -217,6 +218,7 @@ private fun BoxScope.UsualControls(
     player: Player,
     state: PlayerUiState,
     sizes: ControlSizes,
+    heading: Video?,
     isLiked: Boolean,
     next: Video?,
     nextAtMs: Long?,
@@ -226,7 +228,13 @@ private fun BoxScope.UsualControls(
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
 ) {
-    Row(Modifier.align(Alignment.TopEnd).padding(ControlsPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        // The button in the left corner stays there without the player as well, so it isn't here.
+        Modifier.fillMaxWidth().padding(ControlsPadding).padding(start = sizes.corner + 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Large text makes it higher than the buttons, which stay where they are.
+        Box(Modifier.weight(1f).heightIn(min = sizes.corner), Alignment.CenterStart) { if (heading != null) Heading(heading) }
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null
             CornerButton(
@@ -239,15 +247,8 @@ private fun BoxScope.UsualControls(
         if (onChat != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_comment), R.string.live_chat, sizes, onChat)
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
-    if (onLike != null) CornerButton(
-        if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-        R.string.like,
-        sizes,
-        onClick = { onLike(!isLiked) },
-        // The bar below has as much room around it.
-        Modifier.align(Alignment.BottomStart).padding(start = ControlsPadding).semantics { toggleableState = ToggleableState(isLiked) },
-        touch = if (isLiked) Touch.Off else Touch.Done,
-    )
+    // The bar below has as much room around it.
+    if (onLike != null) LikeOverPicture(isLiked, sizes.like, onLike, Modifier.align(Alignment.BottomStart).padding(start = ControlsPadding))
     // Of one opened by its address there may be nothing to show.
     val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
     Row(
@@ -270,6 +271,42 @@ private fun BoxScope.UsualControls(
         } else {
             AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
         }
+    }
+}
+
+/** What's on, for when that isn't written below the picture. */
+@Composable
+private fun Heading(video: Video) = Column(Modifier.padding(start = 8.dp)) {
+    val style = TextStyle(color = Color.White, shadow = OverPicture.shadow)
+    Text(video.title, style = MaterialTheme.typography.titleMedium.merge(style), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    video.channelName?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyMedium.merge(style),
+            color = Color.White.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private val Video.channelName: String? get() = author ?: subtitle?.substringBefore(" • ")
+
+@Composable
+private fun LikeOverPicture(isLiked: Boolean, size: Dp, onLike: (Boolean) -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val description = stringResource(R.string.like)
+    GlassButtonSurface(
+        onClick = { onLike(!isLiked) },
+        modifier = modifier.size(size).semantics {
+            contentDescription = description
+            toggleableState = ToggleableState(isLiked)
+        },
+        style = GlassStyles.Clear,
+        touch = if (isLiked) Touch.Off else Touch.Done,
+    ) {
+        if (isLiked) Box(Modifier.matchParentSize().background(colors.primaryContainer))
+        LikeIcon(isLiked, size * 0.54f, tint = if (isLiked) colors.onPrimaryContainer else Color.White)
     }
 }
 
@@ -321,7 +358,7 @@ private fun NextVideo(video: Video, startsAtMs: Long?, sizes: ControlSizes, onCl
                 maxLines = 1,
             )
             Text(video.title, style = MaterialTheme.typography.titleSmall.merge(style), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            (video.author ?: video.subtitle?.substringBefore(" • "))?.let {
+            video.channelName?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall.merge(style), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

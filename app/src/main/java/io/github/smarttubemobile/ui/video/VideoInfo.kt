@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -119,17 +120,15 @@ fun VideoHeading(
         if (channel != null) {
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
-        val context = LocalContext.current
         FilledRows(
             gap = 8.dp,
             Modifier.padding(top = 4.dp, bottom = 6.dp),
             short = {
+                if (!video.isLive) DownloadButton(download, onDownload, isShort = true)
                 GlassPill(onSave, sidePadding = ActionPadding) {
                     Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save), Modifier.size(18.dp))
                 }
-                GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
-                    Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
-                }
+                ShareButton(video)
             },
         ) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
@@ -138,10 +137,7 @@ fun VideoHeading(
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
-            GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
-                Icon(Icons.Default.Share, contentDescription = null, Modifier.size(18.dp))
-                Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
-            }
+            ShareButton(video)
         }
     }
 }
@@ -181,56 +177,79 @@ fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onS
     }
 }
 
-/** @param details null until it's known whether it's liked: until then there's nothing to change */
+@Composable
+fun ShareButton(video: Video) {
+    val context = LocalContext.current
+    GlassPill({ context.share(video) }, sidePadding = 14.dp) {
+        Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(20.dp))
+    }
+}
+
+/**
+ * Larger than the buttons beside it, and in colour once it's pressed.
+ *
+ * @param details null until it's known whether it's liked: until then there's nothing to change
+ */
 @Composable
 fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Unit) {
     val count = countWithMark(details?.likes, wasMarked = details?.isLiked == true, isMarked = isLiked)
     val description = stringResource(R.string.like)
+    val colors = MaterialTheme.colorScheme
     GlassPill(
         onClick = { if (details != null) onLike(!isLiked) },
         Modifier.semantics {
             contentDescription = description
             toggleableState = ToggleableState(isLiked)
         },
-        sidePadding = ActionPadding,
+        color = if (isLiked) colors.primaryContainer else null,
+        sidePadding = 14.dp,
         touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
-        LikeIcon(isLiked, 18.dp)
+        val color = if (isLiked) colors.onPrimaryContainer else LocalContentColor.current
+        LikeIcon(isLiked, 23.dp, color)
         // As wide before it's loaded as with a usual count.
-        Text(count ?: if (details == null) "      " else stringResource(R.string.like), style = MaterialTheme.typography.labelLarge)
+        Text(
+            count ?: if (details == null) "      " else stringResource(R.string.like),
+            color = color,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+        )
     }
 }
 
 @Composable
-fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick, sidePadding = ActionPadding) {
+fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boolean = false) {
     val state = download?.state
-    val size = Modifier.size(18.dp)
-    when (state) {
-        null -> Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, size)
-        DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, size, MaterialTheme.colorScheme.primary)
-        is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, size, MaterialTheme.colorScheme.error)
-        is DownloadState.Running -> CircularProgressIndicator({ state.progress }, size, strokeWidth = 2.dp)
-        is DownloadState.Waiting -> CircularProgressIndicator(size, strokeWidth = 2.dp)
+    val text = when (state) {
+        null -> stringResource(R.string.download)
+        DownloadState.Done -> stringResource(R.string.downloaded)
+        is DownloadState.Failed -> stringResource(R.string.download_failed_short)
+        is DownloadState.Running -> percentText(state.progress)
+        is DownloadState.Waiting -> stringResource(R.string.download_waits)
     }
-    Text(
+    GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, sidePadding = ActionPadding) {
+        val size = Modifier.size(18.dp)
         when (state) {
-            null -> stringResource(R.string.download)
-            DownloadState.Done -> stringResource(R.string.downloaded)
-            is DownloadState.Failed -> stringResource(R.string.download_failed_short)
-            is DownloadState.Running -> percentText(state.progress)
-            is DownloadState.Waiting -> stringResource(R.string.download_waits)
-        },
-        maxLines = 1,
-        style = MaterialTheme.typography.labelLarge,
-    )
+            null -> Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, size)
+            DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, size, MaterialTheme.colorScheme.primary)
+            is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, size, MaterialTheme.colorScheme.error)
+            is DownloadState.Running -> CircularProgressIndicator({ state.progress }, size, strokeWidth = 2.dp)
+            is DownloadState.Waiting -> CircularProgressIndicator(size, strokeWidth = 2.dp)
+        }
+        if (!isShort) Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 @Composable
-fun LikeIcon(isLiked: Boolean, size: Dp) = Icon(
+fun LikeIcon(
+    isLiked: Boolean,
+    size: Dp,
+    tint: Color = if (isLiked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+) = Icon(
     if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
     contentDescription = null,
     Modifier.size(size),
-    tint = if (isLiked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+    tint = tint,
 )
 
 fun Context.share(video: Video) {

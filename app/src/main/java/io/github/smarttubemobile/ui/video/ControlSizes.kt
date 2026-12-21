@@ -17,6 +17,7 @@ class ControlSizes(playerHeight: Dp) {
     val play = lerp(50.dp, 68.dp, part)
     val anotherVideo = lerp(38.dp, 50.dp, part)
     val corner = lerp(36.dp, 44.dp, part)
+    val like = lerp(42.dp, 52.dp, part)
     val bar = lerp(36.dp, 44.dp, part)
     val between = lerp(24.dp, 36.dp, part)
     /** Of the picture of the next video, once this one is over. */

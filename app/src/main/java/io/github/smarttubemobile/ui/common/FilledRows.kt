@@ -30,7 +30,9 @@ fun FilledRows(gap: Dp, modifier: Modifier = Modifier, short: @Composable () -> 
         val placeables = rows.map { row ->
             val free = width - row.sumOf { it.second } - space * (row.size - 1)
             val extra = if (free > width * MAX_GROWTH) 0 else free / row.size
-            row.map { (button, wanted) -> button.measure(Constraints.fixedWidth(wanted + extra)) }
+            // An icon alone is lower than large text.
+            val height = row.maxOf { (button, wanted) -> button.minIntrinsicHeight(wanted + extra) }
+            row.map { (button, wanted) -> button.measure(Constraints.fixedWidth(wanted + extra).copy(minHeight = height)) }
         }
         val heights = placeables.map { row -> row.maxOf { it.height } }
         layout(width, heights.sum() + space * (heights.size - 1).coerceAtLeast(0)) {

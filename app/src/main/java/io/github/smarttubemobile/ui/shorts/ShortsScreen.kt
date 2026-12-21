@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -59,7 +58,6 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -116,12 +114,12 @@ import io.github.smarttubemobile.ui.video.PlayerSpinner
 import io.github.smarttubemobile.ui.video.PlayerUiState
 import io.github.smarttubemobile.ui.video.SeekBar
 import io.github.smarttubemobile.ui.video.Seeking
+import io.github.smarttubemobile.ui.video.ShareButton
 import io.github.smarttubemobile.ui.video.SkipMessages
 import io.github.smarttubemobile.ui.video.SleepMessages
 import io.github.smarttubemobile.ui.video.VideoViewModel
 import io.github.smarttubemobile.ui.video.rememberIsInPictureInPicture
 import io.github.smarttubemobile.ui.video.rememberPlayerUiState
-import io.github.smarttubemobile.ui.video.share
 import kotlin.math.abs
 import kotlinx.coroutines.flow.drop
 
@@ -421,14 +419,12 @@ private fun ShortInfo(
                 // Its place is kept until it's loaded.
                 Spacer(Modifier.height(ChannelRowHeight))
             }
-            val context = LocalContext.current
             FilledRows(
                 gap = 8.dp,
                 Modifier.padding(top = 4.dp),
                 short = {
-                    GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
-                        Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
-                    }
+                    DownloadButton(download, onDownload, isShort = true)
+                    ShareButton(video)
                 },
             ) {
                 LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
@@ -436,10 +432,7 @@ private fun ShortInfo(
                     Icon(ImageVector.vectorResource(R.drawable.ic_comment), stringResource(R.string.comments), Modifier.size(18.dp))
                 }
                 DownloadButton(download, onDownload)
-                GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
-                    Icon(Icons.Default.Share, contentDescription = null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
-                }
+                ShareButton(video)
             }
         }
     }

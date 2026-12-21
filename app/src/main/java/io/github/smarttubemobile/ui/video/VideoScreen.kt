@@ -316,12 +316,14 @@ fun VideoScreen(
                         isFullscreen = fullscreen.isFullscreen,
                         areControlsVisible = areControlsVisible,
                         canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
+                        // Otherwise it's below the picture.
+                        heading = video.copy(author = details?.channel?.name ?: video.author).takeIf { fullscreen.isFullscreen },
                         isLiked = marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true),
                         next = status.next,
                         nextAtMs = status.nextAtMs,
                         onStay = viewModel::stay,
                         onControlsVisible = { areControlsVisible = it },
-                        // Otherwise it's below the picture.
+                        // So is this.
                         onLike = { liked: Boolean -> viewModel.setLiked(liked) }.takeIf { fullscreen.isFullscreen && details != null },
                         onSubtitles = viewModel::setShowSubtitles,
                         onChat = { isChatOpen = !isChatOpen }.takeIf { chat != null && canChatBeside },
