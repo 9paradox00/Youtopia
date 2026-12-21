@@ -113,6 +113,28 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
+    fun channelIsPutInOtherOrders() {
+        val orders = await { repository.channelOrders(khan) }
+        assertEquals(listOf("Latest", "Popular", "Oldest"), orders.map { it.title })
+        val pages = orders.map { await { it.next!!() }!! }
+        pages.forEach { println(it.videos.first()) }
+        assertEquals(3, pages.map { it.videos.first().id }.distinct().size)
+        assertTrue(pages.all { it.videos.size > 5 && it.videos.first().thumbnailUrl != null })
+        assertTrue(await { pages[1].next!!() }!!.videos.isNotEmpty())
+        assertEquals(emptyList<FeedGroup>(), await { repository.channelOrders(Channel("UCnosuchchannel0000000000", "None")) })
+    }
+
+    @Test
+    fun channelIsSearched() {
+        val found = await { repository.searchChannel(khan, "integral").toList() }.flatten().single()
+        found.videos.take(3).forEach(::println)
+        assertTrue(found.videos.size > 5 && found.videos.all { it.author == khan.name && khan.name in it.subtitle.orEmpty() })
+        assertTrue(await { found.next!!() }!!.videos.isNotEmpty())
+        assertTrue(await { repository.searchChannel(khan, "say \"hello\" \\ {").toList() }.flatten().sumOf { it.videos.size } > 0)
+        assertEquals(0, await { repository.searchChannel(khan, "zzqqxxyy123").toList() }.flatten().sumOf { it.videos.size })
+    }
+
+    @Test
     fun playlistGoesOnToItsEnd() {
         val first = await { repository.playlist(Playlist(PLAYLIST, "")).toList() }.flatten().single()
         val second = await { first.next!!() }!!
@@ -178,6 +200,8 @@ class YouTubeRepositoryLiveTest {
         assertTrue("No answer in a minute", result.isCompleted)
         return result.getCompleted()
     }
+
+    private val khan = Channel(KHAN_ACADEMY, "Khan Academy")
 
     private companion object {
         const val KHAN_ACADEMY = "UC4a-Gbdw7vOaccHmFo40b9g"

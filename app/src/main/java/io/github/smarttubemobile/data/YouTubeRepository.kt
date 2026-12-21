@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Feeds, search and what else there is to know about a video, from the core.
@@ -213,6 +214,24 @@ class YouTubeRepository(
         .map { groups -> groups.mapNotNull { it?.toFeedGroup() } }
 
     /**
+     * The orders the channel's videos may be put in, like "Popular", the usual one first. Each has a title and no videos
+     * yet, they come from [FeedGroup.next]. Empty if there's nothing to choose from.
+     */
+    suspend fun channelOrders(channel: Channel): List<FeedGroup> {
+        val orders = content.getChannelSortingOptionsObserve(channel.id).awaitCore().orEmpty()
+            .mapNotNull { it?.toFeedGroup(author = channel.name) }
+            .filter { it.title != null && it.next != null }
+        return if (orders.size > 1) orders else emptyList()
+    }
+
+    /** Videos of the channel only. */
+    fun searchChannel(channel: Channel, query: String): Flow<List<FeedGroup>> = flow {
+        // The core puts the query into JSON as it is: a quote in it would break the request.
+        val escaped = JsonPrimitive(query).toString().removeSurrounding("\"")
+        emit(listOfNotNull(content.getChannelSearchObserve(channel.id, escaped).awaitCore()?.toFeedGroup(title = null, author = channel.name)))
+    }
+
+    /**
      * The channel an address leads to, along with a video of it. Null if there's none, or if it has no videos: the core
      * tells of a channel only along with a video.
      *
@@ -317,14 +336,21 @@ class YouTubeRepository(
             .filter { it.endMs > it.startMs }
             .sortedBy { it.startMs }
 
-    /** @param isRecommended whether YouTube has chosen the videos itself: elsewhere a dismissal does something else */
-    private fun MediaGroup.toFeedGroup(title: String? = this.title, isRecommended: Boolean = false): FeedGroup = FeedGroup(
+    /**
+     * @param isRecommended whether YouTube has chosen the videos itself: elsewhere a dismissal does something else
+     * @param author whose all the videos are, for where YouTube tells something else in place of the author
+     */
+    private fun MediaGroup.toFeedGroup(
+        title: String? = this.title,
+        isRecommended: Boolean = false,
+        author: String? = null,
+    ): FeedGroup = FeedGroup(
         title = title?.takeIf { it.isNotBlank() },
         videos = mediaItems.orEmpty().mapNotNull { item ->
-            val video = item?.toVideo()
-            if (isRecommended) video?.copy(dismissal = item.toDismissal()) else video
+            val video = item?.toVideo() ?: return@mapNotNull null
+            video.copy(author = author ?: video.author, dismissal = if (isRecommended) item.toDismissal() else null)
         },
-        next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title, isRecommended) } },
+        next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title, isRecommended, author) } },
     )
 
     private fun MediaItem.toDismissal(): Dismissal? {
