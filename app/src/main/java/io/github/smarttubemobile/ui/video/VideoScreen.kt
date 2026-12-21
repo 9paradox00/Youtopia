@@ -93,6 +93,8 @@ import io.github.smarttubemobile.ui.common.MarkMessages
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.common.windowRoom
+import io.github.smarttubemobile.ui.downloads.DownloadOptionsSheet
+import io.github.smarttubemobile.ui.downloads.DownloadedSheet
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.sideInsets
@@ -129,6 +131,9 @@ fun VideoScreen(
     val place = rememberVideoPlace(isMinimized)
     val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
+    val download by viewModel.download.collectAsStateWithLifecycle()
+    val downloadOptions by viewModel.downloadOptions.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
@@ -178,6 +183,7 @@ fun VideoScreen(
             areControlsVisible = false
             areSettingsOpen = false
             areRelatedOpen = false
+            isDownloadOpen = false
         }
     }
     AskForNotifications(viewModel::shouldAskForNotifications)
@@ -185,7 +191,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen && (!areCommentsShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -220,6 +226,11 @@ fun VideoScreen(
                     onChannelClick = { onChannelClick(it, video.id) },
                     onSubscribe = viewModel::setSubscribed,
                     onLike = viewModel::setLiked,
+                    download = download,
+                    onDownload = {
+                        if (download == null) viewModel.loadDownloadOptions()
+                        isDownloadOpen = true
+                    },
                 )
             },
             info = { heading ->
@@ -298,6 +309,25 @@ fun VideoScreen(
             onSkipSponsors = viewModel::setSkipSponsors,
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
+        )
+        // Which one it is, is up to when it was opened: it shouldn't turn into the other.
+        val hasDownload = remember(isDownloadOpen) { download != null }
+        DownloadOptionsSheet(
+            visible = isDownloadOpen && !hasDownload,
+            state = downloadOptions,
+            onSelect = {
+                viewModel.startDownload(it)
+                isDownloadOpen = false
+            },
+            onRetry = viewModel::loadDownloadOptions,
+            onDismiss = { isDownloadOpen = false },
+        )
+        DownloadedSheet(
+            visible = isDownloadOpen && hasDownload && download != null,
+            download = download,
+            onRetry = viewModel::retryDownload,
+            onRemove = viewModel::removeDownload,
+            onDismiss = { isDownloadOpen = false },
         )
         RelatedVideosSheet(
             visible = areRelatedOpen && !isInPictureInPicture,

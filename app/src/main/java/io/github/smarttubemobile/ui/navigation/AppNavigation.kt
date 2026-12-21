@@ -49,7 +49,7 @@ data class ChannelKey(val channel: Channel, val videoId: String) : NavKey
 @Composable
 fun AppNavigation() {
     val backStack = rememberNavBackStack(HomeKey)
-    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.accounts, saved) }
+    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.downloads, app.accounts, saved) }
     val openedVideo by videos.video.collectAsStateWithLifecycle()
     val isMinimized by videos.isMinimized.collectAsStateWithLifecycle()
     var isCovered by remember { mutableStateOf(false) }

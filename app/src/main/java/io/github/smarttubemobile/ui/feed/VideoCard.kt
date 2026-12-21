@@ -90,7 +90,7 @@ fun ShortsCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
+fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
     Box(
         modifier
             .clip(shape)

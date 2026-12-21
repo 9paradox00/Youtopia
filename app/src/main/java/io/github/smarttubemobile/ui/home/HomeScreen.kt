@@ -40,6 +40,9 @@ import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.windowRoom
+import io.github.smarttubemobile.ui.downloads.DownloadList
+import io.github.smarttubemobile.ui.downloads.DownloadedSheet
+import io.github.smarttubemobile.ui.downloads.DownloadsViewModel
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedStatus
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
@@ -56,7 +59,9 @@ import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import kotlinx.coroutines.launch
 
-private enum class Tab { Home, Subscriptions }
+private enum class Tab(val title: Int) {
+    Home(R.string.home), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +75,7 @@ fun HomeScreen(
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // Here rather than in the tabs, so that each keeps its place.
-    val grids = mapOf(Tab.Home to rememberLazyGridState(), Tab.Subscriptions to rememberLazyGridState())
+    val grids = mapOf(Tab.Home to rememberLazyGridState(), Tab.Subscriptions to rememberLazyGridState(), Tab.Downloads to rememberLazyGridState())
     val savedTabs = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     // With accounts there already it's enough to select one.
@@ -79,6 +84,10 @@ fun HomeScreen(
     val topBar = rememberHidingBarState()
     val navigation = if (windowRoom().isWide) NavigationPlace.Side else NavigationPlace.Bottom
     val padding = glassBarsPadding(navigation)
+    val downloads = appViewModel { app, _ -> DownloadsViewModel(app.downloads) }
+    val downloaded by downloads.downloads.collectAsStateWithLifecycle()
+    var managedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var isManaging by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
 
@@ -90,10 +99,20 @@ fun HomeScreen(
     GlassScreen {
         Box(Modifier.fillMaxSize().nestedScroll(topBar.nestedScrollConnection)) {
             savedTabs.SaveableStateProvider(tab) {
-                AccountFeed(
+                if (tab == Tab.Downloads) DownloadList(
+                    downloads = downloaded,
+                    onClick = { onVideoClick(it.video) },
+                    onMore = {
+                        managedId = it.video.id
+                        isManaging = true
+                    },
+                    contentPadding = padding,
+                    gridState = grids.getValue(tab),
+                    modifier = Modifier.glassContent(),
+                ) else AccountFeed(
                     viewModel = when (tab) {
                         Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, app.youTube::home) }
-                        Tab.Subscriptions -> appViewModel("subscriptions") { app, _ ->
+                        else -> appViewModel("subscriptions") { app, _ ->
                             AccountFeedViewModel(app.accounts, app.youTube::subscriptions)
                         }
                     },
@@ -106,7 +125,7 @@ fun HomeScreen(
         }
         StatusBarBlur(Modifier.align(Alignment.TopCenter))
         GlassTopBar(
-            title = stringResource(if (tab == Tab.Home) R.string.home else R.string.subscriptions),
+            title = stringResource(tab.title),
             modifier = Modifier.align(Alignment.TopCenter),
             state = topBar,
         ) {
@@ -121,12 +140,22 @@ fun HomeScreen(
                 GlassNavigationItem(stringResource(R.string.subscriptions), ImageVector.vectorResource(R.drawable.ic_subscriptions)) {
                     onTabClick(Tab.Subscriptions)
                 },
+                GlassNavigationItem(stringResource(R.string.downloads), ImageVector.vectorResource(R.drawable.ic_download)) {
+                    onTabClick(Tab.Downloads)
+                },
             ),
             selected = tab.ordinal,
             place = navigation,
             modifier = Modifier.align(
                 if (navigation == NavigationPlace.Side) Alignment.CenterStart else Alignment.BottomCenter,
             ),
+        )
+        DownloadedSheet(
+            visible = isManaging,
+            download = downloaded?.find { it.video.id == managedId },
+            onRetry = downloads::retry,
+            onRemove = downloads::remove,
+            onDismiss = { isManaging = false },
         )
     }
 }

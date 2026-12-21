@@ -29,14 +29,20 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
+import io.github.smarttubemobile.data.toAppError
+import io.github.smarttubemobile.downloads.DownloadOption
+import io.github.smarttubemobile.downloads.DownloadRepository
+import io.github.smarttubemobile.downloads.VideoDownload
 import io.github.smarttubemobile.playback.PlaybackCommands
 import io.github.smarttubemobile.playback.PlaybackService
 import io.github.smarttubemobile.playback.PlaybackStatus
 import io.github.smarttubemobile.playback.VideoItems
 import io.github.smarttubemobile.settings.PlayerSettings
 import io.github.smarttubemobile.settings.SettingsRepository
+import io.github.smarttubemobile.ui.downloads.OptionsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +55,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -65,6 +73,7 @@ class VideoViewModel(
     private val youTube: YouTubeRepository,
     private val settingsRepository: SettingsRepository,
     private val markRepository: MarkRepository,
+    private val downloads: DownloadRepository,
     accounts: AccountRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -112,6 +121,18 @@ class VideoViewModel(
 
     /** The comment whose replies are being read. */
     val thread: StateFlow<CommentThread?> = _thread.asStateFlow()
+
+    /** Of the open video, null if it isn't downloaded. */
+    val download: StateFlow<VideoDownload?> = _video.map { it?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else downloads.download(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _downloadOptions = MutableStateFlow<OptionsState>(OptionsState.Loading)
+
+    /** What the open video can be downloaded in, once asked for. */
+    val downloadOptions: StateFlow<OptionsState> = _downloadOptions.asStateFlow()
+    private var optionsJob: Job? = null
 
     /** The one that has begun to play. */
     private val loadedId = MutableStateFlow<String?>(null)
@@ -190,6 +211,30 @@ class VideoViewModel(
     fun setSubscribed(isSubscribed: Boolean) {
         markRepository.setSubscribed(details.value?.channel?.id ?: return, _video.value?.id ?: return, isSubscribed)
     }
+
+    fun loadDownloadOptions() {
+        val id = _video.value?.id ?: return
+        optionsJob?.cancel()
+        _downloadOptions.value = OptionsState.Loading
+        optionsJob = viewModelScope.launch {
+            _downloadOptions.value = try {
+                OptionsState.Ready(downloads.options(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Can't be downloaded: ${e.safeDescription}")
+                OptionsState.Failed(e.toAppError())
+            }
+        }
+    }
+
+    fun startDownload(option: DownloadOption) {
+        downloads.start(_video.value ?: return, option.quality, details.value)
+    }
+
+    fun retryDownload(download: VideoDownload) = downloads.retry(download)
+
+    fun removeDownload(download: VideoDownload) = downloads.remove(download.video.id)
 
     /** @param comment null to go back to the comments */
     fun openReplies(comment: Comment?) {
@@ -283,7 +328,7 @@ class VideoViewModel(
         throw e
     } catch (e: Exception) {
         Log.w(TAG, "No details: ${e.safeDescription}")
-        VideoDetails()
+        downloads.details(videoId) ?: VideoDetails()
     }
 
     override fun onCleared() {

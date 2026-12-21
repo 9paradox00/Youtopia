@@ -29,9 +29,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -46,8 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,10 +69,13 @@ import io.github.smarttubemobile.data.Mark
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.countWithMark
+import io.github.smarttubemobile.downloads.DownloadState
+import io.github.smarttubemobile.downloads.VideoDownload
 import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.FilledRows
 import io.github.smarttubemobile.ui.common.SubscribeButton
 import io.github.smarttubemobile.ui.common.rememberDeviceFling
+import io.github.smarttubemobile.ui.downloads.percentText
 import io.github.smarttubemobile.ui.feed.VideoCard
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
@@ -82,6 +90,8 @@ fun VideoHeading(
     onChannelClick: (Channel) -> Unit,
     onSubscribe: (Boolean) -> Unit,
     onLike: (Boolean) -> Unit,
+    download: VideoDownload?,
+    onDownload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val channel = details?.channel
@@ -106,6 +116,7 @@ fun VideoHeading(
         }
         FilledRows(gap = 8.dp, Modifier.padding(top = 4.dp, bottom = 6.dp)) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
+            if (!video.isLive) DownloadButton(download, onDownload)
             val context = LocalContext.current
             GlassPill({ context.share(video) }) {
                 Icon(Icons.Default.Share, contentDescription = null, Modifier.size(18.dp))
@@ -166,6 +177,30 @@ private fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolea
         // As wide before it's loaded as with a usual count.
         Text(count ?: if (details == null) "      " else stringResource(R.string.like), style = MaterialTheme.typography.labelLarge)
     }
+}
+
+@Composable
+private fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick) {
+    val state = download?.state
+    val size = Modifier.size(18.dp)
+    when (state) {
+        null -> Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, size)
+        DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, size, MaterialTheme.colorScheme.primary)
+        is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, size, MaterialTheme.colorScheme.error)
+        is DownloadState.Running -> CircularProgressIndicator({ state.progress }, size, strokeWidth = 2.dp)
+        is DownloadState.Waiting -> CircularProgressIndicator(size, strokeWidth = 2.dp)
+    }
+    Text(
+        when (state) {
+            null -> stringResource(R.string.download)
+            DownloadState.Done -> stringResource(R.string.downloaded)
+            is DownloadState.Failed -> stringResource(R.string.download_failed_short)
+            is DownloadState.Running -> percentText(state.progress)
+            is DownloadState.Waiting -> stringResource(R.string.download_waits)
+        },
+        maxLines = 1,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 @Composable
