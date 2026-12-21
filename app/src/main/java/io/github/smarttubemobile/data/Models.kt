@@ -35,12 +35,35 @@ class FeedGroup(
  * What there is to know about a video beyond [Video].
  *
  * @property related what YouTube suggests to watch after it, the best first
+ * @property commentsKey what to ask for the comments with, null if there are none to ask for
  */
 class VideoDetails(
     val description: String? = null,
     val chapters: List<Chapter> = emptyList(),
     val related: List<Video> = emptyList(),
+    val commentsKey: String? = null,
 )
+
+/**
+ * A comment on a video, or a reply to one. Dates and counts are as YouTube puts them.
+ *
+ * @property likes like "1.5K", null for none
+ * @property replies like "30 replies", null for none
+ * @property repliesKey what to ask for them with
+ */
+data class Comment(
+    val id: String,
+    val text: String,
+    val author: String?,
+    val authorPhotoUrl: String?,
+    val date: String?,
+    val likes: String?,
+    val replies: String?,
+    val repliesKey: String?,
+)
+
+/** @property nextKey what to ask for the next page with, null if this one is the last */
+class CommentPage(val comments: List<Comment>, val nextKey: String?)
 
 /** A part of a video with a title, up to the start of the next one. */
 data class Chapter(val title: String, val startMs: Long)

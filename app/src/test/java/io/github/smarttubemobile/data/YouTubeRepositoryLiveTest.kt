@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 class YouTubeRepositoryLiveTest {
     private val repository by lazy {
         val core = YouTubeServiceManager.instance()
-        YouTubeRepository(core.contentService, core.mediaItemService)
+        YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService)
     }
 
     @Before
@@ -72,6 +72,17 @@ class YouTubeRepositoryLiveTest {
         chapters.take(3).forEach(::println)
         assertTrue(chapters.size > 2)
         assertEquals(chapters.sortedBy { it.startMs }, chapters)
+    }
+
+    @Test
+    fun commentsAndRepliesAreGiven() {
+        val first = await { repository.comments(repository.details(BIG_BUCK_BUNNY).commentsKey!!) }
+        val second = await { repository.comments(first.nextKey!!) }
+        val replies = await { repository.comments(first.comments.first { it.repliesKey != null }.repliesKey!!) }
+        (first.comments.take(2) + replies.comments.take(2)).forEach(::println)
+        assertTrue(first.comments.size > 5)
+        assertTrue((second.comments.map { it.id } - first.comments.map { it.id }.toSet()).size > 5)
+        assertTrue(replies.comments.isNotEmpty())
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

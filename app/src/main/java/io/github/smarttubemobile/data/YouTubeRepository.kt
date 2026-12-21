@@ -1,7 +1,9 @@
 package io.github.smarttubemobile.data
 
+import com.liskovsoft.mediaserviceinterfaces.CommentsService
 import com.liskovsoft.mediaserviceinterfaces.ContentService
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService
+import com.liskovsoft.mediaserviceinterfaces.data.CommentItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
@@ -16,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 class YouTubeRepository(
     private val content: ContentService,
     private val mediaItems: MediaItemService,
+    private val comments: CommentsService,
 ) {
     private val detailsLock = Mutex()
     private var lastDetails: Pair<String, VideoDetails>? = null
@@ -73,8 +76,30 @@ class YouTubeRepository(
                 .sortedBy { it.startMs },
             related = (listOfNotNull(next) + suggested).distinctBy { it.id }
                 .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() },
+            commentsKey = metadata.commentsKey,
         )
     }
+
+    /** @param key from [VideoDetails.commentsKey], [CommentPage.nextKey] or [Comment.repliesKey] */
+    suspend fun comments(key: String): CommentPage {
+        val group = comments.getCommentsObserve(key).awaitCore()
+        return CommentPage(
+            // Replies begin with an empty one: it stands for the comment they belong to.
+            comments = group?.comments.orEmpty().mapNotNull { it?.toComment() },
+            nextKey = group?.nextCommentsKey,
+        )
+    }
+
+    private fun CommentItem.toComment(): Comment? = Comment(
+        id = id ?: return null,
+        text = message?.trim()?.takeIf { it.isNotEmpty() } ?: return null,
+        author = authorName?.takeIf { it.isNotBlank() },
+        authorPhotoUrl = authorPhoto,
+        date = publishedDate,
+        likes = likeCount?.takeIf { it.isNotBlank() && it != "0" },
+        replies = replyCount,
+        repliesKey = nestedCommentsKey?.takeUnless { isEmpty },
+    )
 
     /**
      * Null if there's none. The core takes it from what it has got to play the video, so this is quick for the one that's

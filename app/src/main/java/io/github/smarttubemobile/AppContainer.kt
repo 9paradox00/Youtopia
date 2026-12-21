@@ -16,7 +16,7 @@ class AppContainer(val context: Context) {
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
 
-    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService) }
+    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService) }
     val streams by lazy { StreamRepository(core) }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
