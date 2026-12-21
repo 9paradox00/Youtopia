@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -12,11 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +41,7 @@ import io.github.smarttubemobile.ui.downloads.DownloadsViewModel
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.feed.FeedStatus
+import io.github.smarttubemobile.ui.feed.RefreshStringBox
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
 import io.github.smarttubemobile.ui.glass.GlassButtonSurface
 import io.github.smarttubemobile.ui.glass.GlassIconButton
@@ -64,7 +60,6 @@ private enum class Tab(val title: Int) {
     Home(R.string.home), Shorts(R.string.shorts), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onVideoClick: (Video) -> Unit,
@@ -169,7 +164,6 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccountFeed(
     viewModel: AccountFeedViewModel,
@@ -183,19 +177,11 @@ private fun AccountFeed(
     val isGuest by viewModel.isGuest.collectAsStateWithLifecycle()
 
     val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
-    val refresh = rememberPullToRefreshState()
-    PullToRefreshBox(
+    RefreshStringBox(
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
-        modifier = Modifier.fillMaxSize(),
-        state = refresh,
-        indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = refresh,
-                isRefreshing = isRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
-            )
-        },
+        gridState = gridState,
+        contentPadding = contentPadding,
     ) {
         Feed(
             state = feed,
