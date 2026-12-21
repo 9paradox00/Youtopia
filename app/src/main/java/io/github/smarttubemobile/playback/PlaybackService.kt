@@ -7,11 +7,9 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -19,7 +17,6 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
-import io.github.smarttubemobile.R
 import io.github.smarttubemobile.appContainer
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -55,16 +52,18 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SEEK_MS)
             .build()
 
-        val session = MediaSession.Builder(this, player)
+        val queue = QueuePlayer(player)
+        val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
             .setSessionActivity(openApp())
-            .setMediaButtonPreferences(seekButtons())
             .build()
         this.session = session
 
-        playback = VideoPlayback(player, app.streams, app.youTube, app.settings.player, scope) { segment ->
-            session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(segment))
-        }
+        playback = VideoPlayback(
+            player, app.streams, app.youTube, app.settings.player, scope,
+            onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
+            onRelated = queue::suggest,
+        )
         scope.launch { playback.status.collect { session.setSessionExtras(it.toBundle()) } }
     }
 
@@ -112,19 +111,6 @@ class PlaybackService : MediaSessionService() {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
-
-    private fun seekButtons() = listOf(
-        CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
-            .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-            .setDisplayName(getString(R.string.seek_back))
-            .setSlots(CommandButton.SLOT_BACK)
-            .build(),
-        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
-            .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-            .setDisplayName(getString(R.string.seek_forward))
-            .setSlots(CommandButton.SLOT_FORWARD)
-            .build(),
-    )
 
     /** Brings the app back as it was, on the video screen. */
     private fun openApp(): PendingIntent {

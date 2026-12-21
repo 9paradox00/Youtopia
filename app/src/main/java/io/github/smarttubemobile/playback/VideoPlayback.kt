@@ -15,6 +15,7 @@ import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.StreamRepository
+import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
 import io.github.smarttubemobile.settings.PlayerSettings
@@ -43,6 +44,7 @@ class VideoPlayback(
     settings: Flow<PlayerSettings>,
     private val scope: CoroutineScope,
     onSkipped: (SkipSegment) -> Unit,
+    private val onRelated: (videoId: String, related: List<Video>) -> Unit,
 ) {
     private val _status = MutableStateFlow(PlaybackStatus())
     val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
@@ -51,6 +53,7 @@ class VideoPlayback(
     private val skipper = SponsorSkipper(player, onSkipped)
     private var videoId: String? = null
     private var segmentsJob: Job? = null
+    private var relatedJob: Job? = null
     private var recoveryJob: Job? = null
     private var failures = 0
     private var lastFailurePositionMs = 0L
@@ -97,6 +100,22 @@ class VideoPlayback(
         // A speed is for one video.
         player.setPlaybackSpeed(1f)
         loadSegments()
+        loadRelated()
+    }
+
+    private fun loadRelated() {
+        relatedJob?.cancel()
+        val id = videoId ?: return
+        relatedJob = scope.launch {
+            try {
+                onRelated(id, youTube.details(id).related)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // There's just no next video.
+                Log.w(TAG, "No related videos: ${e.safeDescription}")
+            }
+        }
     }
 
     private fun applySettings(new: PlayerSettings) {

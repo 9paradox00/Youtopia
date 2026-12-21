@@ -31,6 +31,20 @@ class FeedGroup(
     val next: (suspend () -> FeedGroup?)?,
 )
 
+/**
+ * What there is to know about a video beyond [Video].
+ *
+ * @property related what YouTube suggests to watch after it, the best first
+ */
+class VideoDetails(
+    val description: String? = null,
+    val chapters: List<Chapter> = emptyList(),
+    val related: List<Video> = emptyList(),
+)
+
+/** A part of a video with a title, up to the start of the next one. */
+data class Chapter(val title: String, val startMs: Long)
+
 /** Where the player gets a video from. */
 sealed interface StreamSource {
     /** A manifest the core has put together from the formats YouTube listed. */

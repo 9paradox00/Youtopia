@@ -9,12 +9,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Feeds, search and what else there is to know about a video, from the core. */
 class YouTubeRepository(
     private val content: ContentService,
     private val mediaItems: MediaItemService,
 ) {
+    private val detailsLock = Mutex()
+    private var lastDetails: Pair<String, VideoDetails>? = null
+
     /**
      * Recommendations, empty for a guest: YouTube has none without an account.
      *
@@ -47,8 +52,29 @@ class YouTubeRepository(
     suspend fun suggestions(query: String): List<String> =
         content.getSearchTagsObserve(query).awaitCore().orEmpty().filterNotNull()
 
-    suspend fun description(videoId: String): String? =
-        mediaItems.getMetadataObserve(videoId).awaitCore()?.description?.takeIf { it.isNotBlank() }
+    /** Both the player and its screen need them, so the last ones are kept. */
+    suspend fun details(videoId: String): VideoDetails = detailsLock.withLock {
+        lastDetails?.takeIf { (id, _) -> id == videoId }?.second
+            ?: loadDetails(videoId).also { lastDetails = videoId to it }
+    }
+
+    private suspend fun loadDetails(videoId: String): VideoDetails {
+        val metadata = mediaItems.getMetadataObserve(videoId).awaitCore() ?: return VideoDetails()
+        val suggested = metadata.suggestions.orEmpty().filterNotNull()
+            .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo() }
+        // The one YouTube itself would play next has less told about it than the same one among the suggestions.
+        val next = metadata.nextVideo?.toVideo()?.let { next -> suggested.find { it.id == next.id } ?: next }
+        return VideoDetails(
+            description = metadata.description?.takeIf { it.isNotBlank() },
+            chapters = metadata.chapters.orEmpty().filterNotNull()
+                .filter { it.startTimeMs >= 0 }
+                .map { Chapter(it.title.orEmpty(), it.startTimeMs) }
+                .distinctBy { it.startMs }
+                .sortedBy { it.startMs },
+            related = (listOfNotNull(next) + suggested).distinctBy { it.id }
+                .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() },
+        )
+    }
 
     /** The parts to skip, in order, empty if nobody has marked any. */
     suspend fun skipSegments(videoId: String): List<SkipSegment> =

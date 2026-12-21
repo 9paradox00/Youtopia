@@ -142,7 +142,7 @@ class VideoViewModel(
 
     private suspend fun loadDescription() {
         _description.value = try {
-            youTube.description(video.id)
+            youTube.details(video.id).description
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

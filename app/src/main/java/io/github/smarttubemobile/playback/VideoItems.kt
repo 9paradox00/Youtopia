@@ -2,6 +2,7 @@ package io.github.smarttubemobile.playback
 
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.core.os.bundleOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import io.github.smarttubemobile.data.Video
@@ -13,17 +14,28 @@ import io.github.smarttubemobile.data.Video
 object VideoItems {
     private const val SCHEME = "smarttube"
     private const val HOST = "video"
+    private const val SUBTITLE = "subtitle"
 
     fun create(video: Video): MediaItem = forId(
         video.id,
         MediaMetadata.Builder()
             .setTitle(video.title)
-            .setArtist(video.author)
+            .setArtist(video.author ?: video.subtitle?.substringBefore(" • "))
             .setArtworkUri(video.thumbnailUrl?.toUri())
             .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
             .setIsPlayable(true)
             .setIsBrowsable(false)
+            .setExtras(bundleOf(SUBTITLE to video.subtitle))
             .build(),
+    )
+
+    /** The video that the item was made of, without what only a feed needs. */
+    fun video(item: MediaItem): Video = Video(
+        id = item.mediaId,
+        title = item.mediaMetadata.title?.toString().orEmpty(),
+        author = item.mediaMetadata.artist?.toString(),
+        subtitle = item.mediaMetadata.extras?.getString(SUBTITLE),
+        thumbnailUrl = item.mediaMetadata.artworkUri?.toString(),
     )
 
     /** The same item with its address: one that comes from a controller may have lost it on the way. */

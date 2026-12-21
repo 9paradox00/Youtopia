@@ -56,10 +56,22 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
-    fun descriptionAndSegmentsAreGiven() {
+    fun detailsAndSegmentsAreGiven() {
+        val details = await { repository.details(BIG_BUCK_BUNNY) }
+        details.related.take(4).forEach(::println)
+        assertTrue(details.description.orEmpty().isNotEmpty())
+        assertTrue(details.related.size > 3)
+        assertTrue(details.related.all { it.thumbnailUrl != null && it.id != BIG_BUCK_BUNNY })
         // Big Buck Bunny has its end credits marked.
-        assertTrue(await { repository.description(BIG_BUCK_BUNNY) }.orEmpty().isNotEmpty())
         assertTrue(await { repository.skipSegments(BIG_BUCK_BUNNY) }.any { it.category == SkipCategory.Outro })
+    }
+
+    @Test
+    fun chaptersAreGiven() {
+        val chapters = await { repository.details(WITH_CHAPTERS) }.chapters
+        chapters.take(3).forEach(::println)
+        assertTrue(chapters.size > 2)
+        assertEquals(chapters.sortedBy { it.startMs }, chapters)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,5 +89,7 @@ class YouTubeRepositoryLiveTest {
 
     private companion object {
         const val BIG_BUCK_BUNNY = "aqz-KE-bpKQ"
+        /** Let's build GPT, by Andrej Karpathy. */
+        const val WITH_CHAPTERS = "kCc8FmEb1nY"
     }
 }
