@@ -265,19 +265,21 @@ fun GlassCardSurface(
  * A small button of any width, or a tab, that scrolls with the content.
  *
  * @param color instead of glass
+ * @param sidePadding the least there is: more if the button is made wider than it needs to be
  */
 @Composable
 fun GlassPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color? = null,
+    sidePadding: Dp = 16.dp,
     content: @Composable RowScope.() -> Unit,
 ) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true) {
     Row(
         Modifier
             .then(if (color != null) Modifier.background(color) else Modifier)
             .heightIn(min = 40.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = sidePadding, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

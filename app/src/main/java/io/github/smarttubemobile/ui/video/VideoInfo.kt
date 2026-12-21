@@ -114,11 +114,19 @@ fun VideoHeading(
         if (channel != null) {
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
-        FilledRows(gap = 8.dp, Modifier.padding(top = 4.dp, bottom = 6.dp)) {
+        val context = LocalContext.current
+        FilledRows(
+            gap = 8.dp,
+            Modifier.padding(top = 4.dp, bottom = 6.dp),
+            shortLast = {
+                GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
+                    Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
+                }
+            },
+        ) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
             if (!video.isLive) DownloadButton(download, onDownload)
-            val context = LocalContext.current
-            GlassPill({ context.share(video) }) {
+            GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
                 Icon(Icons.Default.Share, contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
             }
@@ -172,6 +180,7 @@ private fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolea
             contentDescription = description
             toggleableState = ToggleableState(isLiked)
         },
+        sidePadding = ActionPadding,
     ) {
         LikeIcon(isLiked, 18.dp)
         // As wide before it's loaded as with a usual count.
@@ -180,7 +189,7 @@ private fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolea
 }
 
 @Composable
-private fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick) {
+private fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick, sidePadding = ActionPadding) {
     val state = download?.state
     val size = Modifier.size(18.dp)
     when (state) {
@@ -312,4 +321,7 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
 
 private val EmptyLines = Regex("\n\\s*\n")
 private val ChannelRowHeight = 56.dp
+
+/** Small enough for all the buttons to fit into a row on a usual phone. */
+private val ActionPadding = 10.dp
 private val MinCardWidth = 320.dp

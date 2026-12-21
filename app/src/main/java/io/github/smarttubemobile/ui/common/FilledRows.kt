@@ -10,12 +10,16 @@ import androidx.compose.ui.unit.Dp
 /**
  * Buttons in rows that are filled from edge to edge: each gets as much as its text needs and an equal part of what's
  * left. A row that would have to grow too much for that keeps the buttons as they are.
+ *
+ * @param shortLast takes the place of the last button if they don't fit into one row
  */
 @Composable
-fun FilledRows(gap: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Layout(content, modifier) { buttons, constraints ->
+fun FilledRows(gap: Dp, modifier: Modifier = Modifier, shortLast: @Composable () -> Unit, content: @Composable () -> Unit) =
+    Layout(listOf(content, shortLast), modifier) { (all, short), constraints ->
         val space = gap.roundToPx()
         val width = constraints.maxWidth
+        val isTooWide = all.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + space * (all.size - 1) > width
+        val buttons = if (isTooWide) all.dropLast(1) + short else all
         val rows = mutableListOf<MutableList<Pair<Measurable, Int>>>()
         for (button in buttons) {
             val wanted = button.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width)
