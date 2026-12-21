@@ -29,6 +29,8 @@ class PlaybackStatusTest {
             PlaybackStatus(AppError.VideoUnavailable("Private video")),
             PlaybackStatus(AppError.VideoUnavailable(null)),
             PlaybackStatus(AppError.Unknown),
+            PlaybackStatus(sleep = Sleep.After(15, 900_123)),
+            PlaybackStatus(segments = segments, sleep = Sleep.AtEnd),
         ).forEach { assertEquals(it, PlaybackStatus.from(it.toBundle())) }
     }
 

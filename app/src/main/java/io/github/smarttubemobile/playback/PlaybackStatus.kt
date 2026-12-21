@@ -13,10 +13,12 @@ import io.github.smarttubemobile.data.SkipSegment
  * @property error why the video doesn't play, once the service has given up on it. The player's own error may come
  *   and go meanwhile, while other streams are being tried.
  * @property segments the parts that are skipped, in order
+ * @property sleep when playback stops by itself, null if it doesn't
  */
 data class PlaybackStatus(
     val error: AppError? = null,
     val segments: List<SkipSegment> = emptyList(),
+    val sleep: Sleep? = null,
 ) {
     fun toBundle(): Bundle = bundleOf(
         ERROR to when (error) {
@@ -29,6 +31,9 @@ data class PlaybackStatus(
         SEGMENT_STARTS to segments.map { it.startMs }.toLongArray(),
         SEGMENT_ENDS to segments.map { it.endMs }.toLongArray(),
         SEGMENT_CATEGORIES to segments.map { it.category.id }.toTypedArray(),
+        SLEEP_AT_END to (sleep == Sleep.AtEnd),
+        SLEEP_MINUTES to (sleep as? Sleep.After)?.minutes,
+        SLEEP_AT to (sleep as? Sleep.After)?.atMs,
     )
 
     companion object {
@@ -40,6 +45,9 @@ data class PlaybackStatus(
         private const val SEGMENT_STARTS = "segment_starts"
         private const val SEGMENT_ENDS = "segment_ends"
         private const val SEGMENT_CATEGORIES = "segment_categories"
+        private const val SLEEP_AT_END = "sleep_at_end"
+        private const val SLEEP_MINUTES = "sleep_minutes"
+        private const val SLEEP_AT = "sleep_at"
 
         fun from(bundle: Bundle): PlaybackStatus {
             val starts = bundle.getLongArray(SEGMENT_STARTS) ?: LongArray(0)
@@ -56,6 +64,11 @@ data class PlaybackStatus(
                     val category = SkipCategory.entries.find { it.id == categories.getOrNull(i) }
                     if (category == null || i >= ends.size) null else SkipSegment(starts[i], ends[i], category)
                 },
+                sleep = when {
+                    bundle.getBoolean(SLEEP_AT_END) -> Sleep.AtEnd
+                    bundle.getLong(SLEEP_AT) > 0 -> Sleep.After(bundle.getInt(SLEEP_MINUTES), bundle.getLong(SLEEP_AT))
+                    else -> null
+                },
             )
         }
     }
@@ -66,12 +79,20 @@ object PlaybackCommands {
     /** From a screen: try the video again after an error, from where it was. */
     val RETRY = SessionCommand("io.github.smarttubemobile.RETRY", Bundle.EMPTY)
 
+    /** From a screen: stop by itself, see [sleepArgs]. */
+    val SLEEP = SessionCommand("io.github.smarttubemobile.SLEEP", Bundle.EMPTY)
+
+    /** From the service: it was time to sleep, and playback has stopped. */
+    val SLEPT = SessionCommand("io.github.smarttubemobile.SLEPT", Bundle.EMPTY)
+
     /** From the service: a segment has just been skipped. */
     val SKIPPED = SessionCommand("io.github.smarttubemobile.SKIPPED", Bundle.EMPTY)
 
     /** From the service: YouTube hasn't given the subtitles. */
     val SUBTITLES_REFUSED = SessionCommand("io.github.smarttubemobile.SUBTITLES_REFUSED", Bundle.EMPTY)
 
+    fun sleepArgs(sleep: Sleep?) = PlaybackStatus(sleep = sleep).toBundle()
+    fun sleep(args: Bundle): Sleep? = PlaybackStatus.from(args).sleep
     fun skippedArgs(segment: SkipSegment) = PlaybackStatus(segments = listOf(segment)).toBundle()
     fun skippedSegment(args: Bundle): SkipSegment? = PlaybackStatus.from(args).segments.singleOrNull()
 }

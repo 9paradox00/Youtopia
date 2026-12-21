@@ -17,6 +17,7 @@ import io.github.smarttubemobile.appContainer
 import io.github.smarttubemobile.openAppIntent
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -29,6 +30,7 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var playback: VideoPlayback
     private lateinit var tracker: WatchTracker
+    private lateinit var sleepTimer: SleepTimer
 
     override fun onCreate() {
         super.onCreate()
@@ -61,7 +63,12 @@ class PlaybackService : MediaSessionService() {
             onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
             onRelated = queue::suggest,
         )
-        scope.launch { playback.status.collect { session.setSessionExtras(it.toBundle()) } }
+        sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
+            .also(player::addListener)
+        scope.launch {
+            combine(playback.status, sleepTimer.sleep) { status, sleep -> status.copy(sleep = sleep) }
+                .collect { session.setSessionExtras(it.toBundle()) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -83,7 +90,10 @@ class PlaybackService : MediaSessionService() {
             if (controller.packageName != packageName) return super.onConnect(session, controller)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(PlaybackCommands.RETRY).build(),
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(PlaybackCommands.RETRY)
+                        .add(PlaybackCommands.SLEEP)
+                        .build(),
                 )
                 .build()
         }
@@ -102,10 +112,11 @@ class PlaybackService : MediaSessionService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction != PlaybackCommands.RETRY.customAction) {
-                return super.onCustomCommand(session, controller, customCommand, args)
+            when (customCommand.customAction) {
+                PlaybackCommands.RETRY.customAction -> playback.retry()
+                PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
+                else -> return super.onCustomCommand(session, controller, customCommand, args)
             }
-            playback.retry()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
