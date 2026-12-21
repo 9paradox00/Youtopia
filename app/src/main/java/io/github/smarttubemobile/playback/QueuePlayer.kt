@@ -1,5 +1,6 @@
 package io.github.smarttubemobile.playback
 
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingSimpleBasePlayer
@@ -20,6 +21,23 @@ import io.github.smarttubemobile.data.Video
 @OptIn(UnstableApi::class)
 class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : ForwardingSimpleBasePlayer(player) {
     private val queue = WatchQueue()
+
+    init {
+        val handler = Handler(player.applicationLooper)
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                // Only once the others have learned that this one is over.
+                if (playbackState == STATE_ENDED) handler.post(::goOnWithList)
+            }
+        })
+    }
+
+    /** A list is played in a row. After other videos nothing begins by itself. */
+    private fun goOnWithList() {
+        if (player.playbackState != STATE_ENDED || !player.playWhenReady || !queue.isList) return
+        play(queue.goToNext() ?: return)
+        invalidateState()
+    }
 
     /** See [WatchQueue.suggest]. */
     fun suggest(videoId: String, videos: List<Video>) {
@@ -54,6 +72,12 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         val item = mediaItems.getOrNull(index)
         val position = if (startPositionMs == C.TIME_UNSET && item != null) positionOf(VideoItems.video(item)) else startPositionMs
         return super.handleSetMediaItems(listOfNotNull(item), 0, position)
+    }
+
+    /** The rest of a list may come once it's known. */
+    override fun handleAddMediaItems(index: Int, mediaItems: List<MediaItem>): ListenableFuture<*> {
+        queue.append(mediaItems.map(VideoItems::video))
+        return Futures.immediateVoidFuture()
     }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {

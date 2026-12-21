@@ -80,4 +80,17 @@ class WatchQueueTest {
         assertEquals("d", queue.next?.id)
         assertEquals(a, queue.previous)
     }
+
+    @Test
+    fun listGoesOnWithWhatIsAddedLater() {
+        val d = Video("d", "D")
+        queue.open(listOf(a, b), 0)
+        queue.append(listOf(c, d))
+        assertEquals(listOf(b, c, d), List(3) { queue.goToNext() })
+        assertNull(queue.next)
+        // Too late: another video has been chosen.
+        queue.open(a)
+        queue.append(listOf(b))
+        assertNull(queue.next)
+    }
 }

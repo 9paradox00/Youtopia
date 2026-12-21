@@ -9,7 +9,8 @@ class WatchQueue {
     private var suggested: Video? = null
 
     /** Whether the videos came as a list, which has an end of its own. */
-    private var isList = false
+    var isList = false
+        private set
 
     var current: Video? = null
         private set
@@ -31,6 +32,11 @@ class WatchQueue {
         after += videos.drop(index + 1).asReversed()
         current = videos[index]
         isList = true
+    }
+
+    /** More of the list has become known. */
+    fun append(videos: List<Video>) {
+        if (isList) after.addAll(0, videos.asReversed())
     }
 
     /** What to watch after the current video, the best first. Those just watched are left out, or it'd go in circles. */
