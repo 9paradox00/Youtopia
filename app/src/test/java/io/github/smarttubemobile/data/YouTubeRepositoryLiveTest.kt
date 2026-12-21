@@ -2,8 +2,13 @@ package io.github.smarttubemobile.data
 
 import android.app.Application
 import android.os.Looper
+import com.liskovsoft.mediaserviceinterfaces.ContentService
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaGroup
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import io.reactivex.Observable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +58,7 @@ class YouTubeRepositoryLiveTest {
     fun guestFeedsAreEmptyRatherThanFailing() {
         assertEquals(0, await { repository.home().toList() }.flatten().sumOf { it.videos.size })
         assertEquals(0, await { repository.subscriptions().toList() }.flatten().sumOf { it.videos.size })
+        assertEquals(0, await { repository.subscribedChannels() }.size)
     }
 
     @Test
@@ -114,6 +120,36 @@ class YouTubeRepositoryLiveTest {
         assertTrue(first.videos.size > 5)
         assertTrue((second.videos.map { it.id } - first.videos.map { it.id }.toSet()).size > 5)
         assertTrue(first.videos.all { it.thumbnailUrl != null && it.title.isNotBlank() })
+    }
+
+    @Test
+    fun subscribedChannelLeadsToItsVideosAndPage() {
+        val core = YouTubeServiceManager.instance()
+        fun item(id: String, name: String, isNew: Boolean = false) = object : YouTubeMediaItem() {
+            override fun hasNewContent() = isNew
+        }.also {
+            it.channelId = id
+            it.title = name
+        }
+        // There's no account here, the rest is asked of YouTube.
+        val content = object : ContentService by core.contentService {
+            override fun getSubscribedChannelsByLastViewedObserve(): Observable<MediaGroup> = Observable.just(
+                YouTubeMediaGroup(MediaGroup.TYPE_CHANNEL_UPLOADS).also {
+                    it.mediaItems = listOf(item("a", "A"), item("b", "B", isNew = true), item("a", "A"), item(KHAN_ACADEMY, "Khan Academy", isNew = true))
+                },
+            )
+        }
+        val repository = YouTubeRepository(content, core.mediaItemService, core.commentsService)
+        val channels = await { repository.subscribedChannels() }
+        assertEquals(listOf("B", "Khan Academy", "A"), channels.map { it.name })
+        assertEquals(listOf(true, true, false), channels.map { it.hasNew })
+        val videos = await { channels[1].videos() }!!
+        videos.videos.take(3).forEach(::println)
+        assertTrue(videos.videos.size > 5)
+        assertTrue(await { videos.next!!() }!!.videos.isNotEmpty())
+        val (channel, videoId) = await { repository.findChannel(channels[1], videos.videos) }!!
+        println("$channel, $videoId")
+        assertEquals(KHAN_ACADEMY, channel.id)
     }
 
     @Test

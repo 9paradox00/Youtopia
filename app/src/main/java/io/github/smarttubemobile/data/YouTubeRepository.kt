@@ -57,6 +57,13 @@ class YouTubeRepository(
         emit(listOfNotNull(content.subscriptionsObserve.awaitCore()?.toFeedGroup()))
     }
 
+    /** Those with new videos first, then the ones the user has looked at last. Empty for a guest. */
+    suspend fun subscribedChannels(): List<SubscribedChannel> =
+        content.subscribedChannelsByLastViewedObserve.awaitCore()?.mediaItems.orEmpty()
+            .mapNotNull { it?.toSubscribedChannel() }
+            .distinctBy { it.key }
+            .sortedByDescending { it.hasNew }
+
     /**
      * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody. The core
      * asks for each of them separately, so it takes a few seconds.
@@ -213,15 +220,27 @@ class YouTubeRepository(
      */
     suspend fun findChannel(name: String): Pair<Channel, String>? {
         val videos = channel(name).firstOrNull().orEmpty().flatMap { it.videos }
-        val isId = !name.startsWith("@")
+        return if (name.startsWith("@")) findChannel(videos) else findChannel(videos, isSure = true) { it.id == name }
+    }
+
+    /** @param videos of the channel */
+    suspend fun findChannel(channel: SubscribedChannel, videos: List<Video>): Pair<Channel, String>? =
+        findChannel(videos) { it.name == channel.name }
+
+    /** @param isSure whether it can't be any other than [isIt] tells */
+    private suspend fun findChannel(
+        videos: List<Video>,
+        isSure: Boolean = false,
+        isIt: (Channel) -> Boolean = { false },
+    ): Pair<Channel, String>? {
         // A video made together with others may be told of as theirs.
         val found = ArrayList<Pair<Channel, String>>()
         for (video in videos.take(CHANNEL_VIDEOS)) {
             val channel = details(video.id).channel ?: continue
-            if (if (isId) channel.id == name else found.any { it.first.id == channel.id }) return channel to video.id
+            if (isIt(channel) || !isSure && found.any { it.first.id == channel.id }) return channel to video.id
             found += channel to video.id
         }
-        return found.firstOrNull()?.takeIf { !isId }
+        return found.firstOrNull()?.takeIf { !isSure }
     }
 
     /** Null if YouTube doesn't tell. */
@@ -314,6 +333,17 @@ class YouTubeRepository(
             endpoint?.panelId != null -> Dismissal(token = null, endpoint.panelId, endpoint.params)
             else -> feedbackToken?.let(::Dismissal)
         }
+    }
+
+    private fun MediaItem.toSubscribedChannel(): SubscribedChannel? {
+        val name = title?.takeIf { it.isNotBlank() } ?: return null
+        return SubscribedChannel(
+            key = reloadPageKey ?: channelId ?: return null,
+            name = name,
+            avatarUrl = cardImageUrl,
+            hasNew = hasNewContent(),
+            videos = { content.getGroupObserve(this).awaitCore()?.toFeedGroup(title = null) },
+        )
     }
 
     private fun MediaItem.toPlaylist(): Playlist? {

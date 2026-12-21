@@ -75,6 +75,22 @@ data class Channel(
 )
 
 /**
+ * One the account is subscribed to. YouTube lists them without their ids, so there's nothing to open its page with yet:
+ * see [YouTubeRepository.findChannel].
+ *
+ * @property key tells it from the others in the same list
+ * @property hasNew whether YouTube marks it as having videos the user hasn't seen
+ * @property videos its latest, null if there are none
+ */
+data class SubscribedChannel(
+    val key: String,
+    val name: String,
+    val avatarUrl: String?,
+    val hasNew: Boolean,
+    val videos: suspend () -> FeedGroup?,
+)
+
+/**
  * What there is to know about a video beyond [Video].
  *
  * @property likes like "1.5K", null if it's not told
