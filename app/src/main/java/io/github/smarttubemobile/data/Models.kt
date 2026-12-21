@@ -31,9 +31,21 @@ class FeedGroup(
     val next: (suspend () -> FeedGroup?)?,
 )
 
+/** @property subscribers like "1.2M subscribers", as YouTube puts it */
+@Serializable
+data class Channel(
+    val id: String,
+    val name: String,
+    val avatarUrl: String? = null,
+    val subscribers: String? = null,
+    val isSubscribed: Boolean = false,
+)
+
 /**
  * What there is to know about a video beyond [Video].
  *
+ * @property likes like "1.5K", null if it's not told
+ * @property isLiked by the user
  * @property related what YouTube suggests to watch after it, the best first
  * @property commentsKey what to ask for the comments with, null if there are none to ask for
  */
@@ -42,6 +54,9 @@ class VideoDetails(
     val chapters: List<Chapter> = emptyList(),
     val related: List<Video> = emptyList(),
     val commentsKey: String? = null,
+    val channel: Channel? = null,
+    val likes: String? = null,
+    val isLiked: Boolean = false,
 )
 
 /**
@@ -50,6 +65,8 @@ class VideoDetails(
  * @property likes like "1.5K", null for none
  * @property replies like "30 replies", null for none
  * @property repliesKey what to ask for them with
+ * @property isLiked by the user
+ * @property likeKey what to like it with, null if it can't be liked
  */
 data class Comment(
     val id: String,
@@ -60,6 +77,8 @@ data class Comment(
     val likes: String?,
     val replies: String?,
     val repliesKey: String?,
+    val isLiked: Boolean = false,
+    val likeKey: String? = null,
 )
 
 /** @property nextKey what to ask for the next page with, null if this one is the last */

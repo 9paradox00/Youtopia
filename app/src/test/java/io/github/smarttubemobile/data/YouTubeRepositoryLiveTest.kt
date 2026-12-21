@@ -85,6 +85,17 @@ class YouTubeRepositoryLiveTest {
         assertTrue(replies.comments.isNotEmpty())
     }
 
+    @Test
+    fun channelIsGivenInSections() {
+        val details = await { repository.details(BIG_BUCK_BUNNY) }
+        println(details.channel)
+        assertTrue(details.likes != null)
+        val sections = await { repository.channel(details.channel!!.id).toList() }.flatten().filter { it.videos.isNotEmpty() }
+        sections.forEach { println("${it.title}: ${it.videos.size}, ${it.videos.first()}") }
+        assertTrue(sections.first().videos.size > 5)
+        assertTrue(await { sections.first { it.next != null }.next!!() }!!.videos.isNotEmpty())
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun <T> await(block: suspend () -> T): T {
         val result = CoroutineScope(Dispatchers.IO).async { block() }

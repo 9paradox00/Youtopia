@@ -6,22 +6,30 @@ import com.liskovsoft.mediaserviceinterfaces.MediaItemService
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Feeds, search and what else there is to know about a video, from the core. */
+/**
+ * Feeds, search and what else there is to know about a video, from the core.
+ *
+ * @param account the selected account's id, null without one: YouTube tells them different things
+ */
 class YouTubeRepository(
     private val content: ContentService,
     private val mediaItems: MediaItemService,
     private val comments: CommentsService,
-) {
+    private val account: () -> Int? = { null },
+) : MarkService {
     private val detailsLock = Mutex()
-    private var lastDetails: Pair<String, VideoDetails>? = null
+    private var lastDetails: Pair<Any, VideoDetails>? = null
 
     /**
      * Recommendations, empty for a guest: YouTube has none without an account.
@@ -57,8 +65,9 @@ class YouTubeRepository(
 
     /** Both the player and its screen need them, so the last ones are kept. */
     suspend fun details(videoId: String): VideoDetails = detailsLock.withLock {
-        lastDetails?.takeIf { (id, _) -> id == videoId }?.second
-            ?: loadDetails(videoId).also { lastDetails = videoId to it }
+        val key = videoId to account()
+        lastDetails?.takeIf { it.first == key }?.second
+            ?: loadDetails(videoId).also { lastDetails = key to it }
     }
 
     private suspend fun loadDetails(videoId: String): VideoDetails {
@@ -77,7 +86,45 @@ class YouTubeRepository(
             related = (listOfNotNull(next) + suggested).distinctBy { it.id }
                 .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() },
             commentsKey = metadata.commentsKey,
+            channel = metadata.channelId?.let { id ->
+                Channel(
+                    id = id,
+                    name = metadata.author?.takeIf { it.isNotBlank() } ?: return@let null,
+                    avatarUrl = metadata.authorImageUrl,
+                    subscribers = metadata.subscriberCount?.takeIf { it.isNotBlank() },
+                    // For a guest the core tells of subscriptions of its own, which YouTube knows nothing of.
+                    isSubscribed = metadata.isSubscribed && account() != null,
+                )
+            },
+            likes = metadata.likeCount?.takeIf { it.isNotBlank() && it != "0" },
+            isLiked = metadata.isLiked,
         )
+    }
+
+    private val MediaItemMetadata.isLiked get() = likeStatus == MediaItemMetadata.LIKE_STATUS_LIKE
+
+    /**
+     * The channel's sections: its videos, streams, Shorts and playlists. A few pages of them are enough, the core would
+     * go on for long.
+     */
+    fun channel(id: String): Flow<List<FeedGroup>> = content.getChannelObserve(id).asCoreFlow()
+        .take(CHANNEL_PAGES)
+        .map { groups -> groups.mapNotNull { it?.toFeedGroup() } }
+
+    override suspend fun marks(videoId: String): VideoMarks? =
+        mediaItems.getMetadataObserve(videoId).awaitCore()?.let { VideoMarks(it.isLiked, it.isSubscribed) }
+
+    override suspend fun setLiked(videoId: String, isLiked: Boolean) {
+        val item = YouTubeMediaItem().also { it.videoId = videoId }
+        (if (isLiked) mediaItems.setLikeObserve(item) else mediaItems.removeLikeObserve(item)).awaitCore()
+    }
+
+    override suspend fun setSubscribed(channelId: String, isSubscribed: Boolean) {
+        (if (isSubscribed) mediaItems.subscribeObserve(channelId) else mediaItems.unsubscribeObserve(channelId)).awaitCore()
+    }
+
+    override suspend fun toggleCommentLike(key: String) {
+        comments.toggleLikeObserve(key).awaitCore()
     }
 
     /** @param key from [VideoDetails.commentsKey], [CommentPage.nextKey] or [Comment.repliesKey] */
@@ -99,6 +146,8 @@ class YouTubeRepository(
         likes = likeCount?.takeIf { it.isNotBlank() && it != "0" },
         replies = replyCount,
         repliesKey = nestedCommentsKey?.takeUnless { isEmpty },
+        isLiked = isLiked,
+        likeKey = nestedCommentsKey,
     )
 
     /**
@@ -156,6 +205,7 @@ class YouTubeRepository(
 
     private companion object {
         const val HOME_VIDEOS = 60
+        const val CHANNEL_PAGES = 3
 
         /** The core puts it between the parts of a subtitle on some feeds. */
         val WIDE_GAP = Regex(" +\u00A0 +")
