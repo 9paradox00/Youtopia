@@ -15,7 +15,7 @@
     <string name="live">В ЭФИРЕ</string>
     <string name="feed_empty">YouTube не прислал ни одного видео.</string>
     <string name="network_error">Нет связи с YouTube. Проверьте интернет.</string>
-    <string name="guest_hint">Войдите, чтобы видеть рекомендации и подписки. Поиск работает и без аккаунта.</string>
+    <string name="guest_hint">Войдите, чтобы видеть свои подписки. Главная, Shorts и поиск работают и без аккаунта.</string>
     <string name="sign_in_action">Войти</string>
 
     <string name="play">Воспроизвести</string>
@@ -59,7 +59,7 @@
     <string name="not_signed_in">Вы не вошли в аккаунт</string>
     <string name="current_account">Текущий</string>
     <string name="no_account">Без аккаунта</string>
-    <string name="no_account_hint">Смотреть без подписок и истории</string>
+    <string name="no_account_hint">Смотреть без подписок, лайков и плейлистов</string>
     <string name="add_account">Добавить аккаунт</string>
     <string name="remove_account">Удалить аккаунт</string>
     <string name="remove_account_title">Удалить %1$s?</string>

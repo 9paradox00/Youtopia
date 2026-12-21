@@ -63,6 +63,22 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
+    fun guestHomeHasVideos() {
+        fun home(vararg watched: String) = GuestHome({ watched.toList() }, repository::related, repository::popular)
+
+        val popular = await { home().videos().toList() }.flatten()
+        popular.flatMap { it.videos }.also { println(it.size) }.take(9).forEach(::println)
+        assertTrue(popular.sumOf { it.videos.size } > 15)
+        assertTrue(popular.flatMap { it.videos }.all { it.thumbnailUrl != null && it.title.isNotBlank() && !it.isLive })
+        assertTrue(await { popular.first { it.next != null }.next!!() }!!.videos.isNotEmpty())
+
+        val similar = await { home(BIG_BUCK_BUNNY, WITH_CHAPTERS).videos().toList() }.flatten().first()
+        similar.videos.also { println(it.size) }.take(9).forEach(::println)
+        assertTrue(similar.videos.size > 10)
+        assertTrue(await { similar.next!!() }!!.videos.size > 10)
+    }
+
+    @Test
     fun shortsAreGivenToGuestsAsWell() {
         val first = await { repository.shorts().toList() }.flatten().last()
         val second = await { first.next!!() }!!

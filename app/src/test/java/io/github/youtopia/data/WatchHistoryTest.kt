@@ -96,6 +96,15 @@ class WatchHistoryTest {
     }
 
     @Test
+    fun lastWatchedComeFirst() = test { history ->
+        for (id in listOf("a", "b", "a")) { now++; history.keep(id, MINUTE, 20 * MINUTE) }
+        history.await { it["a"]?.atMs == now }
+        assertEquals(listOf("a", "b"), history.lastWatched())
+        accounts.value = first
+        assertEquals(emptyList<String>(), history.lastWatched())
+    }
+
+    @Test
     fun onlyTheLatestAreKept() = test { history ->
         repeat(510) { now++; history.keep("v$it", MINUTE, 20 * MINUTE) }
         val left = history.await { "v509" in it }

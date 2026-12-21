@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,7 +60,6 @@ import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.home.AccountFeedViewModel
-import io.github.youtopia.ui.home.GuestHint
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
@@ -247,3 +247,9 @@ private fun ChannelActions(isOpening: Boolean, canOpen: Boolean, onShowAll: () -
 }
 
 private const val PLACEHOLDERS = 12
+
+@Composable
+private fun GuestHint(onSignInClick: () -> Unit) =
+    CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
+        Button(onSignInClick.felt()) { Text(stringResource(R.string.sign_in_action)) }
+    }

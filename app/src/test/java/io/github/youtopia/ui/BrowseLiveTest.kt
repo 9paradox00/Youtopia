@@ -38,7 +38,9 @@ class BrowseLiveTest {
         assumeLiveTests()
         disableImages()
 
-        rule.waitForText(R.string.not_signed_in)
+        // There are videos without an account as well.
+        rule.waitFor(hasText(" • ", substring = true))
+        rule.screenshot("guest_home")
         rule.onAllNodes(hasText(rule.text(R.string.subscriptions))).onFirst().performClick()
         rule.waitForText(R.string.not_signed_in)
 

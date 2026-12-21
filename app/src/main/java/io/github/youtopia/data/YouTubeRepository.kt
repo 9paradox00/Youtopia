@@ -12,6 +12,9 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -40,7 +43,7 @@ class YouTubeRepository(
     private var lastDetails: Pair<Any, VideoDetails>? = null
 
     /**
-     * Recommendations, empty for a guest: YouTube has none without an account.
+     * Recommendations, empty for a guest: YouTube has none without an account. See [GuestHome].
      *
      * The core goes on to load up to 50 pages of groups unless stopped, so this stops once there are
      * [HOME_VIDEOS]. More come from [FeedGroup.next].
@@ -55,6 +58,24 @@ class YouTubeRepository(
                 count < HOME_VIDEOS
             }
     }
+
+    /** Popular with everybody: music, games and sports. YouTube has no feed for all of it at once. */
+    suspend fun popular(): List<FeedGroup> = coroutineScope {
+        val feeds = listOf(content.musicObserve, content.gamingObserve, content.sportsObserve)
+            .map { async { attempt { it.awaitCore().orEmpty().mapNotNull { group -> group?.toFeedGroup(title = null) } } } }
+            .awaitAll()
+        if (feeds.all { it.isFailure }) feeds.first().getOrThrow()
+
+        val groups = feeds.map { feed -> feed.getOrDefault(emptyList()).filter { group -> group.videos.any { !it.isLive } } }
+        val videos = mixed(groups.map { feed -> feed.flatMap { it.videos }.filter { !it.isLive && !it.isShorts } })
+        listOf(FeedGroup(title = null, videos, next = null)) +
+            // The rest of each comes after all of that.
+            mixed(groups).filter { it.next != null }.map { FeedGroup(title = null, emptyList(), it.next) }
+    }
+
+    /** What YouTube shows beside the video. */
+    suspend fun related(videoId: String): List<Video> =
+        mediaItems.getMetadataObserve(videoId).awaitCore()?.related(videoId).orEmpty()
 
     /** The newest first, empty for a guest. */
     fun subscriptions(): Flow<List<FeedGroup>> = flow {
@@ -157,10 +178,6 @@ class YouTubeRepository(
 
     private suspend fun loadDetails(videoId: String): VideoDetails {
         val metadata = metadata(videoId) ?: throw AppException(AppError.Unknown)
-        val suggested = metadata.suggestions.orEmpty().filterNotNull()
-            .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo() }
-        // The one YouTube itself would play next has less told about it than the same one among the suggestions.
-        val next = metadata.nextVideo?.toVideo()?.let { next -> suggested.find { it.id == next.id } ?: next }
         return VideoDetails(
             description = metadata.description?.takeIf { it.isNotBlank() },
             chapters = metadata.chapters.orEmpty().filterNotNull()
@@ -168,8 +185,7 @@ class YouTubeRepository(
                 .map { Chapter(it.title.orEmpty(), it.startTimeMs) }
                 .distinctBy { it.startMs }
                 .sortedBy { it.startMs },
-            related = (listOfNotNull(next) + suggested).distinctBy { it.id }
-                .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() },
+            related = metadata.related(videoId),
             commentsKey = metadata.commentsKey,
             chatKey = metadata.liveChatKey?.takeIf { metadata.isLive },
             channel = metadata.channelId?.let { id ->
@@ -196,6 +212,15 @@ class YouTubeRepository(
                 )
             },
         )
+    }
+
+    private fun MediaItemMetadata.related(videoId: String): List<Video> {
+        val suggested = suggestions.orEmpty().filterNotNull()
+            .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo() }
+        // The one YouTube itself would play next has less told about it than the same one among the suggestions.
+        val next = nextVideo?.toVideo()?.let { next -> suggested.find { it.id == next.id } ?: next }
+        return (listOfNotNull(next) + suggested).distinctBy { it.id }
+            .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() }
     }
 
     /** At times YouTube refuses for a few seconds, for which the core has nothing to return, and then answers again. */

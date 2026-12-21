@@ -71,6 +71,13 @@ class WatchHistory(
         }
     }
 
+    /** The ids of what the selected account, or a guest, has watched here, the last first. */
+    suspend fun lastWatched(): List<String> {
+        val key = accounts.filterNotNull().first().key
+        val all = store.data.catch { e -> if (e is IOException) emit(emptyMap()) else throw e }.first()
+        return all[key].orEmpty().entries.sortedByDescending { it.value.atMs }.map { it.key }
+    }
+
     /** Where to go on with [video], null to start from the beginning. */
     fun resumeMs(video: Video): Long? =
         if (video.isLive || video.isShorts) null else laterPosition(positions.value[video.id], video.watched)?.resumeMs

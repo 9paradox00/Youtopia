@@ -10,8 +10,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +60,6 @@ import io.github.youtopia.ui.glass.rememberHidingBarState
 import io.github.youtopia.ui.playlists.VideoMenus
 import io.github.youtopia.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.youtopia.ui.subscriptions.SubscriptionsFeed
-import io.github.youtopia.ui.touch.felt
 import kotlinx.coroutines.launch
 
 
@@ -138,7 +135,7 @@ fun HomeScreen(
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, source = app.youTube::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
                                 AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.youTube::shorts)
                             }
@@ -147,7 +144,6 @@ fun HomeScreen(
                         contentPadding = padding,
                         isForShorts = tab == Tab.Shorts,
                         onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
-                        onSignInClick = onGuestSignIn,
                     )
                 }
             }
@@ -199,10 +195,8 @@ private fun AccountFeed(
     contentPadding: PaddingValues,
     isForShorts: Boolean,
     onVideoClick: (Video, FeedPager) -> Unit,
-    onSignInClick: () -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
-    val isGuest by viewModel.isGuest.collectAsStateWithLifecycle()
 
     KeepPlaceOfReturned(feed, gridState)
 
@@ -223,21 +217,10 @@ private fun AccountFeed(
             contentPadding = contentPadding,
             hasShortsInGrid = isForShorts,
         ) {
-            // Shorts are there without an account as well.
-            if (isGuest && !isForShorts) {
-                GuestHint(onSignInClick)
-            } else {
-                CenteredMessage(stringResource(R.string.feed_empty)) { RetryButton(viewModel::refresh) }
-            }
+            CenteredMessage(stringResource(R.string.feed_empty)) { RetryButton(viewModel::refresh) }
         }
     }
 }
-
-@Composable
-fun GuestHint(onSignInClick: () -> Unit) =
-    CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
-        Button(onSignInClick.felt()) { Text(stringResource(R.string.sign_in_action)) }
-    }
 
 /**
  * A grid holds on to the video at its top, so one that comes back before it would be out of sight. This way it's where it

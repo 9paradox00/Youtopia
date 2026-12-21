@@ -29,7 +29,7 @@ class SignInLiveTest {
     fun guestGetsCode() {
         assumeLiveTests()
 
-        rule.waitForText(R.string.not_signed_in)
+        rule.waitForText(R.string.home)
         rule.screenshot("home")
 
         rule.onNodeWithContentDescription(rule.text(R.string.account)).performClick()

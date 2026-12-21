@@ -17,7 +17,7 @@
     <string name="live">LIVE</string>
     <string name="feed_empty">YouTube hasn\'t returned any videos.</string>
     <string name="network_error">No connection to YouTube. Check your internet.</string>
-    <string name="guest_hint">Sign in to see recommendations and subscriptions. Search works without an account.</string>
+    <string name="guest_hint">Sign in to see your subscriptions. Home, Shorts and search work without an account.</string>
     <string name="sign_in_action">Sign in</string>
 
     <string name="play">Play</string>
@@ -61,7 +61,7 @@
     <string name="not_signed_in">You\'re not signed in</string>
     <string name="current_account">Current</string>
     <string name="no_account">No account</string>
-    <string name="no_account_hint">Watch without subscriptions and history</string>
+    <string name="no_account_hint">Watch without subscriptions, likes and playlists</string>
     <string name="add_account">Add account</string>
     <string name="remove_account">Remove account</string>
     <string name="remove_account_title">Remove %1$s?</string>
