@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.ui.navigation
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,7 +41,6 @@ import io.github.smarttubemobile.ui.shorts.ShortsScreen
 import io.github.smarttubemobile.ui.video.VideoScreen
 import io.github.smarttubemobile.ui.video.VideoViewModel
 import kotlinx.serialization.Serializable
-
 
 @Serializable
 data object HomeKey : NavKey
@@ -129,7 +129,10 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     Box {
         val isInFront = openedVideo == null || isMinimized
         CompositionLocalProvider(LocalIsInFront provides isInFront) {
-            Screens(backStack, openVideo, openShorts, openPlaylist, openTarget, signIn, isInFront, if (isCovered) Modifier.unseen() else Modifier)
+            Screens(
+                backStack, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
+                if (isCovered) Modifier.unseen() else Modifier,
+            )
         }
         openedVideo?.let {
             when (val list = shorts) {
@@ -151,6 +154,7 @@ private fun Screens(
     openShorts: (Video, FeedPager) -> Unit,
     openPlaylist: (Playlist, Video, FeedPager) -> Unit,
     openTarget: (LinkKey, LinkTarget) -> Unit,
+    openChannel: (Channel, videoId: String) -> Unit,
     signIn: (hasAccounts: Boolean) -> Unit,
     isInFront: Boolean,
     modifier: Modifier,
@@ -171,6 +175,7 @@ private fun Screens(
                     onSearchClick = { backStack.open(SearchKey) },
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },
+                    onChannelClick = openChannel,
                 )
             }
             entry<SearchKey> {

@@ -167,4 +167,8 @@
     <string name="dismissed">Видео скрыто, похожих станет меньше</string>
     <string name="download_started">Скачивается, видео появится в «Загрузках»</string>
     <string name="download_with_status">Загрузка: %1$s</string>
+
+    <string name="all_subscriptions">Все подписки</string>
+    <string name="to_channel">Перейти на канал</string>
+    <string name="has_new_videos">есть новые видео</string>
 </resources>

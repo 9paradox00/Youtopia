@@ -30,6 +30,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountViewModel
 import io.github.smarttubemobile.ui.common.Avatar
@@ -59,6 +60,8 @@ import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import io.github.smarttubemobile.ui.playlists.VideoMenus
+import io.github.smarttubemobile.ui.subscriptions.SubscribedChannelsViewModel
+import io.github.smarttubemobile.ui.subscriptions.SubscriptionsFeed
 import kotlinx.coroutines.launch
 
 private enum class Tab(val title: Int) {
@@ -72,6 +75,7 @@ fun HomeScreen(
     onSearchClick: () -> Unit,
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
+    onChannelClick: (Channel, videoId: String) -> Unit,
     accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
@@ -91,11 +95,18 @@ fun HomeScreen(
     var managedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isManaging by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
+    // Not to be loaded before they're needed.
+    val channels =
+        if (tab == Tab.Subscriptions) appViewModel { app, _ -> SubscribedChannelsViewModel(app.accounts, app.youTube) } else null
+    val channelGrid = rememberLazyGridState()
+    val isChannelSelected = channels?.state?.collectAsStateWithLifecycle()?.value?.selected != null
+
+    BackHandler(enabled = tab != Tab.Home) { if (isChannelSelected) channels?.select(null) else tab = Tab.Home }
 
     fun onTabClick(clicked: Tab) {
         topBar.show()
-        if (tab == clicked) scope.launch { grids.getValue(tab).animateScrollToItem(0) } else tab = clicked
+        val grid = if (isChannelSelected) channelGrid else grids.getValue(tab)
+        if (tab == clicked) scope.launch { grid.animateScrollToItem(0) } else tab = clicked
     }
 
     GlassScreen {
@@ -112,14 +123,22 @@ fun HomeScreen(
                         contentPadding = padding,
                         gridState = grids.getValue(tab),
                         modifier = Modifier.glassContent(),
+                    ) else if (channels != null) SubscriptionsFeed(
+                        viewModel = appViewModel("subscriptions") { app, _ ->
+                            AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
+                        },
+                        channels = channels,
+                        gridState = grids.getValue(tab),
+                        channelGridState = channelGrid,
+                        contentPadding = padding,
+                        onVideoClick = onVideoClick,
+                        onChannelClick = onChannelClick,
+                        onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
                             Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, source = app.youTube::home) }
-                            Tab.Shorts -> appViewModel("shorts") { app, _ ->
+                            else -> appViewModel("shorts") { app, _ ->
                                 AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.youTube::shorts)
-                            }
-                            else -> appViewModel("subscriptions") { app, _ ->
-                                AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
                             }
                         },
                         gridState = grids.getValue(tab),
@@ -204,15 +223,19 @@ private fun AccountFeed(
         ) {
             // Shorts are there without an account as well.
             if (isGuest && !isForShorts) {
-                CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
-                    Button(onSignInClick) { Text(stringResource(R.string.sign_in_action)) }
-                }
+                GuestHint(onSignInClick)
             } else {
                 CenteredMessage(stringResource(R.string.feed_empty)) { RetryButton(viewModel::refresh) }
             }
         }
     }
 }
+
+@Composable
+fun GuestHint(onSignInClick: () -> Unit) =
+    CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
+        Button(onSignInClick) { Text(stringResource(R.string.sign_in_action)) }
+    }
 
 /**
  * A grid holds on to the video at its top, so one that comes back before it would be out of sight. This way it's where it
