@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="96" alt="">
+
 # Youtopia
 
 Неофициальный клиент YouTube для Android-телефонов на основе ядра
