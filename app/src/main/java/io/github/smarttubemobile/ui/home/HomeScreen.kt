@@ -13,8 +13,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -40,8 +42,10 @@ import io.github.smarttubemobile.ui.downloads.DownloadedSheet
 import io.github.smarttubemobile.ui.downloads.DownloadsViewModel
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedPager
+import io.github.smarttubemobile.ui.feed.FeedState
 import io.github.smarttubemobile.ui.feed.FeedStatus
 import io.github.smarttubemobile.ui.feed.RefreshStringBox
+import io.github.smarttubemobile.ui.feed.videos
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
 import io.github.smarttubemobile.ui.glass.GlassButtonSurface
 import io.github.smarttubemobile.ui.glass.GlassIconButton
@@ -110,9 +114,9 @@ fun HomeScreen(
                         modifier = Modifier.glassContent(),
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, source = app.youTube::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, source = app.youTube::home) }
                             Tab.Shorts -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.youTube::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.youTube::shorts)
                             }
                             else -> appViewModel("subscriptions") { app, _ ->
                                 AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
@@ -179,6 +183,8 @@ private fun AccountFeed(
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val isGuest by viewModel.isGuest.collectAsStateWithLifecycle()
 
+    KeepPlaceOfReturned(feed, gridState)
+
     val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
     RefreshStringBox(
         isRefreshing = isRefreshing,
@@ -205,5 +211,22 @@ private fun AccountFeed(
                 CenteredMessage(stringResource(R.string.feed_empty)) { RetryButton(viewModel::refresh) }
             }
         }
+    }
+}
+
+/**
+ * A grid holds on to the video at its top, so one that comes back before it would be out of sight. This way it's where it
+ * was.
+ */
+@Composable
+private fun KeepPlaceOfReturned(feed: FeedState, gridState: LazyGridState) {
+    val ids = remember(feed) { feed.videos().map { it.id } }
+    val previous = remember { mutableStateOf(feed.generation to ids) }
+    SideEffect {
+        val (generation, old) = previous.value
+        // Next pages only go to the end.
+        val isReturned = generation == feed.generation && ids.size > old.size && ids.subList(0, old.size) != old
+        if (isReturned) gridState.requestScrollToItem(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
+        previous.value = feed.generation to ids
     }
 }

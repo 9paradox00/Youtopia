@@ -1,6 +1,7 @@
 package io.github.smarttubemobile.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** A video as it's shown in a feed: enough to show it on its own screen before anything else is loaded. */
 @Serializable
@@ -17,7 +18,16 @@ data class Video(
     val isShorts: Boolean = false,
     /** Where it was left as YouTube tells, null if it hasn't been watched. See [WatchHistory] for the last word. */
     val watched: WatchPosition? = null,
+    /** Null if it isn't recommended, or if YouTube doesn't let it be dismissed. Only a feed needs it. */
+    @Transient val dismissal: Dismissal? = null,
 )
+
+/**
+ * What to tell YouTube with that a recommended video isn't interesting.
+ *
+ * @property token null if it has to be asked for first, with [panelId] and [params]
+ */
+data class Dismissal(val token: String?, val panelId: String? = null, val params: String? = null)
 
 /**
  * Videos under one title. YouTube gives them out page by page.

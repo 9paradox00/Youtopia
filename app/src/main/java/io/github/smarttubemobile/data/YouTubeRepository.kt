@@ -4,6 +4,7 @@ import com.liskovsoft.mediaserviceinterfaces.CommentsService
 import com.liskovsoft.mediaserviceinterfaces.ContentService
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem
+import com.liskovsoft.mediaserviceinterfaces.data.FeedbackEndpoint
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
@@ -43,7 +44,7 @@ class YouTubeRepository(
     fun home(): Flow<List<FeedGroup>> {
         var count = 0
         return content.homeObserve.asCoreFlow()
-            .map { groups -> groups.mapNotNull { it?.toFeedGroup() } }
+            .map { groups -> groups.mapNotNull { it?.toFeedGroup(isRecommended = true) } }
             .transformWhile { groups ->
                 emit(groups)
                 count += groups.sumOf { it.videos.size }
@@ -60,7 +61,7 @@ class YouTubeRepository(
      * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody. The core
      * asks for each of them separately, so it takes a few seconds.
      */
-    fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup()) }
+    fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup(isRecommended = true)) }
 
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {
@@ -105,6 +106,19 @@ class YouTubeRepository(
 
     override suspend fun createPlaylist(title: String, video: Video) {
         mediaItems.createPlaylistObserve(playlistTitle(title), video.toMediaItem()).awaitCore()
+    }
+
+    /** Only for an account. YouTube doesn't tell whether it has taken it. */
+    suspend fun dismiss(dismissal: Dismissal) {
+        val token = if (dismissal.panelId == null) dismissal.token else {
+            val endpoint = object : FeedbackEndpoint {
+                override fun getPanelId() = dismissal.panelId
+                override fun getParams() = dismissal.params
+            }
+            // The second one is for the whole channel.
+            mediaItems.getFeedbackTokensObserve(endpoint).awaitCore()?.firstOrNull()
+        }
+        mediaItems.markAsNotInterestedObserve(token ?: throw AppException(AppError.Unknown)).awaitCore()
     }
 
     /** Puts the video into the account's history, or changes how far it's been watched. */
@@ -284,11 +298,23 @@ class YouTubeRepository(
             .filter { it.endMs > it.startMs }
             .sortedBy { it.startMs }
 
-    private fun MediaGroup.toFeedGroup(title: String? = this.title): FeedGroup = FeedGroup(
+    /** @param isRecommended whether YouTube has chosen the videos itself: elsewhere a dismissal does something else */
+    private fun MediaGroup.toFeedGroup(title: String? = this.title, isRecommended: Boolean = false): FeedGroup = FeedGroup(
         title = title?.takeIf { it.isNotBlank() },
-        videos = mediaItems.orEmpty().mapNotNull { it?.toVideo() },
-        next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title) } },
+        videos = mediaItems.orEmpty().mapNotNull { item ->
+            val video = item?.toVideo()
+            if (isRecommended) video?.copy(dismissal = item.toDismissal()) else video
+        },
+        next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title, isRecommended) } },
     )
+
+    private fun MediaItem.toDismissal(): Dismissal? {
+        val endpoint = feedbackEndpoint
+        return when {
+            endpoint?.panelId != null -> Dismissal(token = null, endpoint.panelId, endpoint.params)
+            else -> feedbackToken?.let(::Dismissal)
+        }
+    }
 
     private fun MediaItem.toPlaylist(): Playlist? {
         if (videoId != null) return null

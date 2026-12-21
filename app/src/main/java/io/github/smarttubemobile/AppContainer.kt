@@ -8,6 +8,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.smarttubemobile.data.AccountRepository
+import io.github.smarttubemobile.data.DismissedVideos
 import io.github.smarttubemobile.data.MarkRepository
 import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.WatchHistory
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.map
 
+
 /** Everything that lives as long as the app, created on first use. */
 class AppContainer(val context: Context) {
     private val core by lazy { YouTubeServiceManager.instance() }
@@ -28,6 +30,9 @@ class AppContainer(val context: Context) {
 
     val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, { accounts.state.value?.selected?.id }) }
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    val dismissed by lazy {
+        DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
+    }
     val streams by lazy { StreamRepository(core) }
     /** Reads the streams. */
     @get:OptIn(UnstableApi::class)
