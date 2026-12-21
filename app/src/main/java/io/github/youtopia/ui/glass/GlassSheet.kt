@@ -2,10 +2,11 @@ package io.github.youtopia.ui.glass
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 
@@ -76,9 +78,11 @@ fun BoxScope.GlassSheet(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.align(Alignment.BottomCenter),
-        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+        // It rises by itself below, the way the finger moves it.
+        enter = EnterTransition.None,
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
     ) {
+        val below = rememberRise()
         GlassSurface(
             modifier = Modifier
                 .statusBarsPadding()
@@ -87,7 +91,7 @@ fun BoxScope.GlassSheet(
                 .padding(8.dp)
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .dragDown(drag),
+                .dragDown(drag, below),
             shape = smoothShape(36.dp),
             style = denseGlass(),
         ) {
@@ -161,9 +165,27 @@ class SheetDrag(
     }
 }
 
-/** Lets [drag] move the sheet, from its content as well. */
+/**
+ * For a sheet that [AnimatedVisibility] shows with no enter transition: how far below its place it still is, in pixels,
+ * as it rises from under the window. Its layer moves rather than its placement, as under the finger: Haze misses some
+ * placements of a sliding sheet and would leave part of the glass unblurred until it's moved again.
+ */
 @Composable
-fun Modifier.dragDown(drag: SheetDrag): Modifier = graphicsLayer { translationY = drag.offset }
+fun rememberRise(): () -> Float {
+    val rise = remember { Animatable(1f) }
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(Unit) { rise.animateTo(0f, spec) }
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    return { rise.value * windowHeight }
+}
+
+/**
+ * Lets [drag] move the sheet, from its content as well.
+ *
+ * @param below how far below its place the sheet is besides, in pixels
+ */
+@Composable
+fun Modifier.dragDown(drag: SheetDrag, below: () -> Float = { 0f }): Modifier = graphicsLayer { translationY = drag.offset + below() }
     .nestedScroll(drag)
     .draggable(
         state = rememberDraggableState { drag.offset = (drag.offset + it).coerceAtLeast(0f) },

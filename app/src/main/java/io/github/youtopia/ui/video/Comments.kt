@@ -2,7 +2,7 @@ package io.github.youtopia.ui.video
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +71,7 @@ import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.SheetHandle
 import io.github.youtopia.ui.glass.denseGlass
 import io.github.youtopia.ui.glass.dragDown
+import io.github.youtopia.ui.glass.rememberRise
 import io.github.youtopia.ui.glass.rememberSheetDrag
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -157,10 +158,11 @@ fun InfoPanel(
     LaunchedEffect(visible) { if (visible) drag.offset = 0f }
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+        // It rises by itself, see rememberRise.
+        enter = EnterTransition.None,
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
     ) {
-        GlassSurface(Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag), style = denseGlass()) {
+        GlassSurface(Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag, rememberRise()), style = denseGlass()) {
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                 Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
