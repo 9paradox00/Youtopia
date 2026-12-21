@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -28,6 +29,11 @@ data class PlayerSettings(
     val askedForNotifications: Boolean = false,
     /** Whether YouTube learns what's watched. */
     val keepHistory: Boolean = true,
+    val showSubtitles: Boolean = false,
+    /** Which subtitles were chosen last, null to go by the phone's language. */
+    val subtitleLanguage: String? = null,
+    /** Whether those were YouTube's automatic ones, rather than the author's. */
+    val automaticSubtitles: Boolean = false,
 )
 
 /** There must be one for the app: DataStore doesn't allow two on the same file. */
@@ -51,6 +57,9 @@ class SettingsRepository(context: Context) {
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
                 keepHistory = it[KEEP_HISTORY] ?: true,
+                showSubtitles = it[SHOW_SUBTITLES] ?: false,
+                subtitleLanguage = it[SUBTITLE_LANGUAGE],
+                automaticSubtitles = it[AUTOMATIC_SUBTITLES] ?: false,
             )
         }
         .distinctUntilChanged()
@@ -77,6 +86,15 @@ class SettingsRepository(context: Context) {
 
     suspend fun setKeepHistory(keep: Boolean) = store.edit { it[KEEP_HISTORY] = keep }
 
+    suspend fun setShowSubtitles(show: Boolean) = store.edit { it[SHOW_SUBTITLES] = show }
+
+    /** Shows them as well. */
+    suspend fun setSubtitles(language: String, isAutomatic: Boolean) = store.edit {
+        it[SHOW_SUBTITLES] = true
+        it[SUBTITLE_LANGUAGE] = language
+        it[AUTOMATIC_SUBTITLES] = isAutomatic
+    }
+
     private companion object {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
@@ -85,5 +103,8 @@ class SettingsRepository(context: Context) {
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
         val KEEP_HISTORY = booleanPreferencesKey("keep_history")
+        val SHOW_SUBTITLES = booleanPreferencesKey("show_subtitles")
+        val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
+        val AUTOMATIC_SUBTITLES = booleanPreferencesKey("automatic_subtitles")
     }
 }

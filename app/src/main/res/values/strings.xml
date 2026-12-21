@@ -29,6 +29,13 @@
     <string name="quality">Quality</string>
     <string name="quality_auto">Auto</string>
     <string name="speed">Speed</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_off">Off</string>
+    <string name="turn_on_subtitles">Turn on subtitles</string>
+    <string name="turn_off_subtitles">Turn off subtitles</string>
+    <string name="subtitles_are_off">Subtitles are off</string>
+    <string name="translated_subtitles">Translation</string>
+    <string name="subtitles_refused">YouTube hasn’t given these subtitles. Try later, or choose others</string>
     <string name="skip_sponsors">Skip sponsors</string>
     <string name="skip_sponsors_hint">Parts marked by SponsorBlock users: ads, intros, calls to subscribe</string>
     <string name="picture_in_picture">Picture-in-picture</string>

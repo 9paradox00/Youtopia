@@ -27,6 +27,13 @@
     <string name="quality">Качество</string>
     <string name="quality_auto">Авто</string>
     <string name="speed">Скорость</string>
+    <string name="subtitles">Субтитры</string>
+    <string name="subtitles_off">Выключены</string>
+    <string name="turn_on_subtitles">Включить субтитры</string>
+    <string name="turn_off_subtitles">Выключить субтитры</string>
+    <string name="subtitles_are_off">Субтитры выключены</string>
+    <string name="translated_subtitles">Перевод</string>
+    <string name="subtitles_refused">YouTube не отдал эти субтитры. Попробуйте позже или выберите другие</string>
     <string name="skip_sponsors">Пропускать рекламу в видео</string>
     <string name="skip_sponsors_hint">Фрагменты, отмеченные пользователями SponsorBlock: реклама, заставки, просьбы подписаться</string>
     <string name="picture_in_picture">Окно поверх других приложений</string>

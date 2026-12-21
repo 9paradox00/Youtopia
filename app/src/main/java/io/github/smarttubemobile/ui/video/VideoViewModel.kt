@@ -26,6 +26,7 @@ import io.github.smarttubemobile.data.MarkProblem
 import io.github.smarttubemobile.data.MarkRepository
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
+import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
@@ -107,6 +108,11 @@ class VideoViewModel(
     /** Segments as they're skipped. */
     val skipped: SharedFlow<SkipSegment> = _skipped.asSharedFlow()
 
+    private val _subtitlesRefused = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Whenever YouTube doesn't give the subtitles. */
+    val subtitlesRefused: SharedFlow<Unit> = _subtitlesRefused.asSharedFlow()
+
     /** Null until loaded. Another account has its own likes and subscriptions, so they're loaded anew for it. */
     val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull()) { video, state -> video?.id to state.selected?.id }
         .distinctUntilChanged()
@@ -169,8 +175,9 @@ class VideoViewModel(
             command: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (command.customAction == PlaybackCommands.SKIPPED.customAction) {
-                PlaybackCommands.skippedSegment(args)?.let(_skipped::tryEmit)
+            when (command.customAction) {
+                PlaybackCommands.SKIPPED.customAction -> PlaybackCommands.skippedSegment(args)?.let(_skipped::tryEmit)
+                PlaybackCommands.SUBTITLES_REFUSED.customAction -> _subtitlesRefused.tryEmit(Unit)
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -305,6 +312,15 @@ class VideoViewModel(
     /** @param lines null to let the player decide */
     fun setQuality(lines: Int?) {
         viewModelScope.launch { settingsRepository.setQuality(lines) }
+    }
+
+    fun setShowSubtitles(show: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowSubtitles(show) }
+    }
+
+    /** For other videos as well, as far as they have such ones. */
+    fun setSubtitles(subtitles: Subtitles) {
+        viewModelScope.launch { settingsRepository.setSubtitles(subtitles.language, isAutomatic = subtitles.kind == Subtitles.Kind.Automatic) }
     }
 
     fun setSkipSponsors(skip: Boolean) {

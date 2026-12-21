@@ -1,28 +1,39 @@
 package io.github.smarttubemobile.ui.video
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
+import io.github.smarttubemobile.ui.glass.smoothShape
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
@@ -33,10 +44,13 @@ fun BoxScope.PlaybackSettingsSheet(
     qualities: List<Quality>,
     selectedQuality: Quality?,
     speed: Float,
+    subtitles: List<Subtitles>,
+    shownSubtitles: Subtitles?,
     skipSponsors: Boolean,
     pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
+    onSubtitles: () -> Unit,
     onSkipSponsors: (Boolean) -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -72,6 +86,25 @@ fun BoxScope.PlaybackSettingsSheet(
                     label = { "${it.toString().removeSuffix(".0")}×" },
                     onSelect = onSpeed,
                 )
+            }
+            if (subtitles.isNotEmpty()) {
+                GlassGroup {
+                    Row(
+                        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onSubtitles).padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.subtitles), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                    }
+                }
             }
             GlassGroup {
                 SwitchRow(

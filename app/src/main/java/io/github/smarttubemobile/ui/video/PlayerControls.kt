@@ -93,6 +93,7 @@ fun PlayerControls(
     sizes: ControlSizes,
     isFullscreen: Boolean,
     onSeeking: (Boolean) -> Unit,
+    onSubtitles: () -> Unit,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -127,7 +128,7 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, onSettings)
+                    !seeking.isActive -> UsualControls(player, state, sizes, onSubtitles, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -181,17 +182,19 @@ fun PlayerControls(
 }
 
 @Composable
-private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: ControlSizes, onSettings: () -> Unit) {
-    GlassIconButton(
-        icon = Icons.Default.Settings,
-        contentDescription = stringResource(R.string.playback_settings),
-        onClick = onSettings,
-        modifier = Modifier.align(Alignment.TopEnd).padding(ControlsPadding),
-        size = sizes.corner,
-        iconSize = sizes.corner * 0.54f,
-        style = GlassStyles.Clear,
-        tint = Color.White,
-    )
+private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: ControlSizes, onSubtitles: () -> Unit, onSettings: () -> Unit) {
+    Row(Modifier.align(Alignment.TopEnd).padding(ControlsPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.subtitles.isNotEmpty()) {
+            val areShown = state.shownSubtitles != null
+            CornerButton(
+                ImageVector.vectorResource(if (areShown) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles),
+                if (areShown) R.string.turn_off_subtitles else R.string.turn_on_subtitles,
+                sizes,
+                onSubtitles,
+            )
+        }
+        CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
+    }
     Row(
         modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding),
         horizontalArrangement = Arrangement.spacedBy(sizes.between),
@@ -206,6 +209,17 @@ private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: 
         AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
     }
 }
+
+@Composable
+private fun CornerButton(icon: ImageVector, text: Int, sizes: ControlSizes, onClick: () -> Unit) = GlassIconButton(
+    icon = icon,
+    contentDescription = stringResource(text),
+    onClick = onClick,
+    size = sizes.corner,
+    iconSize = sizes.corner * 0.54f,
+    style = GlassStyles.Clear,
+    tint = Color.White,
+)
 
 /** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
 @Composable

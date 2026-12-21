@@ -132,6 +132,7 @@ fun VideoScreen(
     val place = rememberVideoPlace(isMinimized)
     val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     val download by viewModel.download.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
@@ -182,16 +183,18 @@ fun VideoScreen(
         if (isInPictureInPicture) {
             areControlsVisible = false
             areSettingsOpen = false
+            areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
         }
     }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
+    SubtitleMessages(snackbar, viewModel.subtitlesRefused)
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -267,8 +270,9 @@ fun VideoScreen(
                     zoom = zoom,
                     isFullscreen = fullscreen.isFullscreen,
                     areControlsVisible = areControlsVisible,
-                    canHideControls = !areSettingsOpen && !areRelatedOpen,
+                    canHideControls = !areSettingsOpen && !areSubtitlesOpen && !areRelatedOpen,
                     onControlsVisible = { areControlsVisible = it },
+                    onSubtitles = viewModel::setShowSubtitles,
                     onSettings = { areSettingsOpen = true },
                     onFullscreen = fullscreen.set,
                     onMinimize = { viewModel.setMinimized(true) },
@@ -302,13 +306,29 @@ fun VideoScreen(
             qualities = playerState.qualities,
             selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
             speed = playerState.speed,
+            subtitles = playerState.subtitles,
+            shownSubtitles = playerState.shownSubtitles,
             skipSponsors = settings.skipSponsors,
             pictureInPicture = settings.pictureInPicture,
             onQuality = { viewModel.setQuality(it?.lines) },
             onSpeed = { player?.setPlaybackSpeed(it) },
+            onSubtitles = {
+                areSettingsOpen = false
+                areSubtitlesOpen = true
+            },
             onSkipSponsors = viewModel::setSkipSponsors,
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
+        )
+        if (playerState != null) SubtitlesSheet(
+            visible = areSubtitlesOpen && !isInPictureInPicture,
+            subtitles = playerState.subtitles,
+            shown = playerState.shownSubtitles,
+            onSelect = {
+                areSubtitlesOpen = false
+                if (it != null) viewModel.setSubtitles(it) else viewModel.setShowSubtitles(false)
+            },
+            onDismiss = { areSubtitlesOpen = false },
         )
         DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
         RelatedVideosSheet(

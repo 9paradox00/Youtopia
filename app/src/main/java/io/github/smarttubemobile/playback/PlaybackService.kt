@@ -58,6 +58,7 @@ class PlaybackService : MediaSessionService() {
         playback = VideoPlayback(
             player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
+            onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
             onRelated = queue::suggest,
         )
         scope.launch { playback.status.collect { session.setSessionExtras(it.toBundle()) } }

@@ -1,20 +1,27 @@
 package io.github.smarttubemobile.playback
 
 import android.util.Log
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.StreamRepository
+import io.github.smarttubemobile.data.Subtitles
+import io.github.smarttubemobile.data.choose
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
@@ -46,6 +53,7 @@ class VideoPlayback(
     settings: Flow<PlayerSettings>,
     private val scope: CoroutineScope,
     onSkipped: (SkipSegment) -> Unit,
+    private val onSubtitlesRefused: () -> Unit,
     private val onRelated: (videoId: String, related: List<Video>) -> Unit,
 ) {
     private val _status = MutableStateFlow(PlaybackStatus())
@@ -58,21 +66,39 @@ class VideoPlayback(
     private var relatedJob: Job? = null
     private var recoveryJob: Job? = null
     private var failures = 0
+    /** Subtitles of the current video that YouTube hasn't given. */
+    private val refused = mutableSetOf<Subtitles>()
+    /** Translations it refuses all at once, for any video and for some time. */
+    private var noTranslationsUntilMs = 0L
     private var lastFailurePositionMs = 0L
 
     init {
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-            .build()
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = onVideo(mediaItem?.mediaId)
-            override fun onTracksChanged(tracks: Tracks) = applyQuality(tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                applyQuality(tracks)
+                applySubtitles(tracks)
+            }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 Log.d(TAG, "Video ${videoSize.width}x${videoSize.height} ${player.videoFormat?.codecs}, " +
                     "sound ${player.audioFormat?.codecs} ${player.audioFormat?.language}")
             }
         })
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: IOException,
+                wasCanceled: Boolean,
+            ) {
+                if (mediaLoadData.trackType == C.TRACK_TYPE_TEXT && error is HttpDataSource.InvalidResponseCodeException) {
+                    onSubtitlesRefused(error.responseCode)
+                }
+            }
+        })
+        applySubtitles(player.currentTracks)
         scope.launch { settings.collect(::applySettings) }
     }
 
@@ -97,6 +123,7 @@ class VideoPlayback(
         videoId = newId
         failures = 0
         lastFailurePositionMs = 0
+        refused.clear()
         recoveryJob?.cancel()
         _status.value = PlaybackStatus()
         // A speed is for one video.
@@ -125,6 +152,40 @@ class VideoPlayback(
         settings = new
         if (new.quality != old.quality) applyQuality(player.currentTracks)
         if (new.skipSponsors != old.skipSponsors) loadSegments()
+        if (new.showSubtitles != old.showSubtitles || new.subtitleLanguage != old.subtitleLanguage ||
+            new.automaticSubtitles != old.automaticSubtitles
+        ) {
+            // Asked for by hand, they're worth another try.
+            refused.clear()
+            noTranslationsUntilMs = 0
+            applySubtitles(player.currentTracks)
+        }
+    }
+
+    private fun applySubtitles(tracks: Tracks) {
+        val isShorts = player.currentMediaItem?.let(VideoItems::video)?.isShorts == true
+        val areTranslationsRefused = SystemClock.elapsedRealtime() < noTranslationsUntilMs
+        val offered = if (settings.showSubtitles && !isShorts) tracks.subtitles() else emptyList()
+        val selected = offered.map { it.first }
+            .filterNot { it in refused || areTranslationsRefused && it.kind == Subtitles.Kind.Translated }
+            .choose(listOfNotNull(settings.subtitleLanguage) + phoneLanguages(), settings.automaticSubtitles)
+        val group = offered.find { it.first == selected }?.second
+
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
+            .apply { if (group != null) addOverride(TrackSelectionOverride(group.mediaTrackGroup, 0)) }
+            .build()
+    }
+
+    /** Then others are shown, if there are any. */
+    private fun onSubtitlesRefused(httpStatus: Int) {
+        val shown = player.currentTracks.subtitles().firstOrNull { it.second.isSelected }?.first ?: return
+        if (!refused.add(shown)) return
+        if (shown.kind == Subtitles.Kind.Translated) noTranslationsUntilMs = SystemClock.elapsedRealtime() + NO_TRANSLATIONS_MS
+        Log.w(TAG, "No subtitles ${shown.language} ${shown.kind}: HTTP status $httpStatus")
+        onSubtitlesRefused()
+        applySubtitles(player.currentTracks)
     }
 
     private fun applyQuality(tracks: Tracks) {
@@ -219,6 +280,7 @@ class VideoPlayback(
     private companion object {
         const val TAG = "Playback"
         const val MAX_FAILURES = 4
+        const val NO_TRANSLATIONS_MS = 30 * 60_000L
         const val ENOUGH_PLAYED_MS = 60_000L
     }
 }

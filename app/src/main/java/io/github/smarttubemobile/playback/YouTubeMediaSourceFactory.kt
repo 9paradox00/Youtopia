@@ -9,6 +9,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
@@ -21,6 +22,7 @@ import androidx.media3.exoplayer.source.MediaPeriod
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.Allocator
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.StreamRepository
@@ -57,7 +59,7 @@ class YouTubeMediaSourceFactory(
     http: DataSource.Factory,
     private val onResolved: (MediaItem, ResolvedVideo) -> Unit,
 ) : MediaSource.Factory {
-    private val dash = DashMediaSource.Factory(http)
+    private val dash = DashMediaSource.Factory(http).setLoadErrorHandlingPolicy(SubtitlesMayFail())
     private val hls = HlsMediaSource.Factory(http)
     private val progressive = ProgressiveMediaSource.Factory(http)
     private val factories = listOf(dash, hls, progressive)
@@ -136,7 +138,7 @@ class YouTubeMediaSourceFactory(
             val source = when (val source = found.source) {
                 is StreamSource.DashManifest -> {
                     val manifest = withContext(Dispatchers.Default) {
-                        DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream())
+                        DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream()).withSubtitles(source.subtitles)
                     }
                     originalAudio = manifest.originalAudioLanguage()
                     dash.createMediaSource(manifest, item)
@@ -169,6 +171,14 @@ class YouTubeMediaSourceFactory(
             child = null
             super.releaseSourceInternal()
         }
+    }
+
+    /** If YouTube refuses to give subtitles, asking again only makes it worse. */
+    private class SubtitlesMayFail : DefaultLoadErrorHandlingPolicy() {
+        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+            if (loadErrorInfo.mediaLoadData.trackType == C.TRACK_TYPE_TEXT &&
+                loadErrorInfo.exception is HttpDataSource.InvalidResponseCodeException
+            ) C.TIME_UNSET else super.getRetryDelayMsFor(loadErrorInfo)
     }
 
     private class ItemTimeline(timeline: Timeline, private val item: MediaItem) : ForwardingTimeline(timeline) {

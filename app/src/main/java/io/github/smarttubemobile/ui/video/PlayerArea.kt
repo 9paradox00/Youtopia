@@ -148,6 +148,7 @@ fun PlayerOverlay(
     areControlsVisible: Boolean,
     canHideControls: Boolean,
     onControlsVisible: (Boolean) -> Unit,
+    onSubtitles: (show: Boolean) -> Unit,
     onSettings: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
     onMinimize: () -> Unit,
@@ -157,6 +158,14 @@ fun PlayerOverlay(
     val hints = remember { PlayerHints() }
     hints.ClearInTime()
     var isSeeking by remember { mutableStateOf(false) }
+    // Which ones they are turns out once the player has chosen.
+    var isToldAboutSubtitles by remember { mutableStateOf(false) }
+    val subtitlesOff = stringResource(R.string.subtitles_are_off)
+    val shownSubtitles = state?.shownSubtitles
+    LaunchedEffect(shownSubtitles) {
+        if (isToldAboutSubtitles) hints.note(shownSubtitles?.name ?: subtitlesOff)
+        isToldAboutSubtitles = false
+    }
     LaunchedEffect(areControlsVisible, state?.isPlaying, isSeeking, canHideControls) {
         if (areControlsVisible && state?.isPlaying == true && !isSeeking && canHideControls) {
             delay(CONTROLS_TIMEOUT_MS)
@@ -178,6 +187,11 @@ fun PlayerOverlay(
         if (player == null || state == null) {
             if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
         } else {
+            if (!isSeeking) SubtitlesOverPicture(
+                player,
+                Modifier.matchParentSize(),
+                bottom = if (areControlsVisible) sizes.bar + ControlsPadding * 2 else ControlsPadding,
+            )
             AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
                 PlayerControls(
                     player = player,
@@ -191,6 +205,10 @@ fun PlayerOverlay(
                         isSeeking = it
                         // The finger may have caught the seek bar as it was fading out.
                         if (it) onControlsVisible(true)
+                    },
+                    onSubtitles = {
+                        isToldAboutSubtitles = true
+                        onSubtitles(state.shownSubtitles == null)
                     },
                     onSettings = onSettings,
                     onFullscreen = { onFullscreen(!isFullscreen) },

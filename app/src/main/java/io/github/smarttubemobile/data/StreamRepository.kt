@@ -3,6 +3,7 @@ package io.github.smarttubemobile.data
 import android.util.Log
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
+import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -56,14 +57,33 @@ class StreamRepository(private val service: ServiceManager) {
         isLive && containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
         isLive && containsDashUrl() -> StreamSource.DashUrl(dashManifestUrl)
         isLive -> null
-        containsDashFormats() -> StreamSource.DashManifest(createMpdStream().use { it.readBytes() })
+        containsDashFormats() -> StreamSource.DashManifest(
+            xml = createMpdStream().use { it.readBytes() },
+            subtitles = subtitles.orEmpty().mapNotNull { it.toTrack() },
+        )
         containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
         containsUrlFormats() -> createUrlList()?.firstOrNull()?.let(StreamSource::Progressive)
         else -> null
     }
 
+    private fun MediaSubtitle.toTrack(): SubtitleTrack? {
+        val url = baseUrl ?: return null
+        val kind = when {
+            // The core tells no other way: a translation is said to be of the same type as what it's made from.
+            "&tlang=" in url -> Subtitles.Kind.Translated
+            isAutoDub -> Subtitles.Kind.Dub
+            type == AUTOMATIC -> Subtitles.Kind.Automatic
+            else -> Subtitles.Kind.Author
+        }
+        val language = languageCode ?: return null
+        // The core marks with an asterisk all that a machine has made.
+        val name = name?.removeSuffix("*")?.trim().orEmpty().ifEmpty { language }
+        return SubtitleTrack(url, Subtitles(language, name, kind, isOriginal || isOriginalAuto))
+    }
+
     private companion object {
         const val TAG = "Streams"
+        const val AUTOMATIC = "asr"
         /** That's how many the core has. */
         const val CLIENTS = 11
     }

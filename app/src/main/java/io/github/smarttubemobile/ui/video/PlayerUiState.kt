@@ -13,8 +13,10 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.observeState
+import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.playback.qualities
+import io.github.smarttubemobile.playback.subtitles
 
 /** What the screen shows about the player beyond the position, updated as the player tells of changes. */
 @OptIn(UnstableApi::class)
@@ -46,6 +48,12 @@ class PlayerUiState(player: Player) {
     var qualities by mutableStateOf(emptyList<Quality>())
         private set
 
+    /** None between two sources as well. */
+    var subtitles by mutableStateOf(emptyList<Subtitles>())
+        private set
+    var shownSubtitles by mutableStateOf<Subtitles?>(null)
+        private set
+
     private val observer = player.observeState(
         Player.EVENT_PLAYBACK_STATE_CHANGED,
         Player.EVENT_IS_PLAYING_CHANGED,
@@ -69,6 +77,9 @@ class PlayerUiState(player: Player) {
         hasPrevious = it.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)
         // Between two sources there are none: keep the old ones.
         it.currentTracks.qualities().takeIf(List<Quality>::isNotEmpty)?.let { found -> qualities = found }
+        val found = it.currentTracks.subtitles()
+        subtitles = found.map { (subtitles, _) -> subtitles }
+        shownSubtitles = found.find { (_, group) -> group.isSelected }?.first
     }
 
     suspend fun observe(): Nothing = observer.observe()

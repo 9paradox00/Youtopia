@@ -69,6 +69,9 @@ object PlaybackCommands {
     /** From the service: a segment has just been skipped. */
     val SKIPPED = SessionCommand("io.github.smarttubemobile.SKIPPED", Bundle.EMPTY)
 
+    /** From the service: YouTube hasn't given the subtitles. */
+    val SUBTITLES_REFUSED = SessionCommand("io.github.smarttubemobile.SUBTITLES_REFUSED", Bundle.EMPTY)
+
     fun skippedArgs(segment: SkipSegment) = PlaybackStatus(segments = listOf(segment)).toBundle()
     fun skippedSegment(args: Bundle): SkipSegment? = PlaybackStatus.from(args).segments.singleOrNull()
 }

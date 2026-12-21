@@ -108,7 +108,7 @@ class Storyboard(
 /** Where the player gets a video from. */
 sealed interface StreamSource {
     /** A manifest the core has put together from the formats YouTube listed. */
-    class DashManifest(val xml: ByteArray) : StreamSource
+    class DashManifest(val xml: ByteArray, val subtitles: List<SubtitleTrack> = emptyList()) : StreamSource
     class DashUrl(val url: String) : StreamSource
     class Hls(val url: String) : StreamSource
     /** A single file with both picture and sound, 360p as a rule. */
