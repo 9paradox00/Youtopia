@@ -8,21 +8,23 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -39,10 +42,15 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.glass.GlassScreen
+import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.GlassTopBar
+import io.github.smarttubemobile.ui.glass.glassBarsPadding
+import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.glass.smoothShape
 
 private const val ACTIVATION_URL = "https://www.youtube.com/activate"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignInScreen(
     onBack: () -> Unit,
@@ -55,28 +63,21 @@ fun SignInScreen(
         if (state == SignInState.Done) onSignedIn()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.sign_in)) },
-                navigationIcon = { BackButton(onBack) },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
+    GlassScreen {
+        Box(
+            Modifier
+                .glassContent()
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                .padding(glassBarsPadding(bottom = false))
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
         ) {
             when (val current = state) {
-                SignInState.Loading, SignInState.Done -> CircularProgressIndicator()
-                is SignInState.Code -> Code(current.code)
-                is SignInState.Failed -> {
-                    Text(current.error.message(), textAlign = TextAlign.Center)
+                SignInState.Loading, SignInState.Done -> CircularWavyProgressIndicator()
+                is SignInState.Code -> Panel { Code(current.code) }
+                is SignInState.Failed -> Panel {
+                    Text(current.error.message(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                     Text(
                         stringResource(R.string.sign_in_failed_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -86,6 +87,23 @@ fun SignInScreen(
                 }
             }
         }
+        GlassTopBar(
+            title = stringResource(R.string.sign_in),
+            modifier = Modifier.align(Alignment.TopCenter),
+            navigation = { BackButton(onBack) },
+        )
+    }
+}
+
+@Composable
+private fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    GlassSurface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = smoothShape(36.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            content = content,
+        )
     }
 }
 
@@ -95,7 +113,13 @@ private fun Code(code: String) {
 
     Text(stringResource(R.string.sign_in_hint), textAlign = TextAlign.Center)
     SelectionContainer {
-        Text(code, style = MaterialTheme.typography.displaySmall, fontFamily = FontFamily.Monospace)
+        Text(
+            text = code,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.displaySmall,
+        )
     }
     Button(onClick = {
         copyCode(context, code)

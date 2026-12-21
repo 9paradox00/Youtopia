@@ -41,4 +41,12 @@ class SettingsRepositoryTest {
         settings.setQuality(null)
         assertEquals(null, settings.player.first().quality)
     }
+
+    @Test
+    fun transparencyIsReducedOnlyOnRequest() = runTest {
+        val settings = SettingsRepository(context)
+        assertEquals(false, settings.reduceTransparency.first())
+        settings.setReduceTransparency(true)
+        assertEquals(true, settings.reduceTransparency.first())
+    }
 }

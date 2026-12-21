@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -41,9 +44,7 @@ import androidx.core.content.ContextCompat
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
-import dev.chrisbanes.haze.glass.GlassAccessibilitySettings
 import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.LocalGlassAccessibilitySettings
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -77,24 +78,27 @@ object GlassStyles {
     }
 }
 
+/** Diffuses more, tinted with the screen's colour: for small text floating over pictures. */
+@Composable
+fun denseGlass(): GlassStyle {
+    val tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+    return remember(tint) { GlassStyles.Regular.then { tint(tint) } }
+}
+
 /** Corners that ease into the edges, as the glass has them. */
 fun smoothShape(radius: Dp): Shape = ContinuousRoundedCornerShape(radius)
 
+/** Whether glass is replaced with plain panels. */
+val LocalPlainPanels = staticCompositionLocalOf { false }
+
 /**
- * Lets the glass follow the accessibility wish for less transparency: in power saving the system turns blur off
- * anyway, so the glass is made calm there as well.
+ * Replaces the glass with plain panels for those it disturbs, and in power saving, since it costs battery. Haze's own
+ * setting for it only blurs more.
  */
 @Composable
 fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) {
     val isPowerSaving = rememberIsPowerSaveMode()
-    val base = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
-    CompositionLocalProvider(
-        LocalGlassAccessibilitySettings provides GlassAccessibilitySettings(
-            reduceTransparency = reduceTransparency || isPowerSaving,
-            reducedTransparencyFallbackColor = base,
-        ),
-        content = content,
-    )
+    CompositionLocalProvider(LocalPlainPanels provides (reduceTransparency || isPowerSaving), content = content)
 }
 
 /**
@@ -151,6 +155,7 @@ fun Modifier.glass(
     style: GlassStyle = GlassStyles.Regular,
     interactionSource: MutableInteractionSource? = null,
 ): Modifier {
+    if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear)
     val state = LocalHazeState.current
     val shaped = remember(style, shape) {
         style.then {
@@ -162,6 +167,16 @@ fun Modifier.glass(
         }
     }
     return hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
+}
+
+@Composable
+private fun Modifier.plainPanel(shape: Shape, overPicture: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    return if (overPicture) {
+        background(Color.Black.copy(alpha = 0.6f), shape)
+    } else {
+        background(colors.surfaceContainer, shape).border(1.dp, colors.outlineVariant, shape)
+    }
 }
 
 /** A surface of glass. Its content is clipped to the [shape]. */
@@ -188,11 +203,13 @@ fun GlassButtonSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
+    // Plain panels don't give way, so they show the press as usual.
+    val indication = if (LocalPlainPanels.current) LocalIndication.current else null
     Box(
         modifier = modifier
             .glass(shape, style, interactions)
             .clip(shape)
-            .clickable(interactionSource = interactions, indication = null, role = role, onClick = onClick),
+            .clickable(interactionSource = interactions, indication = indication, role = role, onClick = onClick),
         contentAlignment = contentAlignment,
         content = content,
     )

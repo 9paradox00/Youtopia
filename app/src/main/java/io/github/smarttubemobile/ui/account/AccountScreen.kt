@@ -1,112 +1,183 @@
 package io.github.smarttubemobile.ui.account
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.UserAccount
 import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.BackButton
+import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.common.appViewModel
+import io.github.smarttubemobile.ui.glass.GlassScreen
+import io.github.smarttubemobile.ui.glass.GlassSheet
+import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.GlassTopBar
+import io.github.smarttubemobile.ui.glass.StatusBarBlur
+import io.github.smarttubemobile.ui.glass.glassBarsPadding
+import io.github.smarttubemobile.ui.glass.glassContent
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     onBack: () -> Unit,
     onAddAccount: () -> Unit,
-    viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts) },
+    viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var removing by remember { mutableStateOf<UserAccount?>(null) }
+    val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
+    var isRemoving by remember { mutableStateOf(false) }
+    /** Stays after the sheet is closed, for the sheet to show while it slides away. */
+    var toRemove by remember { mutableStateOf<UserAccount?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.account)) },
-                navigationIcon = { BackButton(onBack) },
-            )
-        },
-    ) { padding ->
-        val current = state ?: return@Scaffold
-
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-            items(current.accounts, key = { it.id }) { account ->
-                ListItem(
-                    headlineContent = { Text(account.name) },
-                    modifier = Modifier.selectable(account.isSelected, role = Role.RadioButton) {
-                        viewModel.select(account)
-                    },
-                    overlineContent = if (account.isSelected) {
-                        { Text(stringResource(R.string.current_account)) }
-                    } else null,
-                    supportingContent = account.email?.let { { Text(it) } },
-                    leadingContent = { Avatar(account.avatarUrl, contentDescription = null) },
-                    trailingContent = {
-                        IconButton(onClick = { removing = account }) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.remove_account))
+    GlassScreen {
+        Column(
+            modifier = Modifier
+                .glassContent()
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(glassBarsPadding(bottom = false))
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val current = state ?: return@Column
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Column {
+                    current.accounts.forEach { account ->
+                        key(account.id) {
+                            AccountRow(account, { viewModel.select(account) }, { toRemove = account; isRemoving = true })
                         }
-                    },
-                )
+                    }
+                    GuestRow(current.selected == null) { viewModel.select(null) }
+                }
             }
-            item(key = "guest") {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.no_account)) },
-                    modifier = Modifier.selectable(current.selected == null, role = Role.RadioButton) {
-                        viewModel.select(null)
-                    },
-                    supportingContent = { Text(stringResource(R.string.no_account_hint)) },
-                    leadingContent = { Avatar(url = null, contentDescription = null) },
-                    trailingContent = if (current.selected == null) {
-                        { Icon(Icons.Default.Check, contentDescription = null) }
-                    } else null,
-                )
-                HorizontalDivider()
+            GlassSurface(Modifier.fillMaxWidth()) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.add_account)) },
                     modifier = Modifier.clickable(onClick = onAddAccount),
                     leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
+                    colors = onGlass(),
+                )
+            }
+            Text(
+                text = stringResource(R.string.appearance),
+                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            GlassSurface(Modifier.fillMaxWidth()) {
+                SwitchRow(
+                    title = stringResource(R.string.reduce_transparency),
+                    hint = stringResource(R.string.reduce_transparency_hint),
+                    checked = reduceTransparency,
+                    onChange = viewModel::setReduceTransparency,
+                )
+            }
+        }
+        StatusBarBlur(Modifier.align(Alignment.TopCenter))
+        GlassTopBar(
+            title = stringResource(R.string.account),
+            modifier = Modifier.align(Alignment.TopCenter),
+            navigation = { BackButton(onBack) },
+        )
+        GlassSheet(isRemoving, onDismiss = { isRemoving = false }) {
+            toRemove?.let { account ->
+                RemoveAccount(
+                    account = account,
+                    onRemove = {
+                        viewModel.remove(account)
+                        isRemoving = false
+                    },
+                    onCancel = { isRemoving = false },
                 )
             }
         }
     }
+}
 
-    removing?.let { account ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.remove(account)
-                    removing = null
-                }) { Text(stringResource(R.string.remove)) }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
-            title = { Text(stringResource(R.string.remove_account_title, account.name)) },
-            text = { Text(stringResource(R.string.remove_account_text)) },
-        )
+@Composable
+private fun AccountRow(account: UserAccount, onSelect: () -> Unit, onRemove: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(account.name) },
+        modifier = Modifier.selectable(account.isSelected, role = Role.RadioButton, onClick = onSelect),
+        overlineContent = if (account.isSelected) {
+            { Text(stringResource(R.string.current_account), color = MaterialTheme.colorScheme.primary) }
+        } else null,
+        supportingContent = account.email?.let { { Text(it) } },
+        leadingContent = { Avatar(account.avatarUrl, contentDescription = null, size = 48.dp) },
+        trailingContent = {
+            IconButton(onRemove) { Icon(Icons.Default.Delete, stringResource(R.string.remove_account)) }
+        },
+        colors = onGlass(),
+    )
+}
+
+@Composable
+private fun GuestRow(isSelected: Boolean, onSelect: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.no_account)) },
+        modifier = Modifier.selectable(isSelected, role = Role.RadioButton, onClick = onSelect),
+        supportingContent = { Text(stringResource(R.string.no_account_hint)) },
+        leadingContent = { Avatar(url = null, contentDescription = null, size = 48.dp) },
+        trailingContent = if (isSelected) {
+            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+        } else null,
+        colors = onGlass(),
+    )
+}
+
+@Composable
+private fun RemoveAccount(account: UserAccount, onRemove: () -> Unit, onCancel: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.remove_account_title, account.name), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.remove_account_text), style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onCancel) { Text(stringResource(R.string.cancel)) }
+            Button(
+                onClick = onRemove,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) { Text(stringResource(R.string.remove)) }
+        }
     }
 }
+
+/** The glass is the background. */
+@Composable
+private fun onGlass() = ListItemDefaults.colors(containerColor = Color.Transparent)

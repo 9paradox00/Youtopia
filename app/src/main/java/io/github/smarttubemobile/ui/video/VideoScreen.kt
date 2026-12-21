@@ -90,6 +90,7 @@ import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.denseGlass
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.smoothShape
 import kotlinx.coroutines.delay
@@ -237,6 +238,7 @@ private fun GlassSnackbar(data: SnackbarData) {
     GlassSurface(
         Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
         shape = CircleShape,
+        style = denseGlass(),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)

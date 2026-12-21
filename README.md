@@ -45,5 +45,6 @@ git submodule update --remote
 - [MediaServiceCore](https://github.com/yuliskov/MediaServiceCore) и
   [SharedModules](https://github.com/yuliskov/SharedModules), MIT, © yuliskov: работа с YouTube.
 - [SmartTube](https://github.com/yuliskov/SmartTube), MIT, © yuliskov: образец использования ядра.
+- [Haze](https://github.com/chrisbanes/haze), Apache 2.0, © Chris Banes: стекло в интерфейсе.
 
-Полный текст лицензии: [NOTICE](NOTICE).
+Тексты и ссылки на лицензии: [NOTICE](NOTICE).

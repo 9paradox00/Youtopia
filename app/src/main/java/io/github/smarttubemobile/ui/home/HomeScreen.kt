@@ -63,7 +63,7 @@ fun HomeScreen(
     onSearchClick: () -> Unit,
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
-    accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts) },
+    accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }

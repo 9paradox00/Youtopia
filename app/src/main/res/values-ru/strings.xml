@@ -53,6 +53,10 @@
     <string name="remove_account_title">Удалить %1$s?</string>
     <string name="remove_account_text">Аккаунт будет удалён из этого приложения. Полностью отозвать доступ можно в настройках аккаунта Google.</string>
 
+    <string name="appearance">Оформление</string>
+    <string name="reduce_transparency">Меньше прозрачности</string>
+    <string name="reduce_transparency_hint">Спокойные панели вместо стекла. В режиме энергосбережения включается само</string>
+
     <string name="sign_in">Вход</string>
     <string name="sign_in_hint">Откройте youtube.com/activate на этом телефоне или другом устройстве, введите код и подтвердите вход.</string>
     <string name="sign_in_warning">Google может показать приложение как YouTube на телевизоре. Никогда не вводите код, который вам прислал кто-то другой.</string>

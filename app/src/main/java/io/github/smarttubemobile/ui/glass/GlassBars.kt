@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -92,17 +94,9 @@ class HidingBarState {
 @Composable
 fun rememberHidingBarState(): HidingBarState = remember { HidingBarState() }
 
-/**
- * Floating glass over the top of the content: the [title] in a capsule of its own, the [actions] to the right.
- */
+/** Pieces of glass floating in a row over the top of the content. */
 @Composable
-fun GlassTopBar(
-    title: String?,
-    modifier: Modifier = Modifier,
-    state: HidingBarState? = null,
-    navigation: (@Composable () -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {},
-) {
+fun GlassBar(modifier: Modifier = Modifier, state: HidingBarState? = null, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -116,7 +110,20 @@ fun GlassTopBar(
             .padding(horizontal = 12.dp, vertical = BarPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+        content = content,
+    )
+}
+
+/** A bar with the [title] in a capsule of its own, and the [actions] to the right. */
+@Composable
+fun GlassTopBar(
+    title: String?,
+    modifier: Modifier = Modifier,
+    state: HidingBarState? = null,
+    navigation: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    GlassBar(modifier, state) {
         navigation?.invoke()
         if (title != null) {
             GlassSurface(Modifier.height(GlassBarHeight), shape = CircleShape, contentAlignment = Alignment.Center) {
@@ -148,11 +155,15 @@ fun StatusBarBlur(modifier: Modifier = Modifier) {
             progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
         }
     }
+    val plain = Brush.verticalGradient(0.6f to MaterialTheme.colorScheme.surface, 1f to Color.Transparent)
     Box(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .hazeBlur(HazeInput.Backdrop(LocalHazeState.current), style),
+        modifier.fillMaxWidth().height(height).then(
+            if (LocalPlainPanels.current) {
+                Modifier.background(plain)
+            } else {
+                Modifier.hazeBlur(HazeInput.Backdrop(LocalHazeState.current), style)
+            },
+        ),
     )
 }
 
@@ -180,6 +191,7 @@ fun GlassNavigationBar(
             .padding(bottom = BarPadding * 2)
             .height(NavigationBarHeight),
         shape = CircleShape,
+        style = denseGlass(),
     ) {
         Box(
             Modifier
