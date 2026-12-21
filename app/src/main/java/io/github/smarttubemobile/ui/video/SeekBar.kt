@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,7 +47,7 @@ fun SeekBar(
     modifier: Modifier = Modifier,
 ) {
     if (durationMs <= 0) {
-        Spacer(modifier.height(48.dp))
+        Spacer(modifier)
         return
     }
     val currentOnSeeking by rememberUpdatedState(onSeeking)
@@ -57,7 +56,6 @@ fun SeekBar(
     val description = stringResource(R.string.playback_position)
     Canvas(
         modifier
-            .height(48.dp)
             .semantics {
                 contentDescription = description
                 stateDescription = formatTime(positionMs)
@@ -97,7 +95,7 @@ fun SeekBar(
                 }
             },
     ) {
-        val thick = 4.dp.toPx()
+        val thick = 3.dp.toPx()
         fun x(ms: Long) = size.width * (ms.toFloat() / durationMs).coerceIn(0f, 1f)
         fun bar(fromMs: Long, toMs: Long, color: Color) =
             drawRoundRect(color, Offset(x(fromMs), center.y - thick / 2), Size(x(toMs) - x(fromMs), thick), CornerRadius(thick / 2))
@@ -108,7 +106,7 @@ fun SeekBar(
         chapters.forEach {
             if (it.startMs > 0) drawRect(Color.Black, Offset(x(it.startMs) - 1.dp.toPx(), center.y - thick / 2), Size(2.dp.toPx(), thick))
         }
-        drawCircle(Color.Red, 8.dp.toPx(), Offset(x(positionMs), center.y))
+        drawCircle(Color.Red, 6.dp.toPx(), Offset(x(positionMs), center.y))
     }
 }
 

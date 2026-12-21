@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -172,7 +173,8 @@ fun PlayerOverlay(
         onRelated = onRelated,
     )
     val edge = with(LocalDensity.current) { if (isFullscreen) 24.dp.toPx() else 0f }
-    Box(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
+    BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
+        val sizes = remember(maxHeight) { ControlSizes(maxHeight) }
         if (player == null || state == null) {
             if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
         } else {
@@ -183,6 +185,7 @@ fun PlayerOverlay(
                     segments = segments,
                     chapters = chapters,
                     storyboard = storyboard,
+                    sizes = sizes,
                     isFullscreen = isFullscreen,
                     onSeeking = {
                         isSeeking = it
@@ -204,7 +207,8 @@ fun PlayerOverlay(
                 contentDescription = stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.minimize),
                 onClick = { if (isFullscreen) onFullscreen(false) else onMinimize() },
                 modifier = Modifier.align(Alignment.TopStart).cutoutPadding(isFullscreen).padding(ControlsPadding),
-                size = 44.dp,
+                size = sizes.corner,
+                iconSize = sizes.corner * 0.54f,
                 style = GlassStyles.Clear,
                 tint = Color.White,
             )

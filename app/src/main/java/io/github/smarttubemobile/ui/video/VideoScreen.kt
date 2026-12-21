@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -70,12 +71,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
@@ -270,7 +273,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     }
 }
 
-private val PlayerShape = smoothShape(24.dp)
+private val PlayerCorner = 24.dp
 
 /** Keeps the touches from the screens under this one. */
 private fun Modifier.blockTouches() = pointerInput(Unit) {
@@ -396,17 +399,20 @@ private fun VideoLayout(
         val playerWidth = when {
             fillsWindow -> width.toFloat()
             hasTwoPanes -> minOf(width * 0.62f, (height - 120.dp.toPx()) * 16 / 9)
-            else -> minOf(width - gap * 2f, height * 0.55f * 16 / 9)
+            else -> minOf(width.toFloat(), height * 0.55f * 16 / 9)
         }.roundToInt().coerceAtLeast(0)
         val playerSize = IntSize(playerWidth, if (fillsWindow) height else playerWidth * 9 / 16)
         val playerPlace = when {
             fillsWindow -> IntOffset.Zero
             hasTwoPanes -> IntOffset(left + gap, top + gap / 2)
-            else -> IntOffset(left + (width - playerWidth) / 2, top + gap / 2)
+            else -> IntOffset(left + (width - playerWidth) / 2, top)
         }
+        // From edge to edge it has no corners.
+        val corner = if (playerWidth == width) 0.dp else PlayerCorner
+        val playerShape = if (corner == 0.dp) RectangleShape else smoothShape(corner)
         place.full = Rect(playerPlace.toOffset(), playerSize.toSize())
 
-        val under = playerPlace.y + playerSize.height + gap / 2
+        val under = playerPlace.y + playerSize.height + gap
         val paneWidth = if (hasTwoPanes) playerWidth + gap * 2 else minOf(width, MaxPaneWidth.roundToPx())
         val pane = panes.singleOrNull()?.measure(Constraints.fixed(paneWidth, (window.height - under).coerceAtLeast(0)))
         val sideX = playerWidth + gap
@@ -433,13 +439,13 @@ private fun VideoLayout(
                 translationY = rect.top
                 clip = !fillsWindow || place.pull != 0f
                 // Its corners are drawn smaller along with it.
-                shape = if (place.minimized == 0f) PlayerShape else RoundedCornerShape(lerp(24.dp, 16.dp, place.minimized) / scale)
+                shape = if (place.minimized == 0f) playerShape else RoundedCornerShape(lerp(corner, 16.dp, place.minimized) / scale)
                 shadowElevation = if (place.minimized > 0f) 8.dp.toPx() / scale else 0f
             }
             over.placeWithLayer(playerPlace) {
                 alpha = (1 - place.minimized * 5f - abs(place.pull) / 200.dp.toPx()).coerceIn(0f, 1f)
                 clip = !fillsWindow
-                shape = PlayerShape
+                shape = playerShape
             }
             small.placeWithLayer(miniRect.left.roundToInt(), miniRect.top.roundToInt()) {
                 alpha = ((place.minimized - 0.8f) * 5).coerceIn(0f, 1f)
@@ -468,8 +474,8 @@ private fun Pane(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Heading(video: Video) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(video.title, style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(video.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium))
         video.subtitle?.let {
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }

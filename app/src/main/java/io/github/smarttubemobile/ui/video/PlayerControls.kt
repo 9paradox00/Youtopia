@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,9 +56,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -87,6 +90,7 @@ fun PlayerControls(
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
     storyboard: Storyboard?,
+    sizes: ControlSizes,
     isFullscreen: Boolean,
     onSeeking: (Boolean) -> Unit,
     onSettings: () -> Unit,
@@ -113,9 +117,8 @@ fun PlayerControls(
         SideEffect { frames.lookAt(position) }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black.copy(alpha = if (seeking.isActive) 0.5f else 0.3f))) {
-        val rowHeight = (maxHeight * 0.24f).coerceIn(44.dp, 96.dp)
-        val rowMsPerPx = frames?.let { it.storyboard.frameMs / with(LocalDensity.current) { (rowHeight * it.ratio).toPx() } }
+    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = if (seeking.isActive) 0.5f else 0.3f))) {
+        val rowMsPerPx = frames?.let { it.storyboard.frameMs / with(LocalDensity.current) { (sizes.frameRow * it.ratio).toPx() } }
         /** From the left of the controls to that of the seek bar, and its width. */
         var bar by remember { mutableStateOf(0f to 0f) }
         var left by remember { mutableFloatStateOf(0f) }
@@ -123,8 +126,8 @@ fun PlayerControls(
         Column(Modifier.fillMaxSize().onGloballyPositioned { left = it.positionInRoot().x }) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
-                    seeking.isRowOpen -> RowControls(seeking, chapters)
-                    !seeking.isActive -> UsualControls(player, state, onSettings)
+                    seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
+                    !seeking.isActive -> UsualControls(player, state, sizes, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -134,7 +137,7 @@ fun PlayerControls(
                 shape = CircleShape,
                 style = GlassStyles.Clear,
             ) {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.height(sizes.bar).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TimeText(formatTime(position))
                     SeekBar(
                         positionMs = position,
@@ -145,14 +148,15 @@ fun PlayerControls(
                         frameRowMsPerPx = rowMsPerPx,
                         onSeeking = { to, isPrecise -> seeking.onBar(to, isPrecise, hasFrames = frames != null) },
                         onSeek = seeking::onBarEnd,
-                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp)
                             .onGloballyPositioned { bar = it.positionInRoot().x - left to it.size.width.toFloat() },
                     )
                     TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
-                    IconButton(onFullscreen) {
+                    Box(Modifier.fillMaxHeight().width(44.dp).clickable(role = Role.Button, onClick = onFullscreen), Alignment.Center) {
                         Icon(
                             ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
                             stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
+                            Modifier.size(sizes.bar * 0.56f),
                             tint = Color.White,
                         )
                     }
@@ -169,7 +173,7 @@ fun PlayerControls(
                     msPerPx = rowMsPerPx,
                     onScroll = seeking::scrollBy,
                     modifier = Modifier.fillMaxWidth()
-                        .padding(start = ControlsPadding, end = ControlsPadding, bottom = ControlsPadding).height(rowHeight),
+                        .padding(start = ControlsPadding, end = ControlsPadding, bottom = ControlsPadding).height(sizes.frameRow),
                 )
             }
         }
@@ -177,40 +181,41 @@ fun PlayerControls(
 }
 
 @Composable
-private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, onSettings: () -> Unit) {
+private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: ControlSizes, onSettings: () -> Unit) {
     GlassIconButton(
         icon = Icons.Default.Settings,
         contentDescription = stringResource(R.string.playback_settings),
         onClick = onSettings,
         modifier = Modifier.align(Alignment.TopEnd).padding(ControlsPadding),
-        size = 44.dp,
+        size = sizes.corner,
+        iconSize = sizes.corner * 0.54f,
         style = GlassStyles.Clear,
         tint = Color.White,
     )
     Row(
-        modifier = Modifier.align(Alignment.Center).offset(y = BarHeight / 2),
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding),
+        horizontalArrangement = Arrangement.spacedBy(sizes.between),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, player::seekToPrevious)
+        AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, sizes.anotherVideo, player::seekToPrevious)
         if (state.isBuffering) {
-            Box(Modifier.size(PlayButtonSize), Alignment.Center) { PlayerSpinner() }
+            Box(Modifier.size(sizes.play), Alignment.Center) { PlayerSpinner() }
         } else {
-            PlayPauseButton(player, state.isEnded)
+            PlayPauseButton(player, state.isEnded, sizes.play)
         }
-        AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, player::seekToNext)
+        AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
     }
 }
 
 /** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
 @Composable
-private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>) {
+private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>, sizes: ControlSizes) {
     Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = seeking::play))
     Column(Modifier.matchParentSize().padding(top = 8.dp, start = 60.dp, end = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ChapterAt(seeking.positionMs, chapters)
         // Whatever is left of a small player.
         BoxWithConstraints(Modifier.weight(1f), Alignment.Center) {
-            val size = minOf(maxHeight, 56.dp)
+            val size = minOf(maxHeight, sizes.play)
             GlassIconButton(
                 icon = Icons.Default.PlayArrow,
                 contentDescription = stringResource(R.string.play),
@@ -227,19 +232,20 @@ private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>) {
         contentDescription = stringResource(R.string.cancel),
         onClick = seeking::cancel,
         modifier = Modifier.align(Alignment.TopStart).padding(ControlsPadding),
-        size = 44.dp,
+        size = sizes.corner,
+        iconSize = sizes.corner * 0.54f,
         style = GlassStyles.Clear,
         tint = Color.White,
     )
 }
 
 @Composable
-private fun AnotherVideoButton(icon: Int, text: Int, isEnabled: Boolean, onClick: () -> Unit) = GlassIconButton(
+private fun AnotherVideoButton(icon: Int, text: Int, isEnabled: Boolean, size: Dp, onClick: () -> Unit) = GlassIconButton(
     icon = ImageVector.vectorResource(icon),
     contentDescription = stringResource(text),
     onClick = onClick,
-    size = 52.dp,
-    iconSize = 28.dp,
+    size = size,
+    iconSize = size * 0.54f,
     style = GlassStyles.Clear,
     tint = Color.White,
     enabled = isEnabled,
@@ -300,7 +306,7 @@ private val OverPicture = TextStyle(color = Color.White, textAlign = TextAlign.C
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun PlayPauseButton(player: Player, isEnded: Boolean) {
+private fun PlayPauseButton(player: Player, isEnded: Boolean, size: Dp) {
     // Also starts over once the video has ended.
     val button = rememberPlayPauseButtonState(player)
     val (icon, text) = when {
@@ -312,8 +318,8 @@ private fun PlayPauseButton(player: Player, isEnded: Boolean) {
         icon = icon,
         contentDescription = stringResource(text),
         onClick = button::onClick,
-        size = PlayButtonSize,
-        iconSize = 44.dp,
+        size = size,
+        iconSize = size * 0.58f,
         style = GlassStyles.Clear,
         tint = Color.White,
     )
@@ -321,10 +327,6 @@ private fun PlayPauseButton(player: Player, isEnded: Boolean) {
 
 /** Room around the controls, so that the glass doesn't touch the edges of the picture. */
 val ControlsPadding = 8.dp
-private val PlayButtonSize = 76.dp
-
-/** With the room around it. */
-private val BarHeight = 64.dp
 
 @Composable
 fun PlayerSpinner(modifier: Modifier = Modifier) =
