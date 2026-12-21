@@ -18,6 +18,7 @@ import androidx.savedstate.serialization.encodeToSavedState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.Comment
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.data.Video
@@ -87,6 +88,18 @@ class VideoViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */
+    val comments: StateFlow<CommentsPager?> = details
+        .map { it?.commentsKey }
+        .distinctUntilChanged()
+        .map { key -> key?.let(::commentsPager) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _thread = MutableStateFlow<CommentThread?>(null)
+
+    /** The comment whose replies are being read. */
+    val thread: StateFlow<CommentThread?> = _thread.asStateFlow()
+
     /** The one that has begun to play. */
     private val loadedId = MutableStateFlow<String?>(null)
 
@@ -155,6 +168,13 @@ class VideoViewModel(
         }
     }
 
+    /** @param comment null to go back to the comments */
+    fun openReplies(comment: Comment?) {
+        _thread.value = comment?.repliesKey?.let { CommentThread(comment, commentsPager(it)) }
+    }
+
+    private fun commentsPager(key: String) = CommentsPager(viewModelScope, key, youTube::comments)
+
     fun retry() {
         val controller = _player.value as? MediaController ?: return connect()
         controller.sendCustomCommand(PlaybackCommands.RETRY, Bundle.EMPTY)
@@ -181,6 +201,7 @@ class VideoViewModel(
     }
 
     private fun setVideo(video: Video?) {
+        if (video?.id != _video.value?.id) _thread.value = null
         _video.value = video
         saved[VIDEO] = video?.let { encodeToSavedState(it) }
     }

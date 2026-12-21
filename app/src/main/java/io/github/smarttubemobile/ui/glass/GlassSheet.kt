@@ -87,29 +87,25 @@ fun BoxScope.GlassSheet(
                 .padding(8.dp)
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .graphicsLayer { translationY = drag.offset }
-                .nestedScroll(drag)
-                .draggable(
-                    state = rememberDraggableState { drag.offset = (drag.offset + it).coerceAtLeast(0f) },
-                    orientation = Orientation.Vertical,
-                    onDragStopped = { drag.settle(it) },
-                ),
+                .dragDown(drag),
             shape = smoothShape(36.dp),
             style = denseGlass(),
         ) {
             Column {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 10.dp, bottom = 6.dp)
-                        .size(width = 36.dp, height = 5.dp)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
-                )
+                SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                 content()
             }
         }
     }
 }
+
+@Composable
+fun SheetHandle(modifier: Modifier = Modifier) = Box(
+    modifier
+        .padding(top = 10.dp, bottom = 6.dp)
+        .size(width = 36.dp, height = 5.dp)
+        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
+)
 
 /** Glass in a sheet's rows: a little lighter, so that groups stand out from the sheet. */
 @Composable
@@ -127,7 +123,7 @@ fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
  * enough or fast enough.
  */
 @Stable
-private class SheetDrag(
+class SheetDrag(
     private val closeDistance: Float,
     private val onDismiss: State<() -> Unit>,
 ) : NestedScrollConnection {
@@ -165,8 +161,18 @@ private class SheetDrag(
     }
 }
 
+/** Lets [drag] move the sheet, from its content as well. */
 @Composable
-private fun rememberSheetDrag(onDismiss: () -> Unit): SheetDrag {
+fun Modifier.dragDown(drag: SheetDrag): Modifier = graphicsLayer { translationY = drag.offset }
+    .nestedScroll(drag)
+    .draggable(
+        state = rememberDraggableState { drag.offset = (drag.offset + it).coerceAtLeast(0f) },
+        orientation = Orientation.Vertical,
+        onDragStopped = { drag.settle(it) },
+    )
+
+@Composable
+fun rememberSheetDrag(onDismiss: () -> Unit): SheetDrag {
     val dismiss = rememberUpdatedState(onDismiss)
     val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
     return remember(closeDistance) { SheetDrag(closeDistance, dismiss) }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -24,11 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -71,14 +69,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
@@ -97,12 +93,10 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.playback.closestTo
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
-import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.denseGlass
-import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.sideInsets
 import io.github.smarttubemobile.ui.glass.smoothShape
 import kotlin.math.abs
@@ -131,6 +125,13 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
+    // Of this video only.
+    var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    val comments by viewModel.comments.collectAsStateWithLifecycle()
+    val areCommentsShown = areCommentsOpen && comments != null
+    val thread by viewModel.thread.collectAsStateWithLifecycle()
+    val infoState = key(video.id) { rememberLazyGridState() }
+    val commentsState = key(video.id) { rememberLazyListState() }
     var areControlsVisible by remember { mutableStateOf(true) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -177,7 +178,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen) {
+        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen && (!areCommentsShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -204,8 +205,27 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
                 val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
                 PlayerPicture(player, ratio, zoom)
             },
-            heading = { if (!isOnlyWindow) Heading(video) },
-            description = { if (!isOnlyWindow) details?.description?.let { Description(it) } },
+            heading = { if (!isOnlyWindow) VideoHeading(video) },
+            info = { heading ->
+                if (!isOnlyWindow) {
+                    // Another video begins with its description collapsed.
+                    key(video.id) {
+                        VideoInfo(details, comments, { areCommentsOpen = true }, onVideoClick, infoState, heading = heading)
+                    }
+                    CommentsPanel(
+                        visible = areCommentsShown,
+                        comments = comments,
+                        thread = thread,
+                        listState = commentsState,
+                        handlesBack = !isMinimized,
+                        onReplies = viewModel::openReplies,
+                        onDismiss = {
+                            areCommentsOpen = false
+                            viewModel.openReplies(null)
+                        },
+                    )
+                }
+            },
             overlay = {
                 if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
                     player = player,
@@ -367,7 +387,7 @@ private fun VideoLayout(
     fillsWindow: Boolean,
     picture: @Composable () -> Unit,
     heading: @Composable () -> Unit,
-    description: @Composable () -> Unit,
+    info: @Composable (heading: (@Composable () -> Unit)?) -> Unit,
     overlay: @Composable () -> Unit,
     mini: @Composable () -> Unit,
 ) {
@@ -376,12 +396,9 @@ private fun VideoLayout(
     Layout(
         contents = listOf(
             {
-                if (!fillsWindow) Pane {
-                    heading()
-                    if (!hasTwoPanes) description()
-                }
+                if (!fillsWindow) Box { if (hasTwoPanes) heading() else info(heading) }
             },
-            { if (!fillsWindow && hasTwoPanes) Pane { description() } },
+            { if (!fillsWindow && hasTwoPanes) Box { info(null) } },
             { Box { picture() } },
             { Box { overlay() } },
             { Box { mini() } },
@@ -455,39 +472,6 @@ private fun VideoLayout(
 }
 
 private val MaxPaneWidth = 840.dp
-
-/** Scrolls on its own. */
-@Composable
-private fun Pane(content: @Composable ColumnScope.() -> Unit) {
-    SelectionContainer(Modifier.glassContent()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState(), flingBehavior = rememberDeviceFling())
-                .navigationBarsPadding()
-                .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun Heading(video: Video) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(video.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium))
-        video.subtitle?.let {
-            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-}
-
-@Composable
-private fun Description(text: String) {
-    GlassSurface(Modifier.fillMaxWidth()) {
-        Text(text, Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
-    }
-}
 
 /** Shows what has been skipped, with a way back to it. */
 @Composable

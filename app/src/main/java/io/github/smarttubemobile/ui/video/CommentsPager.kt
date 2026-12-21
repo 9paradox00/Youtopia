@@ -1,0 +1,58 @@
+package io.github.smarttubemobile.ui.video
+
+import android.util.Log
+import io.github.smarttubemobile.data.Comment
+import io.github.smarttubemobile.data.CommentPage
+import io.github.smarttubemobile.data.safeDescription
+import io.github.smarttubemobile.data.toAppError
+import io.github.smarttubemobile.ui.feed.FeedStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class CommentsState(val comments: List<Comment> = emptyList(), val status: FeedStatus = FeedStatus.Idle)
+
+/** Comments page by page, none of them twice. To be used on the main thread, [scope] included. */
+class CommentsPager(
+    private val scope: CoroutineScope,
+    firstKey: String,
+    private val load: suspend (key: String) -> CommentPage,
+) {
+    private var nextKey: String? = firstKey
+    private val _state = MutableStateFlow(CommentsState())
+    val state: StateFlow<CommentsState> = _state.asStateFlow()
+
+    /** The first page as well, or again what has failed. */
+    fun loadMore() {
+        val key = nextKey ?: return
+        val before = _state.value
+        if (before.status == FeedStatus.Loading || before.status == FeedStatus.LoadingMore) return
+        val isMore = before.comments.isNotEmpty()
+        _state.value = before.copy(status = if (isMore) FeedStatus.LoadingMore else FeedStatus.Loading)
+        scope.launch {
+            _state.value = try {
+                val page = load(key)
+                nextKey = page.nextKey?.takeIf { page.comments.isNotEmpty() }
+                CommentsState(
+                    comments = (before.comments + page.comments).distinctBy { it.id },
+                    status = if (nextKey == null) FeedStatus.End else FeedStatus.HasMore,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "No comments: ${e.safeDescription}")
+                before.copy(status = FeedStatus.Failed(e.toAppError(), isMore))
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "Comments"
+    }
+}
+
+/** The replies to a [comment]. */
+class CommentThread(val comment: Comment, val replies: CommentsPager)

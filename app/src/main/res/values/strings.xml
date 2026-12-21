@@ -77,4 +77,10 @@
     <string name="seconds">%1$d seconds</string>
     <string name="double_speed">2× speed</string>
     <string name="zoom_filled">Zoomed to fill</string>
+    <string name="show_more">More</string>
+    <string name="show_less">Less</string>
+    <string name="comments">Comments</string>
+    <string name="replies">Replies</string>
+    <string name="no_comments">No comments yet</string>
+    <string name="likes">Likes: %1$s</string>
 </resources>

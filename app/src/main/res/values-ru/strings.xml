@@ -76,4 +76,10 @@
     <string name="seconds">%1$d секунд</string>
     <string name="double_speed">Скорость 2×</string>
     <string name="zoom_filled">Во весь экран</string>
+    <string name="show_more">Ещё</string>
+    <string name="show_less">Свернуть</string>
+    <string name="comments">Комментарии</string>
+    <string name="replies">Ответы</string>
+    <string name="no_comments">Комментариев пока нет</string>
+    <string name="likes">Нравится: %1$s</string>
 </resources>

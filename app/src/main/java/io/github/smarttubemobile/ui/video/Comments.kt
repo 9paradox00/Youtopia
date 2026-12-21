@@ -1,0 +1,251 @@
+package io.github.smarttubemobile.ui.video
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Comment
+import io.github.smarttubemobile.ui.common.Avatar
+import io.github.smarttubemobile.ui.common.RetryButton
+import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.common.rememberDeviceFling
+import io.github.smarttubemobile.ui.feed.FeedStatus
+import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.SheetHandle
+import io.github.smarttubemobile.ui.glass.denseGlass
+import io.github.smarttubemobile.ui.glass.dragDown
+import io.github.smarttubemobile.ui.glass.rememberSheetDrag
+import kotlinx.coroutines.flow.first
+
+/** The first comment, and the way to the others. */
+@Composable
+fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val state by pager.state.collectAsStateWithLifecycle()
+    LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
+    GlassSurface(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.comments), style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val first = state.comments.firstOrNull()
+                if (first != null) Avatar(first.authorPhotoUrl, contentDescription = null, size = 24.dp)
+                Text(
+                    text = when {
+                        first != null -> first.text
+                        state.status == FeedStatus.End -> stringResource(R.string.no_comments)
+                        else -> (state.status as? FeedStatus.Failed)?.error?.message() ?: "…"
+                    },
+                    color = if (first != null) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    // As many lines before it's loaded, or else what's under it would move.
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The comments, or the replies to one of them, over what's under the player: the video goes on above.
+ *
+ * @param thread null for the comments themselves
+ * @param listState of the comments themselves, which stays while the replies are open
+ * @param handlesBack whether Back goes back in here
+ */
+@Composable
+fun CommentsPanel(
+    visible: Boolean,
+    comments: CommentsPager?,
+    thread: CommentThread?,
+    listState: LazyListState,
+    handlesBack: Boolean,
+    onReplies: (Comment?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(enabled = visible && handlesBack) { if (thread != null) onReplies(null) else onDismiss() }
+    val drag = rememberSheetDrag(onDismiss)
+    LaunchedEffect(visible) { if (visible) drag.offset = 0f }
+    AnimatedVisibility(
+        visible = visible && comments != null,
+        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+        exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
+    ) {
+        GlassSurface(Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag), style = denseGlass()) {
+            Column {
+                SheetHandle(Modifier.align(Alignment.CenterHorizontally))
+                Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (thread != null) IconButton({ onReplies(null) }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                    }
+                    Text(
+                        stringResource(if (thread != null) R.string.replies else R.string.comments),
+                        Modifier.weight(1f).padding(horizontal = 12.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                }
+                when {
+                    thread != null -> CommentsList(thread.replies, rememberLazyListState(), onReplies = {}, parent = thread.comment)
+                    comments != null -> CommentsList(comments, listState, onReplies)
+                }
+            }
+        }
+    }
+}
+
+/** @param parent the comment these reply to, on top of them */
+@Composable
+private fun CommentsList(pager: CommentsPager, listState: LazyListState, onReplies: (Comment) -> Unit, parent: Comment? = null) {
+    val state by pager.state.collectAsStateWithLifecycle()
+    LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
+    // The status changes with every page, so a page too short to scroll is followed by the next one.
+    LaunchedEffect(pager, listState, state.status) {
+        if (state.status != FeedStatus.HasMore) return@LaunchedEffect
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            layout.totalItemsCount > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - LOAD_MORE_AHEAD
+        }.first { it }
+        pager.loadMore()
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        listState,
+        contentPadding = PaddingValues(bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        flingBehavior = rememberDeviceFling(),
+    ) {
+        if (parent != null) item(key = "parent") {
+            CommentRow(parent, onReplies = null)
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        }
+        items(state.comments, key = { it.id }, contentType = { "comment" }) { comment ->
+            CommentRow(
+                comment,
+                onReplies = { onReplies(comment) }.takeIf { comment.repliesKey != null },
+                Modifier.padding(start = if (parent != null) 28.dp else 0.dp),
+            )
+        }
+        item(key = "status") {
+            val status = state.status
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (status) {
+                    is FeedStatus.Failed -> {
+                        Text(status.error.message(), textAlign = TextAlign.Center)
+                        RetryButton(pager::loadMore)
+                    }
+                    FeedStatus.End -> if (state.comments.isEmpty()) Text(stringResource(R.string.no_comments))
+                    else -> CircularWavyProgressIndicator()
+                }
+            }
+        }
+    }
+}
+
+/** @param onReplies null if there are none to open */
+@Composable
+private fun CommentRow(comment: Comment, onReplies: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    var isExpanded by rememberSaveable(comment.id) { mutableStateOf(false) }
+    var isLong by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(comment.authorPhotoUrl, contentDescription = null, size = 32.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                listOfNotNull(comment.author, comment.date).joinToString(" • "),
+                color = secondary,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Column(if (isLong || isExpanded) Modifier.clickable { isExpanded = !isExpanded } else Modifier) {
+                Text(
+                    comment.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (isExpanded) Int.MAX_VALUE else 5,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!isExpanded) isLong = it.hasVisualOverflow },
+                )
+                if (isLong || isExpanded) MoreLabel(isExpanded, Modifier.padding(top = 4.dp))
+            }
+            if (comment.likes != null || onReplies != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    comment.likes?.let { likes ->
+                        val description = stringResource(R.string.likes, likes)
+                        Row(
+                            Modifier.clearAndSetSemantics { contentDescription = description },
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.ThumbUp, contentDescription = null, Modifier.size(14.dp), tint = secondary)
+                            Text(likes, color = secondary, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (onReplies != null) Text(
+                        comment.replies ?: stringResource(R.string.replies),
+                        Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onReplies).padding(horizontal = 10.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val LOAD_MORE_AHEAD = 6
