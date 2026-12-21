@@ -3,9 +3,13 @@ package io.github.smarttubemobile.playback
 import android.os.Bundle
 import androidx.core.os.bundleOf
 import androidx.media3.session.SessionCommand
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.Video
+
 
 /**
  * What the playback service knows beyond the player's own state. It reaches the screens as the session's extras.
@@ -14,11 +18,13 @@ import io.github.smarttubemobile.data.SkipSegment
  *   and go meanwhile, while other streams are being tried.
  * @property segments the parts that are skipped, in order
  * @property sleep when playback stops by itself, null if it doesn't
+ * @property next what the player goes on to when asked for the next one, null if there's none or it isn't known yet
  */
 data class PlaybackStatus(
     val error: AppError? = null,
     val segments: List<SkipSegment> = emptyList(),
     val sleep: Sleep? = null,
+    val next: Video? = null,
 ) {
     fun toBundle(): Bundle = bundleOf(
         ERROR to when (error) {
@@ -34,6 +40,7 @@ data class PlaybackStatus(
         SLEEP_AT_END to (sleep == Sleep.AtEnd),
         SLEEP_MINUTES to (sleep as? Sleep.After)?.minutes,
         SLEEP_AT to (sleep as? Sleep.After)?.atMs,
+        NEXT to next?.let { encodeToSavedState(it) },
     )
 
     companion object {
@@ -48,6 +55,7 @@ data class PlaybackStatus(
         private const val SLEEP_AT_END = "sleep_at_end"
         private const val SLEEP_MINUTES = "sleep_minutes"
         private const val SLEEP_AT = "sleep_at"
+        private const val NEXT = "next"
 
         fun from(bundle: Bundle): PlaybackStatus {
             val starts = bundle.getLongArray(SEGMENT_STARTS) ?: LongArray(0)
@@ -69,6 +77,7 @@ data class PlaybackStatus(
                     bundle.getLong(SLEEP_AT) > 0 -> Sleep.After(bundle.getInt(SLEEP_MINUTES), bundle.getLong(SLEEP_AT))
                     else -> null
                 },
+                next = bundle.getBundle(NEXT)?.let { decodeFromSavedState<Video>(it) },
             )
         }
     }

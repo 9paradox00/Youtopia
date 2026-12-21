@@ -66,7 +66,7 @@ class PlaybackService : MediaSessionService() {
         sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
             .also(player::addListener)
         scope.launch {
-            combine(playback.status, sleepTimer.sleep) { status, sleep -> status.copy(sleep = sleep) }
+            combine(playback.status, sleepTimer.sleep, queue.next) { status, sleep, next -> status.copy(sleep = sleep, next = next) }
                 .collect { session.setSessionExtras(it.toBundle()) }
         }
     }

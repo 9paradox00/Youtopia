@@ -56,11 +56,13 @@ import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
+import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.glassContent
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+
 
 /** What the player shows over the picture for a moment after a gesture. */
 @Stable
@@ -135,6 +137,7 @@ fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifie
 /**
  * Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages.
  *
+ * @param next what to offer at the end, null if there's nothing
  * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
  */
@@ -153,6 +156,7 @@ fun PlayerOverlay(
     areControlsVisible: Boolean,
     canHideControls: Boolean,
     isLiked: Boolean,
+    next: Video?,
     onControlsVisible: (Boolean) -> Unit,
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: (show: Boolean) -> Unit,
@@ -173,6 +177,14 @@ fun PlayerOverlay(
     LaunchedEffect(shownSubtitles) {
         if (isToldAboutSubtitles) hints.note(shownSubtitles?.name ?: subtitlesOff)
         isToldAboutSubtitles = false
+    }
+    // The next video is offered among them.
+    LaunchedEffect(state?.isEnded) {
+        if (state?.isEnded == true) {
+            // A playlist goes on at once.
+            delay(END_SETTLES_MS)
+            onControlsVisible(true)
+        }
     }
     LaunchedEffect(areControlsVisible, state?.isPlaying, isSeeking, canHideControls) {
         if (areControlsVisible && state?.isPlaying == true && !isSeeking && canHideControls) {
@@ -210,6 +222,7 @@ fun PlayerOverlay(
                     sizes = sizes,
                     isFullscreen = isFullscreen,
                     isLiked = isLiked,
+                    next = next,
                     onLike = onLike,
                     onSeeking = {
                         isSeeking = it
@@ -411,3 +424,4 @@ private val LeftBulge = GenericShape { size, _ ->
 private fun Modifier.cutoutPadding(isFullscreen: Boolean) = if (isFullscreen) displayCutoutPadding() else this
 
 private const val CONTROLS_TIMEOUT_MS = 3_000L
+private const val END_SETTLES_MS = 300L

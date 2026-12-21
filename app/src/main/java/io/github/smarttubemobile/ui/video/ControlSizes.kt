@@ -19,5 +19,7 @@ class ControlSizes(playerHeight: Dp) {
     val corner = lerp(36.dp, 44.dp, part)
     val bar = lerp(36.dp, 44.dp, part)
     val between = lerp(24.dp, 36.dp, part)
+    /** Of the picture of the next video, once this one is over. */
+    val nextPicture = (playerHeight * 0.26f).coerceIn(48.dp, 104.dp)
     val frameRow = (playerHeight * 0.24f).coerceIn(44.dp, 96.dp)
 }

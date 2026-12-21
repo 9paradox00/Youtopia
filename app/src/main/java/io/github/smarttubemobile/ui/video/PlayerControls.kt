@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -77,11 +79,16 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
+import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.ui.feed.Thumbnail
+import io.github.smarttubemobile.ui.glass.GlassButtonSurface
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.smoothShape
 import java.util.Locale
 import kotlin.math.roundToInt
+
 
 
 /**
@@ -99,6 +106,7 @@ fun PlayerControls(
     sizes: ControlSizes,
     isFullscreen: Boolean,
     isLiked: Boolean,
+    next: Video?,
     onSeeking: (Boolean) -> Unit,
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
@@ -137,7 +145,7 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, onLike, onSubtitles, onChat, onSettings)
+                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, next, onLike, onSubtitles, onChat, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -196,6 +204,7 @@ private fun BoxScope.UsualControls(
     state: PlayerUiState,
     sizes: ControlSizes,
     isLiked: Boolean,
+    next: Video?,
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
@@ -222,17 +231,26 @@ private fun BoxScope.UsualControls(
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
     Row(
-        modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding),
+        modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(sizes.between),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, sizes.anotherVideo, player::seekToPrevious)
+        // Of one opened by its address there may be nothing to show.
+        val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
+        // Beside the offer there's only room for what can be used.
+        if (offered == null || state.hasPrevious) {
+            AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, sizes.anotherVideo, player::seekToPrevious)
+        }
         if (state.isBuffering) {
             Box(Modifier.size(sizes.play), Alignment.Center) { PlayerSpinner() }
         } else {
             PlayPauseButton(player, state.isEnded, sizes.play)
         }
-        AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
+        if (offered != null) {
+            NextVideo(offered, sizes, player::seekToNext, Modifier.weight(1f, fill = false))
+        } else {
+            AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, sizes.anotherVideo, player::seekToNext)
+        }
     }
 }
 
@@ -252,6 +270,32 @@ private fun CornerButton(
     style = GlassStyles.Clear,
     tint = Color.White,
 )
+
+/** What to go on with, offered once the video is over. It doesn't begin by itself. */
+@Composable
+private fun NextVideo(video: Video, sizes: ControlSizes, onClick: () -> Unit, modifier: Modifier) = GlassButtonSurface(
+    onClick = onClick,
+    modifier = modifier.widthIn(max = 420.dp),
+    shape = smoothShape(24.dp),
+    style = GlassStyles.Clear,
+) {
+    Row(
+        // Clear glass alone wouldn't keep the text readable over a bright picture.
+        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumbnail(video, Modifier.height(sizes.nextPicture).aspectRatio(16f / 9), smoothShape(16.dp))
+        Column(Modifier.weight(1f, fill = false).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val style = TextStyle(color = Color.White, shadow = OverPicture.shadow)
+            Text(stringResource(R.string.next_video), style = MaterialTheme.typography.labelMedium.merge(style), maxLines = 1)
+            Text(video.title, style = MaterialTheme.typography.titleSmall.merge(style), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            (video.author ?: video.subtitle?.substringBefore(" • "))?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall.merge(style), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
 @Composable

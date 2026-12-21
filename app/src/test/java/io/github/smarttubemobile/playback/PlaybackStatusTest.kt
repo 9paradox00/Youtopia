@@ -5,6 +5,7 @@ import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.WatchPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +30,7 @@ class PlaybackStatusTest {
             PlaybackStatus(AppError.VideoUnavailable("Private video")),
             PlaybackStatus(AppError.VideoUnavailable(null)),
             PlaybackStatus(AppError.Unknown),
+            PlaybackStatus(next = Video("a", "A", author = "B", badge = "3:07", watched = WatchPosition(1, 2, 3))),
             PlaybackStatus(sleep = Sleep.After(15, 900_123)),
             PlaybackStatus(segments = segments, sleep = Sleep.AtEnd),
         ).forEach { assertEquals(it, PlaybackStatus.from(it.toBundle())) }

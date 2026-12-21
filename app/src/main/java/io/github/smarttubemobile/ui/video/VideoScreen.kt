@@ -313,6 +313,7 @@ fun VideoScreen(
                         areControlsVisible = areControlsVisible,
                         canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
                         isLiked = marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true),
+                        next = status.next,
                         onControlsVisible = { areControlsVisible = it },
                         // Otherwise it's below the picture.
                         onLike = { liked: Boolean -> viewModel.setLiked(liked) }.takeIf { fullscreen.isFullscreen && details != null },

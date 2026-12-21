@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.playback
+
 import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -10,6 +11,9 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smarttubemobile.data.Video
 import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 
 /**
@@ -22,6 +26,10 @@ import kotlin.math.abs
 @OptIn(UnstableApi::class)
 class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : ForwardingSimpleBasePlayer(player) {
     private val queue = WatchQueue()
+    private val _next = MutableStateFlow<Video?>(null)
+
+    /** What comes after the current video, null if there's nothing or it isn't known yet. */
+    val next: StateFlow<Video?> = _next.asStateFlow()
 
     init {
         val handler = Handler(player.applicationLooper)
@@ -48,6 +56,8 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
 
     override fun getState(): State {
         val state = super.getState()
+        // Asked for whenever anything has changed.
+        _next.value = queue.next
         val commands = state.availableCommands.buildUpon()
             .removeAll(*NEXT, *PREVIOUS)
             .apply { if (queue.next != null) addAll(*NEXT) }
