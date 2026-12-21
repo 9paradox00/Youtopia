@@ -280,6 +280,7 @@ private fun CornerButton(
     icon = icon,
     contentDescription = stringResource(text),
     onClick = onClick,
+    modifier = modifier,
     size = sizes.corner,
     iconSize = sizes.corner * 0.54f,
     style = GlassStyles.Clear,
