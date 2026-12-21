@@ -20,7 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.map
 
-
 /** Everything that lives as long as the app, created on first use. */
 class AppContainer(val context: Context) {
     private val core by lazy { YouTubeServiceManager.instance() }
@@ -28,7 +27,7 @@ class AppContainer(val context: Context) {
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
 
-    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, { accounts.state.value?.selected?.id }) }
+    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }) }
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val dismissed by lazy {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +31,7 @@ import org.robolectric.annotation.Config
 class YouTubeRepositoryLiveTest {
     private val repository by lazy {
         val core = YouTubeServiceManager.instance()
-        YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService)
+        YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService)
     }
 
     @Before
@@ -135,6 +136,17 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
+    fun liveStreamHasChat() {
+        val lives = await { repository.search("lofi girl live").toList() }.flatten().flatMap { it.videos }.filter { it.isLive }
+        val key = lives.take(4).firstNotNullOf { live -> await { repository.details(live.id) }.chatKey }
+        val messages = await { repository.chat(key).take(10).toList() }
+        messages.take(3).forEach(::println)
+        assertTrue(messages.all { it.text.isNotBlank() && it.author != null && it.authorPhotoUrl != null })
+        assertEquals(10, messages.distinctBy { it.id }.size)
+        assertEquals(null, await { repository.details(BIG_BUCK_BUNNY) }.chatKey)
+    }
+
+    @Test
     fun playlistGoesOnToItsEnd() {
         val first = await { repository.playlist(Playlist(PLAYLIST, "")).toList() }.flatten().single()
         val second = await { first.next!!() }!!
@@ -161,7 +173,7 @@ class YouTubeRepositoryLiveTest {
                 },
             )
         }
-        val repository = YouTubeRepository(content, core.mediaItemService, core.commentsService)
+        val repository = YouTubeRepository(content, core.mediaItemService, core.commentsService, core.liveChatService)
         val channels = await { repository.subscribedChannels() }
         assertEquals(listOf("B", "Khan Academy", "A"), channels.map { it.name })
         assertEquals(listOf(true, true, false), channels.map { it.hasNew })

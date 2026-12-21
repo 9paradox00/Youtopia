@@ -2,6 +2,7 @@ package io.github.smarttubemobile.data
 
 import com.liskovsoft.mediaserviceinterfaces.CommentsService
 import com.liskovsoft.mediaserviceinterfaces.ContentService
+import com.liskovsoft.mediaserviceinterfaces.LiveChatService
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService
 import com.liskovsoft.mediaserviceinterfaces.data.CommentItem
 import com.liskovsoft.mediaserviceinterfaces.data.FeedbackEndpoint
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +33,7 @@ class YouTubeRepository(
     private val content: ContentService,
     private val mediaItems: MediaItemService,
     private val comments: CommentsService,
+    private val chats: LiveChatService,
     private val account: () -> Int? = { null },
 ) : MarkService {
     private val detailsLock = Mutex()
@@ -168,6 +171,7 @@ class YouTubeRepository(
             related = (listOfNotNull(next) + suggested).distinctBy { it.id }
                 .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() },
             commentsKey = metadata.commentsKey,
+            chatKey = metadata.liveChatKey?.takeIf { metadata.isLive },
             channel = metadata.channelId?.let { id ->
                 Channel(
                     id = id,
@@ -280,6 +284,17 @@ class YouTubeRepository(
 
     override suspend fun toggleCommentLike(key: String) {
         comments.toggleLikeObserve(key).awaitCore()
+    }
+
+    /**
+     * The recent messages, then the new ones as they come, until cancelled.
+     *
+     * @param key from [VideoDetails.chatKey]
+     */
+    fun chat(key: String): Flow<ChatMessage> = chats.openLiveChatObserve(key).asCoreFlow().mapNotNull {
+        // There's more in a chat than messages, and of some there's nothing left: the core drops channels' own emoji.
+        val text = it.message?.trim()?.ifEmpty { null } ?: return@mapNotNull null
+        ChatMessage(it.id ?: return@mapNotNull null, it.authorName, it.authorPhoto, text)
     }
 
     /** @param key from [VideoDetails.commentsKey], [CommentPage.nextKey] or [Comment.repliesKey] */
