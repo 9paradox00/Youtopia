@@ -1,5 +1,6 @@
 package io.github.youtopia.data
 
+import androidx.annotation.Keep
 import com.liskovsoft.mediaserviceinterfaces.SignInService
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account
 import com.liskovsoft.sharedutils.helpers.Helpers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.rx2.asFlow
 import kotlinx.coroutines.withContext
@@ -39,7 +41,9 @@ class AccountRepository(private val service: SignInService, scope: CoroutineScop
     /** Null until the stored accounts are read: whatever is loaded before that would be loaded as for a guest. */
     val state: StateFlow<AccountState?> = _state.asStateFlow()
 
-    // The core holds its listeners weakly, so this one has to be kept here.
+    // The core holds its listeners weakly, so this one has to be kept here. Nothing reads it, and without the annotation
+    // R8 takes the field out of the release build.
+    @Keep
     private val listener = SignInService.OnAccountChange { refresh() }
 
     init {
@@ -57,6 +61,7 @@ class AccountRepository(private val service: SignInService, scope: CoroutineScop
     fun signIn(): Flow<String> = service.signInObserve().asFlow()
         // Here even the core's way to return nothing is a failure: there's no code.
         .catch { e -> throw AppException(e.toAppError(), e) }
+        .onCompletion { e -> if (e == null) refresh() }
         .flowOn(Dispatchers.IO)
 
     /** @param account null to go on without an account */
