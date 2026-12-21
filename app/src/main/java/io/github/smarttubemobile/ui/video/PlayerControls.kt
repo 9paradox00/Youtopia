@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +59,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +83,7 @@ import io.github.smarttubemobile.ui.glass.GlassSurface
 import java.util.Locale
 import kotlin.math.roundToInt
 
+
 /**
  * Laid over the picture: clear glass that lets the video show, over a dimming layer that keeps it readable on any
  * picture.
@@ -92,7 +98,9 @@ fun PlayerControls(
     storyboard: Storyboard?,
     sizes: ControlSizes,
     isFullscreen: Boolean,
+    isLiked: Boolean,
     onSeeking: (Boolean) -> Unit,
+    onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
@@ -129,7 +137,7 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, onSubtitles, onChat, onSettings)
+                    !seeking.isActive -> UsualControls(player, state, sizes, isLiked, onLike, onSubtitles, onChat, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -187,11 +195,20 @@ private fun BoxScope.UsualControls(
     player: Player,
     state: PlayerUiState,
     sizes: ControlSizes,
+    isLiked: Boolean,
+    onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
 ) {
     Row(Modifier.align(Alignment.TopEnd).padding(ControlsPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onLike != null) CornerButton(
+            if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+            R.string.like,
+            sizes,
+            onClick = { onLike(!isLiked) },
+            Modifier.semantics { toggleableState = ToggleableState(isLiked) },
+        )
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null
             CornerButton(
@@ -220,7 +237,13 @@ private fun BoxScope.UsualControls(
 }
 
 @Composable
-private fun CornerButton(icon: ImageVector, text: Int, sizes: ControlSizes, onClick: () -> Unit) = GlassIconButton(
+private fun CornerButton(
+    icon: ImageVector,
+    text: Int,
+    sizes: ControlSizes,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = GlassIconButton(
     icon = icon,
     contentDescription = stringResource(text),
     onClick = onClick,

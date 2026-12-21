@@ -86,6 +86,7 @@ import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.Channel
+import io.github.smarttubemobile.data.Mark
 import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
@@ -311,7 +312,10 @@ fun VideoScreen(
                         isFullscreen = fullscreen.isFullscreen,
                         areControlsVisible = areControlsVisible,
                         canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
+                        isLiked = marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true),
                         onControlsVisible = { areControlsVisible = it },
+                        // Otherwise it's below the picture.
+                        onLike = { liked: Boolean -> viewModel.setLiked(liked) }.takeIf { fullscreen.isFullscreen && details != null },
                         onSubtitles = viewModel::setShowSubtitles,
                         onChat = { isChatOpen = !isChatOpen }.takeIf { chat != null && canChatBeside },
                         onSettings = { areSettingsOpen = true },

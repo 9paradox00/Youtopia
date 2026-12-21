@@ -135,6 +135,7 @@ fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifie
 /**
  * Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages.
  *
+ * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
  */
 @OptIn(UnstableApi::class)
@@ -151,7 +152,9 @@ fun PlayerOverlay(
     isFullscreen: Boolean,
     areControlsVisible: Boolean,
     canHideControls: Boolean,
+    isLiked: Boolean,
     onControlsVisible: (Boolean) -> Unit,
+    onLike: ((Boolean) -> Unit)?,
     onSubtitles: (show: Boolean) -> Unit,
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
@@ -206,6 +209,8 @@ fun PlayerOverlay(
                     storyboard = storyboard,
                     sizes = sizes,
                     isFullscreen = isFullscreen,
+                    isLiked = isLiked,
+                    onLike = onLike,
                     onSeeking = {
                         isSeeking = it
                         // The finger may have caught the seek bar as it was fading out.
