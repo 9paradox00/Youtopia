@@ -66,20 +66,11 @@ private const val CONTENT_LAYER = 1f
 
 object GlassStyles {
     /** Diffuses what's behind it: for text and controls over anything. */
-    val Regular: GlassStyle = GlassStyle.regular.then {
-        pressed {
-            scale(0.96f)
-            lightingIntensity(1f)
-        }
-    }
+    val Regular: GlassStyle = GlassStyle.regular
 
     /** Keeps what's behind it visible, but dark enough for white icons on any picture: for controls over a video. */
     val Clear: GlassStyle = GlassStyle.clear.then {
         tint(Color.Black.copy(alpha = 0.4f))
-        pressed {
-            scale(0.94f)
-            lightingIntensity(1f)
-        }
     }
 }
 
@@ -153,6 +144,9 @@ fun AmbientBackground(modifier: Modifier = Modifier) {
 /**
  * Glass under this element's content. Only corner shapes can be glass: [smoothShape], [RoundedCornerShape] and
  * [CircleShape].
+ *
+ * @param interactionSource of what can be pressed: only then the glass gives way and lights up. Without a source Haze
+ * would take any touch for a press, and a whole panel would flash under a finger scrolling its content.
  */
 @Composable
 fun Modifier.glass(
@@ -162,8 +156,13 @@ fun Modifier.glass(
 ): Modifier {
     if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear)
     val state = LocalHazeState.current
-    val shaped = remember(style, shape) {
+    val isPressable = interactionSource != null
+    val shaped = remember(style, shape, isPressable) {
         style.then {
+            if (isPressable) pressed {
+                scale(0.95f)
+                lightingIntensity(1f)
+            }
             when (shape) {
                 is ContinuousRoundedCornerShape -> shape(shape)
                 is RoundedCornerShape -> shape(shape)

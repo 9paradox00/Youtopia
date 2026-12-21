@@ -213,7 +213,12 @@ private fun CommentRow(comment: Comment, onReplies: (() -> Unit)?, modifier: Mod
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Column(if (isLong || isExpanded) Modifier.clickable { isExpanded = !isExpanded } else Modifier) {
+            Column(
+                // The text itself answers the tap: a flash over it would only disturb the reading.
+                if (!isLong && !isExpanded) Modifier else Modifier.clickable(interactionSource = null, indication = null) {
+                    isExpanded = !isExpanded
+                },
+            ) {
                 Text(
                     comment.text,
                     style = MaterialTheme.typography.bodyMedium,
