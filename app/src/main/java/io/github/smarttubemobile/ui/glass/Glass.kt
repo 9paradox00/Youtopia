@@ -228,12 +228,15 @@ fun GlassButtonSurface(
 /**
  * What looks like [GlassButtonSurface] over the screen's background, for the many cards of a scrolling list. The
  * background is too soft for refraction to show, while real glass is rendered anew for every card in every frame.
+ *
+ * @param fillsWidth whether the content has to be as wide as the surface, should that be wider
  */
 @Composable
 fun GlassCardSurface(
     onClick: () -> Unit,
     shape: Shape,
     modifier: Modifier = Modifier,
+    fillsWidth: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -253,6 +256,7 @@ fun GlassCardSurface(
             .then(if (isPlain) Modifier.plainPanel(shape, overPicture = false) else Modifier.frostedPanel(shape))
             .clip(shape)
             .clickable(interactions, if (isPlain) LocalIndication.current else null, role = Role.Button, onClick = onClick),
+        propagateMinConstraints = fillsWidth,
         content = content,
     )
 }
@@ -268,13 +272,13 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     color: Color? = null,
     content: @Composable RowScope.() -> Unit,
-) = GlassCardSurface(onClick, CircleShape, modifier) {
+) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true) {
     Row(
         Modifier
             .then(if (color != null) Modifier.background(color) else Modifier)
             .heightIn(min = 40.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

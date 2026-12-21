@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +65,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.countWithMark
 import io.github.smarttubemobile.ui.common.Avatar
+import io.github.smarttubemobile.ui.common.FilledRows
 import io.github.smarttubemobile.ui.common.SubscribeButton
 import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.feed.VideoCard
@@ -73,7 +73,7 @@ import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.glassContent
 
-/** The title, the channel, and what can be done about the video. */
+/** The title, the channel, and what can be done about the video. All of it begins and ends where the panels below do. */
 @Composable
 fun VideoHeading(
     video: Video,
@@ -86,7 +86,7 @@ fun VideoHeading(
 ) {
     val channel = details?.channel
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        SelectionContainer(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        SelectionContainer(Modifier.padding(vertical = 4.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     video.title,
@@ -104,11 +104,7 @@ fun VideoHeading(
         if (channel != null) {
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
-        FlowRow(
-            Modifier.padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        FilledRows(gap = 8.dp, Modifier.padding(top = 4.dp, bottom = 6.dp)) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
             val context = LocalContext.current
             GlassPill({ context.share(video) }) {
@@ -129,9 +125,10 @@ private fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> U
         Row(
             Modifier
                 .weight(1f)
+                // Round on the side of the avatar, which begins where the title does.
                 .clip(CircleShape)
                 .clickable(onClickLabel = stringResource(R.string.open_channel), role = Role.Button, onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(top = 6.dp, end = 12.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
