@@ -1,5 +1,5 @@
 package io.github.smarttubemobile.ui.video
-
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.smarttubemobile.MainActivity
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.Mark
@@ -80,6 +81,7 @@ import io.github.smarttubemobile.ui.feed.VideoCard
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.glassContent
+
 
 /** The title, the channel, and what can be done about the video. All of it begins and ends where the panels below do. */
 @Composable
@@ -233,7 +235,10 @@ fun Context.share(video: Video) {
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, "https://youtu.be/${video.id}")
         .putExtra(Intent.EXTRA_TITLE, video.title)
-    startActivity(Intent.createChooser(link, null))
+    // To the app it's shared from there's no point in sending it.
+    val chooser = Intent.createChooser(link, null)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
+    startActivity(chooser)
 }
 
 /**

@@ -1,5 +1,4 @@
 package io.github.smarttubemobile.ui.account
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +54,9 @@ import io.github.smarttubemobile.ui.glass.GlassTopBar
 import io.github.smarttubemobile.ui.glass.StatusBarBlur
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.links.LinksHelp
+import io.github.smarttubemobile.ui.links.LinksRow
+
 
 @Composable
 fun AccountScreen(
@@ -69,6 +71,7 @@ fun AccountScreen(
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     var isRemoving by remember { mutableStateOf(false) }
+    var isExplainingLinks by remember { mutableStateOf(false) }
     /** Stays after the sheet is closed, for the sheet to show while it slides away. */
     var toRemove by remember { mutableStateOf<UserAccount?>(null) }
 
@@ -141,6 +144,8 @@ fun AccountScreen(
                     }
                 }
             }
+            SectionTitle(stringResource(R.string.links))
+            GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
             SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
                 SwitchRow(
@@ -157,6 +162,7 @@ fun AccountScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             navigation = { BackButton(onBack) },
         )
+        GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
         GlassSheet(isRemoving, onDismiss = { isRemoving = false }) {
             toRemove?.let { account ->
                 RemoveAccount(

@@ -1,8 +1,8 @@
 package io.github.smarttubemobile.ui.navigation
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +22,7 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.Playlist
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.YouTubeLink
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
 import io.github.smarttubemobile.ui.channel.ChannelScreen
@@ -29,6 +30,8 @@ import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.history.HistoryScreen
 import io.github.smarttubemobile.ui.home.HomeScreen
+import io.github.smarttubemobile.ui.links.LinkScreen
+import io.github.smarttubemobile.ui.links.LinkTarget
 import io.github.smarttubemobile.ui.playlists.LocalIsInFront
 import io.github.smarttubemobile.ui.playlists.PlaylistScreen
 import io.github.smarttubemobile.ui.playlists.PlaylistsScreen
@@ -37,6 +40,7 @@ import io.github.smarttubemobile.ui.shorts.ShortsScreen
 import io.github.smarttubemobile.ui.video.VideoScreen
 import io.github.smarttubemobile.ui.video.VideoViewModel
 import kotlinx.serialization.Serializable
+
 
 @Serializable
 data object HomeKey : NavKey
@@ -63,8 +67,12 @@ data class PlaylistKey(val playlist: Playlist) : NavKey
 @Serializable
 data class ChannelKey(val channel: Channel, val videoId: String) : NavKey
 
+@Serializable
+data class LinkKey(val link: YouTubeLink) : NavKey
+
+/** @param link what another app has asked to open, until it's taken */
 @Composable
-fun AppNavigation() {
+fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     val backStack = rememberNavBackStack(HomeKey)
     val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.downloads, app.accounts, saved) }
     val openedVideo by videos.video.collectAsStateWithLifecycle()
@@ -95,10 +103,33 @@ fun AppNavigation() {
         backStack.open(if (hasAccounts) AccountKey else SignInKey)
     }
 
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        onLinkTaken()
+        focus.clearFocus()
+        val current = openedVideo
+        if (link is YouTubeLink.ToVideo && link.id == current?.id) {
+            videos.reopen(link.startMs)
+        } else {
+            if (current != null) leaveVideo()
+            // One that's still being looked for isn't wanted any more.
+            if (backStack.lastOrNull() is LinkKey) backStack.pop()
+            backStack.add(LinkKey(link))
+        }
+    }
+    val openTarget = { key: LinkKey, target: LinkTarget ->
+        backStack.close(key)
+        when (target) {
+            is LinkTarget.ToVideo -> videos.open(target.video, target.startMs, target.playlist)
+            is LinkTarget.ToPlaylist -> backStack.open(PlaylistKey(target.playlist))
+            is LinkTarget.ToChannel -> openChannel(target.channel, target.videoId)
+        }
+    }
+
     Box {
         val isInFront = openedVideo == null || isMinimized
         CompositionLocalProvider(LocalIsInFront provides isInFront) {
-            Screens(backStack, openVideo, openShorts, openPlaylist, signIn, isInFront, if (isCovered) Modifier.unseen() else Modifier)
+            Screens(backStack, openVideo, openShorts, openPlaylist, openTarget, signIn, isInFront, if (isCovered) Modifier.unseen() else Modifier)
         }
         openedVideo?.let {
             when (val list = shorts) {
@@ -119,6 +150,7 @@ private fun Screens(
     openVideo: (Video) -> Unit,
     openShorts: (Video, FeedPager) -> Unit,
     openPlaylist: (Playlist, Video, FeedPager) -> Unit,
+    openTarget: (LinkKey, LinkTarget) -> Unit,
     signIn: (hasAccounts: Boolean) -> Unit,
     isInFront: Boolean,
     modifier: Modifier,
@@ -169,6 +201,9 @@ private fun Screens(
             }
             entry<ChannelKey> {
                 ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, openShorts, signIn)
+            }
+            entry<LinkKey> {
+                LinkScreen(it.link, onBack = { backStack.close(it) }, onFound = { target -> openTarget(it, target) })
             }
             entry<SignInKey> {
                 SignInScreen(onBack = { backStack.close(SignInKey) }, onSignedIn = { backStack.popToFirst() })

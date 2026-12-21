@@ -1,5 +1,4 @@
 package io.github.smarttubemobile.ui.video
-
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -19,6 +18,7 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.Comment
@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+
 
 /**
  * The open video, on its own screen or minimized over the others. The playback service plays it until it's closed, along
@@ -215,11 +216,70 @@ class VideoViewModel(
 
     private var connection: ListenableFuture<MediaController>? = null
 
+    /** Where to begin the open video, instead of where it was left. */
+    private var startMs: Long? = null
+
     init {
+        // Of one opened by its address nothing else may be known at first.
+        viewModelScope.launch {
+            details.collect { details ->
+                val video = _video.value
+                if (video != null && video.title.isBlank() && details?.video?.id == video.id) setVideo(details.video.copy(isShorts = video.isShorts))
+            }
+        }
         if (_video.value != null) connect()
     }
 
     fun open(video: Video) = open(video, shortsOf(video))
+
+    /**
+     * Plays the video an address leads to.
+     *
+     * @param startMs where to begin, null to go on where it was left
+     * @param playlist what to go on with, once it's found there
+     */
+    fun open(video: Video, startMs: Long?, playlist: Playlist?) {
+        open(video, shortsOf(video), startMs = startMs)
+        if (playlist != null && !video.isShorts) playlistJob = viewModelScope.launch { goOnWith(playlist, video.id) }
+    }
+
+    /** Shows the open video large again. @param startMs where to go on, null to leave it where it is */
+    fun reopen(startMs: Long?) {
+        setMinimized(false)
+        if (startMs != null) _player.value?.run {
+            seekTo(startMs)
+            play()
+        }
+    }
+
+    private suspend fun goOnWith(playlist: Playlist, videoId: String) {
+        val controller = _player.filterNotNull().first()
+        val pager = FeedPager(viewModelScope, continuesShorts = true)
+        pager.load { youTube.playlist(playlist) }
+        repeat(PLAYLIST_PAGES_TO_SEARCH) {
+            val state = pager.state.first { it.status != FeedStatus.Loading && it.status != FeedStatus.LoadingMore }
+            if (state.videos().any { it.id == videoId }) {
+                val title = playlist.title.ifEmpty { playlistTitle(playlist.id) }
+                // Another one may have been opened from the notification.
+                if (_video.value?.id != videoId) return
+                val list = PlayingList(playlist.copy(title = title), pager)
+                _playlist.value = list
+                play(controller)
+                follow(list)
+            }
+            if (state.status != FeedStatus.HasMore) return
+            pager.loadMore()
+        }
+    }
+
+    private suspend fun playlistTitle(id: String): String = try {
+        youTube.playlistTitle(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "No title of a playlist: ${e.safeDescription}")
+        null
+    } ?: context.getString(R.string.playlist)
 
     /** @param feed what to go through from this one on, which goes on as its end comes near */
     fun openShorts(video: Video, feed: FeedPager) {
@@ -247,7 +307,8 @@ class VideoViewModel(
         _player.value?.let(::play)
     }
 
-    private fun open(video: Video, shorts: List<Video>?, playlist: PlayingList? = null) {
+    private fun open(video: Video, shorts: List<Video>?, playlist: PlayingList? = null, startMs: Long? = null) {
+        this.startMs = startMs
         setShorts(shorts)
         setPlaylist(playlist)
         setVideo(video)
@@ -444,6 +505,9 @@ class VideoViewModel(
         // They're so short that one often wants to see them again.
         controller.repeatMode = if (shorts != null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         val isPlaying = controller.currentMediaItem?.mediaId == video.id
+        val start = startMs
+        startMs = null
+        if (isPlaying && start != null) controller.seekTo(start)
         val list = _playlist.value?.videos
         if (list != null) {
             // The one that's playing already goes on from where it is, now as a part of the list.
@@ -460,9 +524,9 @@ class VideoViewModel(
             // The ones around it are for the buttons out of the app.
             val from = maxOf(0, index - SHORTS_AROUND)
             val around = shorts.subList(from, minOf(shorts.size, index + SHORTS_AROUND + 1))
-            controller.setMediaItems(around.map(VideoItems::create), index - from, C.TIME_UNSET)
+            controller.setMediaItems(around.map(VideoItems::create), index - from, start ?: C.TIME_UNSET)
         } else {
-            controller.setMediaItem(VideoItems.create(video))
+            controller.setMediaItem(VideoItems.create(video), start ?: C.TIME_UNSET)
         }
         controller.prepare()
         controller.play()
@@ -506,5 +570,8 @@ class VideoViewModel(
         const val SHORTS_AHEAD = 6
         const val SHORTS_AROUND = 10
         const val PLAYLIST_AHEAD = 5
+
+        /** How far to look in a playlist for the video its address begins with. */
+        const val PLAYLIST_PAGES_TO_SEARCH = 20
     }
 }

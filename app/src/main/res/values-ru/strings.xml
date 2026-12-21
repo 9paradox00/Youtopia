@@ -147,4 +147,19 @@
     <string name="up_next">Далее: %1$s</string>
     <string name="open_playlist">Показать плейлист</string>
     <string name="video_actions">Что сделать с видео</string>
+
+    <string name="links">Ссылки</string>
+    <string name="open_links">Открывать ссылки на YouTube</string>
+    <string name="open_links_on">Включено: из других приложений они открываются здесь</string>
+    <string name="open_links_partly">Включено не для всех адресов YouTube</string>
+    <string name="open_links_off">Выключено: нажмите, чтобы включить</string>
+    <string name="links_help">Android не даёт приложению взять чужие ссылки самому, это можете разрешить только вы.</string>
+    <string name="links_step_youtube">Сначала отберите ссылки у приложения YouTube: выберите «В браузере» или выключите поддерживаемые ссылки. Пока они у него, другому их не отдать.</string>
+    <string name="links_step_here">Теперь отдайте их этому приложению: выберите «В приложении», нажмите «Добавить ссылку» и отметьте все адреса.</string>
+    <string name="links_open_youtube">Настройки YouTube</string>
+    <string name="links_open_here">Настройки этого приложения</string>
+    <string name="links_share_hint">Можно и без этого: в другом приложении нажмите «Поделиться» и выберите %1$s.</string>
+    <string name="link_not_supported">Это не ссылка на видео, канал или плейлист YouTube</string>
+    <string name="channel_not_found">Не удалось открыть канал. Возможно, его больше нет или на нём нет видео.</string>
+    <string name="playlist">Плейлист</string>
 </resources>

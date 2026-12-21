@@ -149,4 +149,19 @@
     <string name="up_next">Next: %1$s</string>
     <string name="open_playlist">Show the playlist</string>
     <string name="video_actions">What to do with the video</string>
+
+    <string name="links">Links</string>
+    <string name="open_links">Open links to YouTube</string>
+    <string name="open_links_on">On: from other apps they open here</string>
+    <string name="open_links_partly">Not on for all of YouTube\'s addresses</string>
+    <string name="open_links_off">Off: tap to turn on</string>
+    <string name="links_help">Android doesn\'t let an app take another site\'s links by itself, only you can allow it.</string>
+    <string name="links_step_youtube">First take the links from the YouTube app: choose “In your browser”, or turn supported links off. As long as they are its own, no other app can have them.</string>
+    <string name="links_step_here">Now give them to this app: choose “In the app”, tap “Add link” and tick all the addresses.</string>
+    <string name="links_open_youtube">Settings of YouTube</string>
+    <string name="links_open_here">Settings of this app</string>
+    <string name="links_share_hint">It works without this, too: tap Share in the other app and choose %1$s.</string>
+    <string name="link_not_supported">This isn\'t a link to a video, a channel or a playlist on YouTube</string>
+    <string name="channel_not_found">Couldn\'t open the channel. It may be gone, or have no videos.</string>
+    <string name="playlist">Playlist</string>
 </resources>
