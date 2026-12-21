@@ -71,6 +71,7 @@ data class Channel(
  * @property isLiked by the user
  * @property related what YouTube suggests to watch after it, the best first
  * @property commentsKey what to ask for the comments with, null if there are none to ask for
+ * @property video the video itself, for when only its id was known. Null if YouTube doesn't have it.
  */
 class VideoDetails(
     val description: String? = null,
@@ -80,6 +81,7 @@ class VideoDetails(
     val channel: Channel? = null,
     val likes: String? = null,
     val isLiked: Boolean = false,
+    val video: Video? = null,
 )
 
 /**

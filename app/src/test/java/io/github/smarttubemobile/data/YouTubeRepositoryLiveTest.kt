@@ -116,6 +116,20 @@ class YouTubeRepositoryLiveTest {
         assertTrue(first.videos.all { it.thumbnailUrl != null && it.title.isNotBlank() })
     }
 
+    @Test
+    fun whatAddressesLeadToIsFound() {
+        val video = await { repository.details(BIG_BUCK_BUNNY) }.video!!
+        println(video)
+        assertTrue(video.title.startsWith("Big Buck Bunny") && video.author != null && video.badge != null)
+        for (name in listOf("@@khanacademy", "@khanacademy", KHAN_ACADEMY)) {
+            val (channel, videoId) = await { repository.findChannel(name) }!!
+            println("$name: $channel, $videoId")
+            assertEquals(KHAN_ACADEMY, channel.id)
+        }
+        assertEquals(null, await { repository.findChannel("@@nosuchchannel98765x") })
+        assertEquals("Multivariable calculus", await { repository.playlistTitle(PLAYLIST) })
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun <T> await(block: suspend () -> T): T {
         val result = CoroutineScope(Dispatchers.IO).async { block() }
@@ -130,6 +144,7 @@ class YouTubeRepositoryLiveTest {
     }
 
     private companion object {
+        const val KHAN_ACADEMY = "UC4a-Gbdw7vOaccHmFo40b9g"
         const val BIG_BUCK_BUNNY = "aqz-KE-bpKQ"
         /** "Multivariable calculus" by Khan Academy. */
         const val PLAYLIST = "PLSQl0a2vh4HC5feHa6Rc5c0wbRTx56nF7"

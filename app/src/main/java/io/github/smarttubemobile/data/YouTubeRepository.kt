@@ -9,15 +9,16 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Feeds, search and what else there is to know about a video, from the core.
@@ -157,6 +158,17 @@ class YouTubeRepository(
             },
             likes = metadata.likeCount?.takeIf { it.isNotBlank() && it != "0" },
             isLiked = metadata.isLiked,
+            video = metadata.title?.takeIf { it.isNotBlank() }?.let { title ->
+                Video(
+                    id = videoId,
+                    title = title,
+                    author = metadata.author?.takeIf { it.isNotBlank() },
+                    subtitle = metadata.secondTitle?.toString()?.takeIf { it.isNotBlank() },
+                    thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                    badge = metadata.badgeText?.takeIf { it.isNotBlank() },
+                    isLive = metadata.isLive,
+                )
+            },
         )
     }
 
@@ -178,6 +190,29 @@ class YouTubeRepository(
     fun channel(id: String): Flow<List<FeedGroup>> = content.getChannelObserve(id).asCoreFlow()
         .take(CHANNEL_PAGES)
         .map { groups -> groups.mapNotNull { it?.toFeedGroup() } }
+
+    /**
+     * The channel an address leads to, along with a video of it. Null if there's none, or if it has no videos: the core
+     * tells of a channel only along with a video.
+     *
+     * @param name the channel's id, or "@" and what follows youtube.com/ in its address
+     */
+    suspend fun findChannel(name: String): Pair<Channel, String>? {
+        val videos = channel(name).firstOrNull().orEmpty().flatMap { it.videos }
+        val isId = !name.startsWith("@")
+        // A video made together with others may be told of as theirs.
+        val found = ArrayList<Pair<Channel, String>>()
+        for (video in videos.take(CHANNEL_VIDEOS)) {
+            val channel = details(video.id).channel ?: continue
+            if (if (isId) channel.id == name else found.any { it.first.id == channel.id }) return channel to video.id
+            found += channel to video.id
+        }
+        return found.firstOrNull()?.takeIf { !isId }
+    }
+
+    /** Null if YouTube doesn't tell. */
+    suspend fun playlistTitle(id: String): String? =
+        mediaItems.getMetadataObserve(null, id, 0, null).awaitCore()?.playlistInfo?.title?.takeIf { it.isNotBlank() }
 
     override suspend fun marks(videoId: String): VideoMarks? =
         mediaItems.getMetadataObserve(videoId).awaitCore()?.let { VideoMarks(it.isLiked, it.isSubscribed) }
@@ -305,6 +340,7 @@ class YouTubeRepository(
     private companion object {
         const val HOME_VIDEOS = 60
         const val CHANNEL_PAGES = 3
+        const val CHANNEL_VIDEOS = 3
         const val PLAYLIST_PAGES = 10
         val DETAILS_RETRY_PAUSES = listOf(1.seconds, 3.seconds, 6.seconds)
 
