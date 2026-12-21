@@ -18,6 +18,7 @@ import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.StreamSource
+import io.github.smarttubemobile.playback.phoneLanguages
 import io.github.smarttubemobile.data.safeDescription
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -61,8 +62,10 @@ class VideoDownloader(
     private fun downloadStreams(listener: Downloader.ProgressListener?) {
         val source = runBlocking { streams.streams(videoId, toKeep = true) }.source
         val marked = runBlocking { loadSegments() }
+        val keys = StreamCacheKeys(videoId)
         val kept: KeptStreams
         val pieces: List<Piece>
+        val subtitlePieces: List<Piece>
         when (source) {
             is StreamSource.DashManifest -> {
                 val manifest = parseManifest(source.xml)
@@ -70,23 +73,28 @@ class VideoDownloader(
                 val choice = choices.firstOrNull { it.quality.lines <= info.lines } ?: choices.lastOrNull()
                     ?: throw AppException(AppError.VideoUnavailable(null))
                 Log.d(TAG, "Downloading ${choice.quality.label}: ${choice.tracks.map { it.format.codecs }}")
+                val subtitles = manifest.subtitlesToKeep(source.subtitles, phoneLanguages())
+                    .map { (known, track) -> Triple(known, track, filePieces(known.url.toUri())) }
+                    .filter { (_, _, pieces) -> downloadSubtitles(pieces, keys) }
+                subtitlePieces = subtitles.flatMap { it.third }
                 kept = KeptStreams(
                     manifest = source.xml.decodeToString(),
-                    tracks = choice.tracks.map { listOf(it.key.periodIndex, it.key.groupIndex, it.key.streamIndex) },
+                    tracks = (choice.tracks + subtitles.map { it.second }).map { listOf(it.key.periodIndex, it.key.groupIndex, it.key.streamIndex) },
                     segments = marked,
+                    subtitles = subtitles.map { it.first },
                 )
                 pieces = choice.tracks.flatMap { it.representation.pieces(manifest.getPeriodDurationUs(0)) }
             }
             is StreamSource.Progressive -> {
                 kept = KeptStreams(url = source.url, segments = marked)
                 pieces = filePieces(source.url.toUri())
+                subtitlePieces = emptyList()
             }
             else -> throw AppException(AppError.VideoUnavailable(null))
         }
 
-        val keys = StreamCacheKeys(videoId)
         // Left of other streams, if YouTube has replaced them since.
-        val wanted = pieces.map { keys.buildCacheKey(it.spec) }.toSet()
+        val wanted = (pieces + subtitlePieces).map { keys.buildCacheKey(it.spec) }.toSet()
         files.keys(videoId).filterNot { it in wanted }.forEach(files.cache::removeResource)
         files.writeStreams(videoId, kept)
         saveThumbnail()
@@ -94,11 +102,7 @@ class VideoDownloader(
     }
 
     private fun downloadPieces(pieces: List<Piece>, keys: StreamCacheKeys, listener: Downloader.ProgressListener?) {
-        val source = CacheDataSource.Factory()
-            .setCache(files.cache)
-            .setCacheKeyFactory(keys)
-            .setUpstreamDataSourceFactory(http)
-            .createDataSourceForDownloading()
+        val source = cachingSource(keys)
         val total = pieces.map { it.bytes ?: 0 }.takeIf { 0L !in it }?.sum()
         var done = 0L
         pieces.forEachIndexed { index, piece ->
@@ -115,6 +119,22 @@ class VideoDownloader(
             writer.cache()
             done += piece.bytes ?: files.cache.getCachedBytes(keys.buildCacheKey(piece.spec), 0, C.LENGTH_UNSET.toLong())
         }
+    }
+
+    private fun cachingSource(keys: StreamCacheKeys) = CacheDataSource.Factory()
+        .setCache(files.cache)
+        .setCacheKeyFactory(keys)
+        .setUpstreamDataSourceFactory(http)
+        .createDataSourceForDownloading()
+
+    /** False if YouTube doesn't give them: the video is worth keeping without them. */
+    private fun downloadSubtitles(pieces: List<Piece>, keys: StreamCacheKeys): Boolean = try {
+        val source = cachingSource(keys)
+        if (!isCanceled) pieces.forEach { CacheWriter(source, it.spec, null, null).cache() }
+        !isCanceled
+    } catch (e: HttpDataSource.InvalidResponseCodeException) {
+        Log.w(TAG, "No subtitles: HTTP status ${e.responseCode}")
+        false
     }
 
     private suspend fun loadSegments(): List<SkipSegment> = try {

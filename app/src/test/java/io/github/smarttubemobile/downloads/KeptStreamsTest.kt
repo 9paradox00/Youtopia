@@ -35,6 +35,17 @@ class KeptStreamsTest {
     }
 
     @Test
+    fun subtitlesAreToldApartByWhatTheyAre() {
+        fun key(query: String) = StreamCacheKeys("video").buildCacheKey(DataSpec("https://a.example/api/timedtext?$query".toUri()))
+        val first = key("v=video&expire=1&kind=asr&lang=en&fmt=vtt")
+
+        assertEquals(first, key("v=video&expire=2&signature=z&kind=asr&lang=en&fmt=vtt"))
+        assertNotEquals(first, key("lang=en&fmt=vtt"))
+        assertNotEquals(first, key("kind=asr&lang=en&fmt=vtt&tlang=ru"))
+        assertNotEquals(first, key("kind=asr&lang=de&fmt=vtt"))
+    }
+
+    @Test
     fun eachQualityIsOfferedOnceWithTheOriginalSound() {
         val choices = parseManifest(MANIFEST.toByteArray()).choices(anything)
 

@@ -14,8 +14,12 @@ import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.dash.manifest.Representation
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.SubtitleTrack
+import io.github.smarttubemobile.data.Subtitles
+import io.github.smarttubemobile.data.choose
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.playback.qualityLines
+import io.github.smarttubemobile.playback.withSubtitles
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -31,11 +35,14 @@ class KeptStreams(
     val tracks: List<List<Int>> = emptyList(),
     val url: String? = null,
     val segments: List<SkipSegment> = emptyList(),
+    /** Those that are downloaded. */
+    val subtitles: List<SubtitleTrack> = emptyList(),
 ) {
     /** Only with what is downloaded. */
     @OptIn(UnstableApi::class)
     fun dashManifest(): DashManifest? = manifest?.let {
         parseManifest(it.encodeToByteArray()).copy(tracks.map { (period, group, track) -> StreamKey(period, group, track) })
+            .withSubtitles(subtitles)
     }
 }
 
@@ -54,8 +61,16 @@ class StreamCacheKeys(private val videoId: String) : CacheKeyFactory {
         /** All that belongs to a video starts with this. */
         fun prefix(videoId: String) = "$videoId/"
 
-        // The format, when it was made (YouTube makes some anew), which of the sounds it is, the number of the part.
-        private fun key(uri: Uri) = listOf("itag", "lmt", "xtags", "sq").joinToString("/") { uri.streamParameter(it).orEmpty() }
+        private const val SUBTITLES = "timedtext"
+
+        /** The language, whether they're automatic, what they're called, whose sound they follow, what they're translated into. */
+        private val OF_SUBTITLES = listOf("lang", "kind", "name", "variant", "tlang", "fmt")
+
+        /** The format, when it was made (YouTube makes some anew), which of the sounds it is, the number of the part. */
+        private val OF_STREAM = listOf("itag", "lmt", "xtags", "sq")
+
+        private fun key(uri: Uri) = (if (uri.lastPathSegment == SUBTITLES) OF_SUBTITLES else OF_STREAM)
+            .joinToString("/") { uri.streamParameter(it).orEmpty() }
     }
 }
 
@@ -128,6 +143,24 @@ fun DashManifest.choices(playability: (Format) -> Int?): List<StreamChoice> {
 /** @property bytes null until it's downloaded, if YouTube doesn't tell */
 class Piece(val spec: DataSpec, val bytes: Long?)
 
+/**
+ * Which subtitles are worth keeping: what one would see by default, and the video's own if there aren't too many.
+ *
+ * @param languages the user's
+ */
+@UnstableApi
+fun DashManifest.subtitlesToKeep(known: List<SubtitleTrack>, languages: List<String>): List<Pair<SubtitleTrack, Track>> {
+    val shown = known.map { it.subtitles }.choose(languages)
+    val own = known.filter { it.subtitles.kind == Subtitles.Kind.Author || it.subtitles.kind == Subtitles.Kind.Automatic }
+        .sortedByDescending { it.subtitles.isOriginal }
+    val wanted = (known.filter { it.subtitles == shown } + own).distinct().take(MAX_SUBTITLES)
+    val tracks = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
+        if (set.type != C.TRACK_TYPE_TEXT) emptyList()
+        else set.representations.mapIndexed { track, representation -> Track(StreamKey(0, group, track), representation) }
+    }.associateBy { it.representation.baseUrls.firstOrNull()?.url }
+    return wanted.mapNotNull { known -> tracks[known.url]?.let { known to it } }
+}
+
 /** What to ask YouTube for: a large file is given out faster in pieces. */
 @OptIn(UnstableApi::class)
 internal fun Representation.pieces(periodDurationUs: Long): List<Piece> {
@@ -149,5 +182,6 @@ internal fun filePieces(uri: Uri): List<Piece> {
     }
 }
 
+private const val MAX_SUBTITLES = 10
 private const val MAX_SOUND_BITRATE = 200_000
 private const val PIECE_BYTES = 10L * 1024 * 1024
