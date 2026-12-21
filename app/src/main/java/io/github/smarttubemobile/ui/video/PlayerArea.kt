@@ -132,7 +132,11 @@ fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifie
     }
 }
 
-/** Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages. */
+/**
+ * Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages.
+ *
+ * @param onChat shows the chat beside the picture or hides it, null if there's none
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun PlayerOverlay(
@@ -149,6 +153,7 @@ fun PlayerOverlay(
     canHideControls: Boolean,
     onControlsVisible: (Boolean) -> Unit,
     onSubtitles: (show: Boolean) -> Unit,
+    onChat: (() -> Unit)?,
     onSettings: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
     onMinimize: () -> Unit,
@@ -210,6 +215,7 @@ fun PlayerOverlay(
                         isToldAboutSubtitles = true
                         onSubtitles(state.shownSubtitles == null)
                     },
+                    onChat = onChat,
                     onSettings = onSettings,
                     onFullscreen = { onFullscreen(!isFullscreen) },
                     modifier = Modifier.cutoutPadding(isFullscreen),

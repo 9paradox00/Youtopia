@@ -182,4 +182,8 @@
     <string name="sleep_left">Осталось %1$d мин</string>
     <string name="slept">Таймер сна остановил видео</string>
     <string name="sleep_more">Ещё %1$d мин</string>
+
+    <string name="live_chat">Чат</string>
+    <string name="chat_empty">Здесь появятся сообщения из чата</string>
+    <string name="to_new_messages">К новым сообщениям</string>
 </resources>

@@ -33,6 +33,7 @@ import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
+import io.github.smarttubemobile.data.isOnline
 import io.github.smarttubemobile.data.safeDescription
 import io.github.smarttubemobile.downloads.DownloadOption
 import io.github.smarttubemobile.downloads.DownloadRepository
@@ -147,6 +148,13 @@ class VideoViewModel(
         .map { it?.commentsKey }
         .distinctUntilChanged()
         .map { key -> key?.let(::commentsPager) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Null if there's none, or until it's known. */
+    val chat: StateFlow<LiveChat?> = details
+        .map { it?.chatKey }
+        .distinctUntilChanged()
+        .map { key -> key?.let { LiveChat(viewModelScope, context.isOnline()) { youTube.chat(it) } } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Those left since the details were loaded. */

@@ -145,6 +145,11 @@ fun VideoScreen(
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val areCommentsShown = areCommentsOpen && comments != null
+    var isChatOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    val chat by viewModel.chat.collectAsStateWithLifecycle()
+    val isChatShown = isChatOpen && chat != null
+    // Held upright, a window has no room beside the picture.
+    val canChatBeside = fullscreen.isFullscreen && !isInPictureInPicture && windowRoom().run { width > height * 1.2f }
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     var isPlaylistOpen by rememberSaveable(playlist?.playlist?.id) { mutableStateOf(false) }
     val isPlaylistShown = isPlaylistOpen && playlist != null
@@ -207,7 +212,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown && !isChatShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -259,6 +264,7 @@ fun VideoScreen(
                                 details, comments, { areCommentsOpen = true }, onVideoClick, infoState,
                                 heading = heading,
                                 playlist = playlist?.let { list -> { modifier -> PlaylistCard(list, video, { isPlaylistOpen = true }, modifier) } },
+                                chat = chat?.let { chat -> { modifier -> LiveChatCard(chat, { isChatOpen = true }, modifier) } },
                             )
                         }
                         PlaylistPanel(
@@ -268,6 +274,12 @@ fun VideoScreen(
                             handlesBack = !isMinimized && !fillsWindow,
                             onVideoClick = viewModel::showInPlaylist,
                             onDismiss = { isPlaylistOpen = false },
+                        )
+                        LiveChatPanel(
+                            visible = isChatShown && !isMinimized,
+                            chat = chat,
+                            handlesBack = !fillsWindow,
+                            onDismiss = { isChatOpen = false },
                         )
                         CommentsPanel(
                             visible = areCommentsShown,
@@ -285,6 +297,7 @@ fun VideoScreen(
                         )
                     }
                 },
+                beside = chat?.takeIf { isChatOpen && canChatBeside }?.let { chat -> { LiveChatBeside(chat, onDismiss = { isChatOpen = false }) } },
                 overlay = {
                     if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
                         player = player,
@@ -300,6 +313,7 @@ fun VideoScreen(
                         canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
                         onControlsVisible = { areControlsVisible = it },
                         onSubtitles = viewModel::setShowSubtitles,
+                        onChat = { isChatOpen = !isChatOpen }.takeIf { chat != null && canChatBeside },
                         onSettings = { areSettingsOpen = true },
                         onFullscreen = fullscreen.set,
                         onMinimize = { viewModel.setMinimized(true) },
@@ -488,6 +502,8 @@ fun PlayerError(error: AppError, onRetry: () -> Unit) {
  * The player over what's told about the video, or beside it if there's room for two panes. The picture stays at the same
  * place in the tree whatever the layout, or else its surface would be made anew. On the way to the small window it's
  * only drawn smaller, since measuring it anew in every frame would be slow.
+ *
+ * @param beside what takes a part of the window when the player fills it
  */
 @Composable
 private fun VideoLayout(
@@ -496,6 +512,7 @@ private fun VideoLayout(
     picture: @Composable () -> Unit,
     heading: @Composable () -> Unit,
     info: @Composable (heading: (@Composable () -> Unit)?) -> Unit,
+    beside: (@Composable () -> Unit)?,
     overlay: @Composable () -> Unit,
     mini: @Composable () -> Unit,
 ) {
@@ -512,13 +529,16 @@ private fun VideoLayout(
             { Box { picture() } },
             { Box { overlay() } },
             { Box { mini() } },
+            { if (fillsWindow && beside != null) Box { beside() } },
         ),
         modifier = Modifier.fillMaxSize(),
-    ) { (panes, sidePanes, pictures, overlays, minis), constraints ->
+    ) { measurables, constraints ->
+        val (panes, sidePanes, pictures, overlays, minis) = measurables
         val window = IntSize(constraints.maxWidth, constraints.maxHeight)
         val left = if (fillsWindow) 0 else insets.getLeft(this, layoutDirection)
         val top = if (fillsWindow) 0 else insets.getTop(this)
-        val width = window.width - left - if (fillsWindow) 0 else insets.getRight(this, layoutDirection)
+        val besideWidth = if (fillsWindow && beside != null) minOf(window.width * 0.36f, MaxBesideWidth.toPx()).roundToInt() else 0
+        val width = window.width - left - if (fillsWindow) besideWidth else insets.getRight(this, layoutDirection)
         val height = window.height - top
         val gap = 8.dp.roundToPx()
 
@@ -544,6 +564,7 @@ private fun VideoLayout(
         val pane = panes.singleOrNull()?.measure(Constraints.fixed(paneWidth, (window.height - under).coerceAtLeast(0)))
         val sideX = playerWidth + gap
         val sidePane = sidePanes.singleOrNull()?.measure(Constraints.fixed((width - sideX).coerceAtLeast(0), height))
+        val besidePane = measurables[5].singleOrNull()?.measure(Constraints.fixed(besideWidth, window.height))
         val pictureOnly = pictures.single().measure(Constraints.fixed(playerSize.width, playerSize.height))
         val over = overlays.single().measure(Constraints.fixed(playerSize.width, playerSize.height))
         val miniRect = place.mini.rect
@@ -556,6 +577,7 @@ private fun VideoLayout(
             }
             pane?.placeWithLayer(if (hasTwoPanes) left else left + (width - paneWidth) / 2, under, layerBlock = leaving)
             sidePane?.placeWithLayer(left + sideX, top, layerBlock = leaving)
+            besidePane?.place(width, 0)
             pictureOnly.placeWithLayer(0, 0) {
                 val rect = place.rect
                 val scale = if (playerSize.width > 0) rect.width / playerSize.width else 1f
@@ -582,6 +604,7 @@ private fun VideoLayout(
 }
 
 private val MaxPaneWidth = 1050.dp
+private val MaxBesideWidth = 420.dp
 
 /** Shows what has been skipped, with a way back to it. */
 @Composable

@@ -94,6 +94,7 @@ fun PlayerControls(
     isFullscreen: Boolean,
     onSeeking: (Boolean) -> Unit,
     onSubtitles: () -> Unit,
+    onChat: (() -> Unit)?,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -128,7 +129,7 @@ fun PlayerControls(
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
-                    !seeking.isActive -> UsualControls(player, state, sizes, onSubtitles, onSettings)
+                    !seeking.isActive -> UsualControls(player, state, sizes, onSubtitles, onChat, onSettings)
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
@@ -182,7 +183,14 @@ fun PlayerControls(
 }
 
 @Composable
-private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: ControlSizes, onSubtitles: () -> Unit, onSettings: () -> Unit) {
+private fun BoxScope.UsualControls(
+    player: Player,
+    state: PlayerUiState,
+    sizes: ControlSizes,
+    onSubtitles: () -> Unit,
+    onChat: (() -> Unit)?,
+    onSettings: () -> Unit,
+) {
     Row(Modifier.align(Alignment.TopEnd).padding(ControlsPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null
@@ -193,6 +201,7 @@ private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, sizes: 
                 onSubtitles,
             )
         }
+        if (onChat != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_comment), R.string.live_chat, sizes, onChat)
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
     Row(

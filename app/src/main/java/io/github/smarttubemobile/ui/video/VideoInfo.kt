@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.ui.video
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -81,7 +82,6 @@ import io.github.smarttubemobile.ui.feed.VideoCard
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.glassContent
-
 
 /** The title, the channel, and what can be done about the video. All of it begins and ends where the panels below do. */
 @Composable
@@ -258,6 +258,7 @@ fun VideoInfo(
     modifier: Modifier = Modifier,
     heading: (@Composable () -> Unit)? = null,
     playlist: (@Composable (Modifier) -> Unit)? = null,
+    chat: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val fullWidth: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -276,6 +277,7 @@ fun VideoInfo(
         ) {
             heading?.let { item(key = "heading", span = fullWidth) { it() } }
             playlist?.let { item(key = "playlist", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
+            chat?.let { item(key = "chat", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
             if (details == null) {
                 item(key = "loading", span = fullWidth) {
                     Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }

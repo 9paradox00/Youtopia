@@ -184,4 +184,8 @@
     <string name="sleep_left">%1$d min left</string>
     <string name="slept">The sleep timer has stopped the video</string>
     <string name="sleep_more">%1$d more min</string>
+
+    <string name="live_chat">Live chat</string>
+    <string name="chat_empty">Chat messages will appear here</string>
+    <string name="to_new_messages">To new messages</string>
 </resources>
