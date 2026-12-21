@@ -106,6 +106,16 @@ class YouTubeRepositoryLiveTest {
         assertTrue(await { sections.first { it.next != null }.next!!() }!!.videos.isNotEmpty())
     }
 
+    @Test
+    fun playlistGoesOnToItsEnd() {
+        val first = await { repository.playlist(Playlist(PLAYLIST, "")).toList() }.flatten().single()
+        val second = await { first.next!!() }!!
+        (first.videos.take(2) + second.videos.take(2)).forEach(::println)
+        assertTrue(first.videos.size > 5)
+        assertTrue((second.videos.map { it.id } - first.videos.map { it.id }.toSet()).size > 5)
+        assertTrue(first.videos.all { it.thumbnailUrl != null && it.title.isNotBlank() })
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun <T> await(block: suspend () -> T): T {
         val result = CoroutineScope(Dispatchers.IO).async { block() }
@@ -121,6 +131,8 @@ class YouTubeRepositoryLiveTest {
 
     private companion object {
         const val BIG_BUCK_BUNNY = "aqz-KE-bpKQ"
+        /** "Multivariable calculus" by Khan Academy. */
+        const val PLAYLIST = "PLSQl0a2vh4HC5feHa6Rc5c0wbRTx56nF7"
         /** Let's build GPT, by Andrej Karpathy. */
         const val WITH_CHAPTERS = "kCc8FmEb1nY"
     }

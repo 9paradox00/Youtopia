@@ -64,6 +64,46 @@ class YouTubeRepository(
         emit(listOfNotNull(content.historyObserve.awaitCore()?.toFeedGroup(title = null)))
     }
 
+    /** The account's own and those it has saved. All of them come at once, or page by page if there are many. */
+    fun playlists(): Flow<List<Playlist>> = flow {
+        var group = content.playlistsObserve.awaitCore()
+        var all = emptyList<Playlist>()
+        for (page in 1..PLAYLIST_PAGES) {
+            val more = group?.mediaItems.orEmpty().mapNotNull { it?.toPlaylist() }
+            all = (all + more).distinctBy { it.id }
+            emit(all)
+            if (more.isEmpty() || group?.nextPageKey == null) break
+            group = content.continueGroupObserve(group).awaitCore()
+        }
+    }
+
+    /** The videos in their order. */
+    fun playlist(playlist: Playlist): Flow<List<FeedGroup>> {
+        // The core opens it the way it opens a channel.
+        val item = YouTubeMediaItem().also {
+            it.channelId = playlist.browseId
+            it.params = playlist.params
+        }
+        return content.getChannelObserve(item).asCoreFlow()
+            .map { groups -> groups.mapNotNull { it?.toFeedGroup(title = null) } }
+    }
+
+    override suspend fun playlistsFor(videoId: String): List<PlaylistMark>? =
+        mediaItems.getPlaylistsInfoObserve(videoId).awaitCore()?.mapNotNull { info ->
+            PlaylistMark(info?.playlistId ?: return@mapNotNull null, info.title.orEmpty(), info.isSelected)
+        }
+
+    override suspend fun setInPlaylist(playlistId: String, video: Video, isIn: Boolean) {
+        (
+            if (isIn) mediaItems.addToPlaylistObserve(playlistId, video.toMediaItem())
+            else mediaItems.removeFromPlaylistObserve(playlistId, video.id)
+        ).awaitCore()
+    }
+
+    override suspend fun createPlaylist(title: String, video: Video) {
+        mediaItems.createPlaylistObserve(playlistTitle(title), video.toMediaItem()).awaitCore()
+    }
+
     /** Puts the video into the account's history, or changes how far it's been watched. */
     suspend fun tellWatched(videoId: String, positionMs: Long) {
         // For the core zero means watched to the end.
@@ -204,6 +244,28 @@ class YouTubeRepository(
         next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title) } },
     )
 
+    private fun MediaItem.toPlaylist(): Playlist? {
+        if (videoId != null) return null
+        val browseId = channelId ?: playlistId?.let { "VL$it" } ?: return null
+        return Playlist(
+            id = playlistId ?: browseId.removePrefix("VL"),
+            title = title?.takeIf { it.isNotBlank() } ?: return null,
+            browseId = browseId,
+            params = params,
+            thumbnailUrl = cardImageUrl,
+            note = badgeText?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    /** The core remembers what it's told here, and has less to ask YouTube for. */
+    private fun Video.toMediaItem(): MediaItem = YouTubeMediaItem().also {
+        it.videoId = id
+        it.title = title
+        it.secondTitle = subtitle
+        it.cardImageUrl = thumbnailUrl
+        it.badgeText = badge
+    }
+
     /** Null for channels, playlists and YouTube's own hints, which come among the videos. */
     private fun MediaItem.toVideo(): Video? {
         val id = videoId ?: return null
@@ -232,8 +294,13 @@ class YouTubeRepository(
     private companion object {
         const val HOME_VIDEOS = 60
         const val CHANNEL_PAGES = 3
+        const val PLAYLIST_PAGES = 10
 
         /** The core puts it between the parts of a subtitle on some feeds. */
         val WIDE_GAP = Regex(" +\u00A0 +")
     }
 }
+
+/** The core puts it into its request as it is, where these would end the title or break the request. */
+internal fun playlistTitle(title: String): String =
+    title.replace('"', '\'').replace('\\', '/').replace(Regex("\\p{Cntrl}+"), " ").trim()

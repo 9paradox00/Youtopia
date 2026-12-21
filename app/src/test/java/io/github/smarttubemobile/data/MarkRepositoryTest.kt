@@ -43,6 +43,14 @@ class MarkRepositoryTest {
         override suspend fun setSubscribed(channelId: String, isSubscribed: Boolean) {}
         override suspend fun toggleCommentLike(key: String) { calls += "toggle $key" }
         override suspend fun marks(videoId: String) = VideoMarks(isLiked, false)
+
+        var playlists: Map<String, Boolean> = mapOf("WL" to false)
+        override suspend fun setInPlaylist(playlistId: String, video: Video, isIn: Boolean) {
+            calls += "$playlistId $isIn"
+            if (takes && playlistId in playlists) playlists = playlists + (playlistId to isIn)
+        }
+        override suspend fun createPlaylist(title: String, video: Video) {}
+        override suspend fun playlistsFor(videoId: String) = playlists.map { (id, has) -> PlaylistMark(id, id, has) }
     }
 
     private fun account(id: Int, isSelected: Boolean) = UserAccount(
@@ -134,5 +142,40 @@ class MarkRepositoryTest {
         assertEquals(null, countWithMark("1", wasMarked = true, isMarked = false))
         assertEquals("1.5K", countWithMark("1.5K", wasMarked = false, isMarked = true))
         assertEquals("12", countWithMark("12", wasMarked = true, isMarked = true))
+    }
+
+    @Test
+    fun videoGetsIntoAPlaylistAndOut() = test { marks ->
+        val mark = Mark.InPlaylist("WL", "v")
+        marks.setInPlaylist("WL", Video("v", "V"), true)
+        testScheduler.advanceTimeBy(20_000)
+        assertEquals(true, marks.marks.value[mark])
+        marks.setInPlaylist("WL", Video("v", "V"), false)
+        testScheduler.advanceTimeBy(20_000)
+        assertEquals(false, marks.marks.value[mark])
+        assertEquals(listOf("WL true", "WL false"), youTube.calls)
+        assertEquals(emptyList<MarkProblem>(), problems)
+    }
+
+    @Test
+    fun fullPlaylistIsTold() = test { marks ->
+        youTube.takes = false
+        marks.setInPlaylist("WL", Video("v", "V"), true)
+        testScheduler.advanceTimeBy(20_000)
+        assertEquals(false, marks.marks.value[Mark.InPlaylist("WL", "v")])
+        assertEquals(listOf<MarkProblem>(MarkProblem.NotSaved), problems)
+    }
+
+    @Test
+    fun playlistNotListedIsTakenOnTrust() = test { marks ->
+        marks.setInPlaylist("PL1", Video("v", "V"), true)
+        testScheduler.advanceTimeBy(20_000)
+        assertEquals(true, marks.marks.value[Mark.InPlaylist("PL1", "v")])
+        assertEquals(emptyList<MarkProblem>(), problems)
+    }
+
+    @Test
+    fun titleCannotBreakTheRequest() {
+        assertEquals("a 'b' c/d e", playlistTitle(" a \"b\" c\\d\n\te "))
     }
 }

@@ -31,6 +31,29 @@ class FeedGroup(
     val next: (suspend () -> FeedGroup?)?,
 )
 
+/**
+ * @property id as YouTube names it when videos are put into it, see [WATCH_LATER]
+ * @property browseId what to ask for its videos with, along with [params]
+ * @property note like "12 videos", as YouTube puts it
+ */
+@Serializable
+data class Playlist(
+    val id: String,
+    val title: String,
+    val browseId: String = "VL$id",
+    val params: String? = null,
+    val thumbnailUrl: String? = null,
+    val note: String? = null,
+) {
+    companion object {
+        /** Everybody has this one, named by YouTube. */
+        const val WATCH_LATER = "WL"
+    }
+}
+
+/** One of the user's own playlists as seen from a video: whether it [hasVideo]. */
+data class PlaylistMark(val id: String, val title: String, val hasVideo: Boolean)
+
 /** @property subscribers like "1.2M subscribers", as YouTube puts it */
 @Serializable
 data class Channel(

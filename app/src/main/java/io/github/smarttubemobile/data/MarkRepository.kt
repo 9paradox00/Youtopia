@@ -21,6 +21,7 @@ sealed interface Mark {
     data class VideoLike(val videoId: String) : Mark
     data class CommentLike(val commentId: String) : Mark
     data class Subscription(val channelId: String) : Mark
+    data class InPlaylist(val playlistId: String, val videoId: String) : Mark
 }
 
 /** Why a mark hasn't been left. */
@@ -38,6 +39,14 @@ interface MarkService {
     /** @param key from [Comment.likeKey] */
     suspend fun toggleCommentLike(key: String)
 
+    suspend fun setInPlaylist(playlistId: String, video: Video, isIn: Boolean)
+
+    /** @param video the first one in it */
+    suspend fun createPlaylist(title: String, video: Video)
+
+    /** The account's own playlists, null if they're not known. */
+    suspend fun playlistsFor(videoId: String): List<PlaylistMark>?
+
     /** How the video and its channel are marked, null if it's not known. */
     suspend fun marks(videoId: String): VideoMarks?
 }
@@ -45,7 +54,7 @@ interface MarkService {
 class VideoMarks(val isLiked: Boolean, val isSubscribed: Boolean)
 
 /**
- * Likes and subscriptions as the user changes them. A change is shown at once, and taken back if it turns out that
+ * Likes, subscriptions and what's in the playlists, as the user changes them. A change is shown at once, and taken back if it turns out that
  * YouTube hasn't saved it.
  *
  * To be used on the main thread, [scope] included.
@@ -88,19 +97,36 @@ class MarkRepository(
         check = { service.marks(videoId)?.isSubscribed },
     )
 
+    fun setInPlaylist(playlistId: String, video: Video, isIn: Boolean) = set(
+        mark = Mark.InPlaylist(playlistId, video.id),
+        value = isIn,
+        send = { service.setInPlaylist(playlistId, video, it) },
+        // If it's not among them there's no telling, which first() makes known by failing.
+        check = { service.playlistsFor(video.id)?.first { it.id == playlistId }?.hasVideo },
+    )
+
     fun setLiked(comment: Comment, isLiked: Boolean) {
         val key = comment.likeKey ?: return
         // The core looks at whether it's liked itself, and there's no way to ask it.
         set(Mark.CommentLike(comment.id), isLiked, send = { service.toggleCommentLike(key) }, check = null)
     }
 
+    /** For what's saved without a mark. */
+    fun tellNotSaved() {
+        _problems.tryEmit(MarkProblem.NotSaved)
+    }
+
+    /** False without an account, and then the user is told of it. */
+    fun checkAccount(): Boolean {
+        val state = accounts.value
+        if (state?.selected != null) return true
+        _problems.tryEmit(MarkProblem.SignInNeeded(hasAccounts = !state?.accounts.isNullOrEmpty()))
+        return false
+    }
+
     /** @param value the opposite of what it was */
     private fun set(mark: Mark, value: Boolean, send: suspend (Boolean) -> Unit, check: (suspend () -> Boolean?)?) {
-        val state = accounts.value
-        if (state?.selected == null) {
-            _problems.tryEmit(MarkProblem.SignInNeeded(hasAccounts = !state?.accounts.isNullOrEmpty()))
-            return
-        }
+        if (!checkAccount()) return
         _marks.update { it + (mark to value) }
         // One that's being saved already goes on until it's as the user wants it.
         if (!saving.add(mark)) return
