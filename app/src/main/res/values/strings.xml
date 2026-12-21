@@ -29,6 +29,11 @@
     <string name="quality">Quality</string>
     <string name="quality_auto">Auto</string>
     <string name="speed">Speed</string>
+    <string name="voice">Audio track</string>
+    <string name="voice_original">Original</string>
+    <string name="voice_dubbed">Dubbed</string>
+    <string name="voice_dubbed_automatically">Dubbed automatically</string>
+    <string name="voice_descriptive">With descriptions of what’s on the screen</string>
     <string name="subtitles">Subtitles</string>
     <string name="subtitles_off">Off</string>
     <string name="turn_on_subtitles">Turn on subtitles</string>

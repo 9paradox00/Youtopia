@@ -39,6 +39,7 @@ import io.github.smarttubemobile.playback.PlaybackCommands
 import io.github.smarttubemobile.playback.PlaybackService
 import io.github.smarttubemobile.playback.PlaybackStatus
 import io.github.smarttubemobile.playback.VideoItems
+import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.settings.PlayerSettings
 import io.github.smarttubemobile.settings.SettingsRepository
 import io.github.smarttubemobile.ui.downloads.OptionsState
@@ -279,7 +280,7 @@ class VideoViewModel(
         _downloadOptions.value = OptionsState.Loading
         optionsJob = viewModelScope.launch {
             _downloadOptions.value = try {
-                OptionsState.Ready(downloads.options(id))
+                OptionsState.Ready(downloads.options(id, settings.value.voice))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -290,7 +291,7 @@ class VideoViewModel(
     }
 
     fun startDownload(option: DownloadOption) {
-        downloads.start(_video.value ?: return, option.quality, details.value)
+        downloads.start(_video.value ?: return, option.quality, details.value, settings.value.voice)
     }
 
     fun retryDownload(download: VideoDownload) = downloads.retry(download)
@@ -312,6 +313,11 @@ class VideoViewModel(
     /** @param lines null to let the player decide */
     fun setQuality(lines: Int?) {
         viewModelScope.launch { settingsRepository.setQuality(lines) }
+    }
+
+    /** For other videos as well, as far as they have such a one. */
+    fun setVoice(voice: Voice) {
+        viewModelScope.launch { settingsRepository.setVoice(voice.tag.takeIf { voice.kind != Voice.Kind.Original }) }
     }
 
     fun setShowSubtitles(show: Boolean) {

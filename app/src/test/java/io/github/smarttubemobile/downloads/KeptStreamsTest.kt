@@ -9,6 +9,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.WatchPosition
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.Voice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -47,7 +48,7 @@ class KeptStreamsTest {
 
     @Test
     fun eachQualityIsOfferedOnceWithTheOriginalSound() {
-        val choices = parseManifest(MANIFEST.toByteArray()).choices(anything)
+        val choices = parseManifest(MANIFEST.toByteArray()).choices(null, anything)
 
         assertEquals(listOf(1080, 720), choices.map { it.quality.lines })
         // Of the same picture the smaller one, but not the HDR one.
@@ -58,8 +59,16 @@ class KeptStreamsTest {
     }
 
     @Test
+    fun chosenDubIsDownloadedIfThereIsSuchOne() {
+        fun sound(voice: String) = parseManifest(MANIFEST.toByteArray()).choices(Voice(voice), anything)[0].tracks[1].format.language
+
+        assertEquals("ru", sound("ru (dubbed)"))
+        assertEquals("en (original)", sound("de (dubbed)"))
+    }
+
+    @Test
     fun whatPlaysWithLessEffortIsPreferredAndTheRestLeftOut() {
-        val choices = parseManifest(MANIFEST.toByteArray()).choices { format ->
+        val choices = parseManifest(MANIFEST.toByteArray()).choices(null) { format ->
             when (format.id) { "137" -> 1; "136" -> null; else -> 0 }
         }
         assertEquals(listOf("137"), choices.map { it.tracks[0].format.id })
@@ -67,7 +76,7 @@ class KeptStreamsTest {
 
     @Test
     fun onlyDownloadedTracksAreLeft() {
-        val key = parseManifest(MANIFEST.toByteArray()).choices(anything)[0].tracks.map { it.key }
+        val key = parseManifest(MANIFEST.toByteArray()).choices(null, anything)[0].tracks.map { it.key }
         val kept = KeptStreams(MANIFEST, key.map { listOf(it.periodIndex, it.groupIndex, it.streamIndex) })
         val manifest = kept.dashManifest()!!
 
@@ -88,7 +97,7 @@ class KeptStreamsTest {
     @Test
     fun streamInPartsIsAskedForPartByPart() {
         val manifest = parseManifest(PARTS.toByteArray())
-        val video = manifest.choices(anything).single().tracks[0]
+        val video = manifest.choices(null, anything).single().tracks[0]
 
         assertNull(video.bytes)
         assertEquals(

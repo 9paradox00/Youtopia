@@ -132,6 +132,7 @@ fun VideoScreen(
     val place = rememberVideoPlace(isMinimized)
     val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var areVoicesOpen by rememberSaveable { mutableStateOf(false) }
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     val download by viewModel.download.collectAsStateWithLifecycle()
@@ -183,6 +184,7 @@ fun VideoScreen(
         if (isInPictureInPicture) {
             areControlsVisible = false
             areSettingsOpen = false
+            areVoicesOpen = false
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
@@ -194,7 +196,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -270,7 +272,7 @@ fun VideoScreen(
                     zoom = zoom,
                     isFullscreen = fullscreen.isFullscreen,
                     areControlsVisible = areControlsVisible,
-                    canHideControls = !areSettingsOpen && !areSubtitlesOpen && !areRelatedOpen,
+                    canHideControls = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen,
                     onControlsVisible = { areControlsVisible = it },
                     onSubtitles = viewModel::setShowSubtitles,
                     onSettings = { areSettingsOpen = true },
@@ -306,12 +308,18 @@ fun VideoScreen(
             qualities = playerState.qualities,
             selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
             speed = playerState.speed,
+            voices = playerState.voices,
+            voice = playerState.voice,
             subtitles = playerState.subtitles,
             shownSubtitles = playerState.shownSubtitles,
             skipSponsors = settings.skipSponsors,
             pictureInPicture = settings.pictureInPicture,
             onQuality = { viewModel.setQuality(it?.lines) },
             onSpeed = { player?.setPlaybackSpeed(it) },
+            onVoice = {
+                areSettingsOpen = false
+                areVoicesOpen = true
+            },
             onSubtitles = {
                 areSettingsOpen = false
                 areSubtitlesOpen = true
@@ -319,6 +327,16 @@ fun VideoScreen(
             onSkipSponsors = viewModel::setSkipSponsors,
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
+        )
+        if (playerState != null) VoicesSheet(
+            visible = areVoicesOpen && !isInPictureInPicture,
+            voices = playerState.voices,
+            playing = playerState.voice,
+            onSelect = {
+                areVoicesOpen = false
+                viewModel.setVoice(it)
+            },
+            onDismiss = { areVoicesOpen = false },
         )
         if (playerState != null) SubtitlesSheet(
             visible = areSubtitlesOpen && !isInPictureInPicture,

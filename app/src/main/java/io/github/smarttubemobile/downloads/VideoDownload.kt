@@ -53,11 +53,13 @@ data class DownloadInfo(
     val chapters: List<Chapter> = emptyList(),
     val channel: Channel? = null,
     val likes: String? = null,
+    /** Null for the author's own, see [io.github.smarttubemobile.playback.Voice]. */
+    val voice: String? = null,
 ) {
-    constructor(video: Video, quality: Quality, details: VideoDetails?) : this(
+    constructor(video: Video, quality: Quality, details: VideoDetails?, voice: String? = null) : this(
         // How much of it has been watched will have changed by then.
         video.copy(watched = null), quality.lines, quality.label,
-        details?.description, details?.chapters.orEmpty(), details?.channel, details?.likes,
+        details?.description, details?.chapters.orEmpty(), details?.channel, details?.likes, voice,
     )
 
     val details get() = VideoDetails(description, chapters, channel = channel, likes = likes)

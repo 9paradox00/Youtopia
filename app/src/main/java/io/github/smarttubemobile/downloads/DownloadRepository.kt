@@ -27,6 +27,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.toAppError
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.Voice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -105,12 +106,15 @@ class DownloadRepository(
     fun download(videoId: String): Flow<VideoDownload?> =
         downloads.map { all -> all?.find { it.video.id == videoId } }.distinctUntilChanged()
 
-    /** @throws AppException if it can't be downloaded */
-    suspend fun options(videoId: String): DownloadOptions {
+    /**
+     * @param voice which sound goes with the picture, null for the author's own
+     * @throws AppException if it can't be downloaded
+     */
+    suspend fun options(videoId: String, voice: String?): DownloadOptions {
         val source = streams.streams(videoId, toKeep = true).source
         return withContext(Dispatchers.IO) {
             val options = when (source) {
-                is StreamSource.DashManifest -> parseManifest(source.xml).choices(::playability).map { DownloadOption(it.quality, it.bytes) }
+                is StreamSource.DashManifest -> parseManifest(source.xml).choices(voice?.let(::Voice), ::playability).map { DownloadOption(it.quality, it.bytes) }
                 is StreamSource.Progressive -> listOf(DownloadOption(SINGLE_FILE, source.url.toUri().contentLength))
                 else -> emptyList()
             }
@@ -119,7 +123,8 @@ class DownloadRepository(
         }
     }
 
-    fun start(video: Video, quality: Quality, details: VideoDetails?) = start(DownloadInfo(video, quality, details))
+    fun start(video: Video, quality: Quality, details: VideoDetails?, voice: String?) =
+        start(DownloadInfo(video, quality, details, voice))
 
     /** Goes on from where it failed. */
     fun retry(download: VideoDownload) = start(download.info)

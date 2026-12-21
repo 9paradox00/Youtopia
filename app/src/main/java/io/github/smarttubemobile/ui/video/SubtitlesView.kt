@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,8 +91,12 @@ private fun CueText(cues: List<Cue>, size: Dp, modifier: Modifier) {
     )
 }
 
-/** YouTube fills its automatic subtitles up to two lines with empty ones. */
-internal fun List<Cue>.text(): String = flatMap { it.text?.lines().orEmpty() }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+/**
+ * YouTube fills its automatic subtitles up to two lines with empty ones. Some authors have the same text twice, one over
+ * the other, to give it an outline.
+ */
+internal fun List<Cue>.text(): String = map { cue -> cue.text?.lines().orEmpty().map { it.trim() }.filter { it.isNotEmpty() } }
+    .distinct().flatten().joinToString("\n")
 
 /** Someone has moved them out of the way of what's written at the bottom of the picture. */
 private val Cue.isAtTop: Boolean
@@ -126,21 +131,21 @@ fun BoxScope.SubtitlesSheet(
     }
     LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
         item { SheetHeading(stringResource(R.string.subtitles)) }
-        item { SubtitlesRow(stringResource(R.string.subtitles_off), isSelected = shown == null) { onSelect(null) } }
-        items(own) { SubtitlesRow(it.name, isSelected = it == shown) { onSelect(it) } }
+        item { LanguageRow(stringResource(R.string.subtitles_off), isSelected = shown == null) { onSelect(null) } }
+        items(own) { LanguageRow(it.name, isSelected = it == shown) { onSelect(it) } }
         if (translated.isNotEmpty()) {
             item { SheetHeading(stringResource(R.string.translated_subtitles)) }
-            items(translated) { SubtitlesRow(it.name, isSelected = it == shown) { onSelect(it) } }
+            items(translated) { LanguageRow(it.name, isSelected = it == shown) { onSelect(it) } }
         }
     }
 }
 
 @Composable
-private fun SheetHeading(text: String) =
+fun SheetHeading(text: String) =
     Text(text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 
 @Composable
-private fun SubtitlesRow(name: String, isSelected: Boolean, onClick: () -> Unit) {
+fun LanguageRow(name: String, isSelected: Boolean, note: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clip(smoothShape(16.dp))
@@ -150,7 +155,10 @@ private fun SubtitlesRow(name: String, isSelected: Boolean, onClick: () -> Unit)
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (note != null) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         if (isSelected) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }

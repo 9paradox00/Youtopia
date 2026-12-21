@@ -29,6 +29,8 @@ data class PlayerSettings(
     val askedForNotifications: Boolean = false,
     /** Whether YouTube learns what's watched. */
     val keepHistory: Boolean = true,
+    /** The dub that was chosen last, see [io.github.smarttubemobile.playback.Voice]. Null for the author's own sound. */
+    val voice: String? = null,
     val showSubtitles: Boolean = false,
     /** Which subtitles were chosen last, null to go by the phone's language. */
     val subtitleLanguage: String? = null,
@@ -57,6 +59,7 @@ class SettingsRepository(context: Context) {
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
                 keepHistory = it[KEEP_HISTORY] ?: true,
+                voice = it[VOICE],
                 showSubtitles = it[SHOW_SUBTITLES] ?: false,
                 subtitleLanguage = it[SUBTITLE_LANGUAGE],
                 automaticSubtitles = it[AUTOMATIC_SUBTITLES] ?: false,
@@ -86,6 +89,9 @@ class SettingsRepository(context: Context) {
 
     suspend fun setKeepHistory(keep: Boolean) = store.edit { it[KEEP_HISTORY] = keep }
 
+    /** @param voice null for the author's own sound */
+    suspend fun setVoice(voice: String?) = store.edit { if (voice != null) it[VOICE] = voice else it -= VOICE }
+
     suspend fun setShowSubtitles(show: Boolean) = store.edit { it[SHOW_SUBTITLES] = show }
 
     /** Shows them as well. */
@@ -103,6 +109,7 @@ class SettingsRepository(context: Context) {
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
         val KEEP_HISTORY = booleanPreferencesKey("keep_history")
+        val VOICE = stringPreferencesKey("voice")
         val SHOW_SUBTITLES = booleanPreferencesKey("show_subtitles")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
         val AUTOMATIC_SUBTITLES = booleanPreferencesKey("automatic_subtitles")

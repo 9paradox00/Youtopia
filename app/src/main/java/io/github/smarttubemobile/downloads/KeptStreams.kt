@@ -19,6 +19,9 @@ import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.data.choose
 import io.github.smarttubemobile.playback.Quality
 import io.github.smarttubemobile.playback.qualityLines
+import io.github.smarttubemobile.playback.Voice
+import io.github.smarttubemobile.playback.choose
+import io.github.smarttubemobile.playback.voices
 import io.github.smarttubemobile.playback.withSubtitles
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
@@ -105,16 +108,17 @@ internal val Uri.contentLength: Long? get() = streamParameter("clen")?.toLongOrN
 /**
  * What the video can be downloaded in, the best first: for each quality one of its codecs.
  *
+ * @param voice which sound goes with it, null for the author's own
  * @param playability of a picture on this device: null if it can't be played, more if it's played with less effort
  */
 @UnstableApi
-fun DashManifest.choices(playability: (Format) -> Int?): List<StreamChoice> {
+fun DashManifest.choices(voice: Voice?, playability: (Format) -> Int?): List<StreamChoice> {
     val tracks = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
         set.representations.mapIndexed { track, representation -> set.type to Track(StreamKey(0, group, track), representation) }
     }
     val sounds = tracks.filter { it.first == C.TRACK_TYPE_AUDIO }.map { it.second }
-    // The author's own rather than a dub, if there are any.
-    val sound = sounds.filter { "original" in it.format.language.orEmpty() }.ifEmpty { sounds }
+    val chosen = voices().choose(voice)?.tag
+    val sound = sounds.filter { it.format.language == chosen }.ifEmpty { sounds }
         .let { all -> all.filterNot { it.isAltered }.ifEmpty { all } }
         // Surround sound takes three times as much, more than a small picture.
         .let { all -> all.filter { it.format.bitrate <= MAX_SOUND_BITRATE }.maxByOrNull { it.format.bitrate } ?: all.minByOrNull { it.format.bitrate } }

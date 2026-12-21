@@ -53,10 +53,11 @@ class SubtitleTracksTest {
     }
 
     @Test
-    fun emptyLinesAreLeftOut() {
+    fun emptyLinesAndRepeatedTextAreLeftOut() {
         fun cue(text: String) = Cue.Builder().setText(text).build()
         assertEquals("one\ntwo\nthree", listOf(cue(" \none "), cue("two\nthree\n ")).text())
         assertEquals("", listOf(cue(" \n ")).text())
+        assertEquals("one\none", listOf(cue("one\none"), cue("one\none ")).text())
     }
 
     private fun track(of: String, name: String, kind: Kind, isOriginal: Boolean = false, more: String = "", language: String = of) =

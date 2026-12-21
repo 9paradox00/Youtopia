@@ -40,7 +40,7 @@ import java.io.IOException
 
 /**
  * What the player can't do itself: gets other streams when YouTube stops giving the current ones away, keeps the
- * chosen quality, prefers the author's own sound to a dub, skips sponsors.
+ * chosen quality, sound and subtitles, skips sponsors.
  *
  * Whatever sets videos to the player, this follows. To be used on the main thread, [scope] included.
  */
@@ -66,6 +66,7 @@ class VideoPlayback(
     private var relatedJob: Job? = null
     private var recoveryJob: Job? = null
     private var failures = 0
+    private var voices = emptyList<Voice>()
     /** Subtitles of the current video that YouTube hasn't given. */
     private val refused = mutableSetOf<Subtitles>()
     /** Translations it refuses all at once, for any video and for some time. */
@@ -105,9 +106,14 @@ class VideoPlayback(
     /** See [YouTubeMediaSourceFactory]. */
     fun onResolved(item: MediaItem, video: ResolvedVideo) {
         if (item.mediaId != videoId) return
-        // Otherwise the player would take a dub in the phone's language.
+        voices = video.voices
+        applyVoice()
+    }
+
+    private fun applyVoice() {
+        // Left to itself, the player would take a dub in the phone's language.
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(video.originalAudioLanguage)
+            .setPreferredAudioLanguage(voices.choose(settings.voice?.let(::Voice))?.tag)
             .build()
     }
 
@@ -123,6 +129,7 @@ class VideoPlayback(
         videoId = newId
         failures = 0
         lastFailurePositionMs = 0
+        voices = emptyList()
         refused.clear()
         recoveryJob?.cancel()
         _status.value = PlaybackStatus()
@@ -151,6 +158,7 @@ class VideoPlayback(
         val old = settings
         settings = new
         if (new.quality != old.quality) applyQuality(player.currentTracks)
+        if (new.voice != old.voice) applyVoice()
         if (new.skipSponsors != old.skipSponsors) loadSegments()
         if (new.showSubtitles != old.showSubtitles || new.subtitleLanguage != old.subtitleLanguage ||
             new.automaticSubtitles != old.automaticSubtitles

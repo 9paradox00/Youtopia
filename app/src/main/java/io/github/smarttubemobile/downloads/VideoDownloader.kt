@@ -18,6 +18,7 @@ import io.github.smarttubemobile.data.AppException
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.StreamRepository
 import io.github.smarttubemobile.data.StreamSource
+import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.playback.phoneLanguages
 import io.github.smarttubemobile.data.safeDescription
 import kotlinx.coroutines.CancellationException
@@ -69,7 +70,7 @@ class VideoDownloader(
         when (source) {
             is StreamSource.DashManifest -> {
                 val manifest = parseManifest(source.xml)
-                val choices = manifest.choices(playability)
+                val choices = manifest.choices(info.voice?.let(::Voice), playability)
                 val choice = choices.firstOrNull { it.quality.lines <= info.lines } ?: choices.lastOrNull()
                     ?: throw AppException(AppError.VideoUnavailable(null))
                 Log.d(TAG, "Downloading ${choice.quality.label}: ${choice.tracks.map { it.format.codecs }}")

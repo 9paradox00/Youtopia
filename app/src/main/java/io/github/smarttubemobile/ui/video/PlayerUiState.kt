@@ -15,6 +15,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.observeState
 import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.Voice
+import io.github.smarttubemobile.playback.playingVoice
+import io.github.smarttubemobile.playback.voices
 import io.github.smarttubemobile.playback.qualities
 import io.github.smarttubemobile.playback.subtitles
 
@@ -48,6 +51,11 @@ class PlayerUiState(player: Player) {
     var qualities by mutableStateOf(emptyList<Quality>())
         private set
 
+    var voices by mutableStateOf(emptyList<Voice>())
+        private set
+    var voice by mutableStateOf<Voice?>(null)
+        private set
+
     /** None between two sources as well. */
     var subtitles by mutableStateOf(emptyList<Subtitles>())
         private set
@@ -77,6 +85,8 @@ class PlayerUiState(player: Player) {
         hasPrevious = it.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)
         // Between two sources there are none: keep the old ones.
         it.currentTracks.qualities().takeIf(List<Quality>::isNotEmpty)?.let { found -> qualities = found }
+        voices = it.currentTracks.voices()
+        voice = it.currentTracks.playingVoice()
         val found = it.currentTracks.subtitles()
         subtitles = found.map { (subtitles, _) -> subtitles }
         shownSubtitles = found.find { (_, group) -> group.isSelected }?.first

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
@@ -44,12 +45,15 @@ fun BoxScope.PlaybackSettingsSheet(
     qualities: List<Quality>,
     selectedQuality: Quality?,
     speed: Float,
+    voices: List<Voice>,
+    voice: Voice?,
     subtitles: List<Subtitles>,
     shownSubtitles: Subtitles?,
     skipSponsors: Boolean,
     pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
+    onVoice: () -> Unit,
     onSubtitles: () -> Unit,
     onSkipSponsors: (Boolean) -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
@@ -87,23 +91,14 @@ fun BoxScope.PlaybackSettingsSheet(
                     onSelect = onSpeed,
                 )
             }
-            if (subtitles.isNotEmpty()) {
+            if (voices.size > 1 || subtitles.isNotEmpty()) {
                 GlassGroup {
-                    Row(
-                        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onSubtitles).padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.subtitles), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                    }
+                    if (voices.size > 1) SheetRow(stringResource(R.string.voice), voice?.let { voiceText(it) }.orEmpty(), onVoice)
+                    if (subtitles.isNotEmpty()) SheetRow(
+                        stringResource(R.string.subtitles),
+                        shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
+                        onSubtitles,
+                    )
                 }
             }
             GlassGroup {
@@ -122,6 +117,22 @@ fun BoxScope.PlaybackSettingsSheet(
                 )
             }
         }
+    }
+}
+
+/** Opens a sheet of its own. */
+@Composable
+private fun SheetRow(title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
 }
 

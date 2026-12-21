@@ -40,8 +40,8 @@ import java.io.IOException
 /** What's learnt about a video once its streams are found. */
 class ResolvedVideo(
     val isLive: Boolean,
-    /** The core marks the sound in the author's own language like "en (original)"; null if it isn't dubbed. */
-    val originalAudioLanguage: String?,
+    /** Empty if there's no choice. */
+    val voices: List<Voice>,
 )
 
 /**
@@ -127,27 +127,27 @@ class YouTubeMediaSourceFactory(
                 else -> return null
             }
             Log.d(TAG, "Playing the downloaded video")
-            // Only the right sound has been downloaded.
-            onResolved(item, ResolvedVideo(isLive = false, originalAudioLanguage = null))
+            // Only one has been downloaded.
+            onResolved(item, ResolvedVideo(isLive = false, voices = emptyList()))
             return source
         }
 
         private suspend fun resolveOnline(): MediaSource {
             val found = streams.streams(item.mediaId)
-            var originalAudio: String? = null
+            var voices = emptyList<Voice>()
             val source = when (val source = found.source) {
                 is StreamSource.DashManifest -> {
                     val manifest = withContext(Dispatchers.Default) {
                         DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream()).withSubtitles(source.subtitles)
                     }
-                    originalAudio = manifest.originalAudioLanguage()
+                    voices = manifest.voices()
                     dash.createMediaSource(manifest, item)
                 }
                 is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
                 is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))
                 is StreamSource.Progressive -> progressive.createMediaSource(item.withUri(source.url))
             }
-            onResolved(item, ResolvedVideo(found.isLive, originalAudio))
+            onResolved(item, ResolvedVideo(found.isLive, voices))
             return source
         }
 
@@ -187,13 +187,6 @@ class YouTubeMediaSourceFactory(
     }
 
     private fun MediaItem.withUri(url: String) = buildUpon().setUri(url).build()
-
-    private fun DashManifest.originalAudioLanguage(): String? = (0 until periodCount).asSequence()
-        .flatMap { getPeriod(it).adaptationSets }
-        .filter { it.type == C.TRACK_TYPE_AUDIO }
-        .flatMap { it.representations }
-        .mapNotNull { it.format.language }
-        .firstOrNull { "original" in it }
 
     private companion object {
         const val TAG = "Playback"
