@@ -51,9 +51,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.CenteredMessage
@@ -73,12 +75,14 @@ import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import io.github.smarttubemobile.ui.playlists.VideoMenus
 
+/** @param channel the only one to search in, null for all of YouTube */
 @Composable
 fun SearchScreen(
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
-    viewModel: SearchViewModel = appViewModel { app, saved -> SearchViewModel(app.youTube, saved) },
+    channel: Channel? = null,
+    viewModel: SearchViewModel = appViewModel { app, saved -> SearchViewModel(app.youTube, saved, channel) },
 ) {
     val results by viewModel.results.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
@@ -107,7 +111,8 @@ fun SearchScreen(
 
     GlassScreen {
         VideoMenus(onSignIn) {
-            if (isEditing) {
+            // Without suggestions the results needn't make room for them.
+            if (isEditing && (channel == null || query == null)) {
                 Suggestions(suggestions, onClick = ::submit, Modifier.glassContent(), padding)
             } else {
                 // Another query starts from the top.
@@ -135,6 +140,7 @@ fun SearchScreen(
                 ) {
                     SearchField(
                         state = text,
+                        hint = channel?.let { stringResource(R.string.search_channel_hint, it.name) } ?: stringResource(R.string.search_hint),
                         onSearch = { submit(text.text.toString()) },
                         onClear = { text.clearText(); focusRequester.requestFocus() },
                         modifier = Modifier
@@ -195,7 +201,7 @@ private fun Suggestions(
 }
 
 @Composable
-private fun SearchField(state: TextFieldState, onSearch: () -> Unit, onClear: () -> Unit, modifier: Modifier) {
+private fun SearchField(state: TextFieldState, hint: String, onSearch: () -> Unit, onClear: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     BasicTextField(
@@ -210,7 +216,7 @@ private fun SearchField(state: TextFieldState, onSearch: () -> Unit, onClear: ()
             Row(Modifier.height(GlassBarHeight).padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), Alignment.CenterStart) {
                     if (state.text.isEmpty()) {
-                        Text(stringResource(R.string.search_hint), style = textStyle.copy(color = colors.onSurfaceVariant), maxLines = 1)
+                        Text(hint, style = textStyle.copy(color = colors.onSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     field()
                 }

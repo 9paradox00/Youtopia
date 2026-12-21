@@ -171,4 +171,7 @@
     <string name="all_subscriptions">Все подписки</string>
     <string name="to_channel">Перейти на канал</string>
     <string name="has_new_videos">есть новые видео</string>
+
+    <string name="search_in_channel">Поиск на канале</string>
+    <string name="search_channel_hint">Поиск на канале «%1$s»</string>
 </resources>

@@ -1,22 +1,32 @@
 package io.github.smarttubemobile.ui.channel
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,9 +59,11 @@ import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.feed.FeedState
+import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
+import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.GlassTopBar
 import io.github.smarttubemobile.ui.glass.StatusBarBlur
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
@@ -69,6 +83,7 @@ fun ChannelScreen(
     videoId: String,
     isInFront: Boolean,
     onBack: () -> Unit,
+    onSearchClick: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onShortsClick: (Video, FeedPager) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
@@ -77,7 +92,12 @@ fun ChannelScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isSubscribed by viewModel.isSubscribed.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableIntStateOf(0) }
-    val section = state.sections.getOrNull(selected)
+    var order by rememberSaveable { mutableIntStateOf(0) }
+    val tab = state.sections.getOrNull(selected)
+    val isSorted = tab != null && tab === state.sorted
+    // The first order is the one they're in anyway.
+    val section = if (isSorted && order > 0) state.orders.getOrNull(order) ?: tab else tab
+    LaunchedEffect(isSorted, order) { if (isSorted) viewModel.loadOrder(order) }
     val feed = section?.feed?.collectAsStateWithLifecycle()?.value ?: FeedState(status = state.status)
     // Each tab keeps its place.
     val savedTabs = rememberSaveableStateHolder()
@@ -88,7 +108,7 @@ fun ChannelScreen(
 
     GlassScreen {
         VideoMenus(onSignIn, snackbar = snackbar) {
-            savedTabs.SaveableStateProvider(selected) {
+            savedTabs.SaveableStateProvider(if (isSorted) "$selected $order" else "$selected") {
                 Feed(
                     state = feed,
                     onVideoClick = { if (it.isShorts && section != null) onShortsClick(it, section.pager) else onVideoClick(it) },
@@ -100,13 +120,16 @@ fun ChannelScreen(
                     header = {
                         ChannelHeader(channel, isSubscribed, viewModel::setSubscribed)
                         if (state.sections.size > 1) Tabs(state.sections, selected, tabs, onClick = { selected = it })
+                        if (isSorted) Orders(state.orders, order, onClick = { order = it })
                     },
                 ) {
                     CenteredMessage(stringResource(R.string.channel_empty))
                 }
             }
             StatusBarBlur(Modifier.align(Alignment.TopCenter))
-            GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), bar, navigation = { BackButton(onBack) })
+            GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), bar, navigation = { BackButton(onBack) }) {
+                GlassIconButton(Icons.Default.Search, stringResource(R.string.search_in_channel), onSearchClick)
+            }
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
@@ -129,6 +152,37 @@ private fun ChannelHeader(channel: Channel, isSubscribed: Boolean, onSubscribe: 
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
             SubscribeButton(isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** What the videos are sorted by, on a single piece of glass. */
+@Composable
+private fun Orders(orders: List<ChannelSection>, selected: Int, onClick: (Int) -> Unit) = Row(
+    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+) {
+    val colors = MaterialTheme.colorScheme
+    GlassSurface(shape = CircleShape) {
+        Row(Modifier.selectableGroup().padding(4.dp)) {
+            orders.forEachIndexed { index, order ->
+                val isSelected = index == selected
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(if (isSelected) colors.onSurface.copy(alpha = 0.16f) else Color.Transparent)
+                        .selectable(isSelected, role = Role.RadioButton) { onClick(index) }
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = 16.dp),
+                    Alignment.Center,
+                ) {
+                    Text(
+                        order.title.orEmpty(),
+                        color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

@@ -173,4 +173,7 @@
     <string name="all_subscriptions">All subscriptions</string>
     <string name="to_channel">Go to channel</string>
     <string name="has_new_videos">has new videos</string>
+
+    <string name="search_in_channel">Search in this channel</string>
+    <string name="search_channel_hint">Search in %1$s</string>
 </resources>

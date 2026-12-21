@@ -68,6 +68,9 @@ data class PlaylistKey(val playlist: Playlist) : NavKey
 data class ChannelKey(val channel: Channel, val videoId: String) : NavKey
 
 @Serializable
+data class ChannelSearchKey(val channel: Channel) : NavKey
+
+@Serializable
 data class LinkKey(val link: YouTubeLink) : NavKey
 
 /** @param link what another app has asked to open, until it's taken */
@@ -205,7 +208,19 @@ private fun Screens(
                 )
             }
             entry<ChannelKey> {
-                ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, openShorts, signIn)
+                ChannelScreen(
+                    channel = it.channel,
+                    videoId = it.videoId,
+                    isInFront = isInFront,
+                    onBack = { backStack.close(it) },
+                    onSearchClick = { backStack.open(ChannelSearchKey(it.channel)) },
+                    onVideoClick = openVideo,
+                    onShortsClick = openShorts,
+                    onSignIn = signIn,
+                )
+            }
+            entry<ChannelSearchKey> {
+                SearchScreen(onBack = { backStack.close(it) }, onVideoClick = openVideo, onSignIn = signIn, channel = it.channel)
             }
             entry<LinkKey> {
                 LinkScreen(it.link, onBack = { backStack.close(it) }, onFound = { target -> openTarget(it, target) })
