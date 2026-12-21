@@ -196,7 +196,8 @@ private fun CommentsList(
                 Modifier.padding(start = if (parent != null) 28.dp else 0.dp),
             )
         }
-        item(key = "status") {
+        // The list stays at the item it's at: not at this one, or the first comments would come out of sight, over it.
+        item(key = if (state.comments.isEmpty()) "first status" else "status") {
             val status = state.status
             Column(
                 Modifier.fillMaxWidth().padding(20.dp),
