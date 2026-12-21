@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +77,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -159,11 +162,11 @@ fun PlayerControls(
         Column(Modifier.fillMaxSize().windowInsetsPadding(insets).onGloballyPositioned { left = it.positionInRoot().x }) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
-                    seeking.isRowOpen -> RowControls(seeking, chapters, sizes)
+                    seeking.isRowOpen -> RowControls(seeking, chapters, sizes, insets)
                     !seeking.isActive -> UsualControls(
-                        player, state, sizes, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings,
+                        player, state, sizes, insets, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings,
                     )
-                    frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
+                    frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center).inMiddleOfPicture(insets))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
             }
@@ -220,6 +223,7 @@ private fun BoxScope.UsualControls(
     player: Player,
     state: PlayerUiState,
     sizes: ControlSizes,
+    insets: WindowInsets,
     heading: Video?,
     isLiked: Boolean,
     next: Video?,
@@ -254,7 +258,8 @@ private fun BoxScope.UsualControls(
     // Of one opened by its address there may be nothing to show.
     val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
     Row(
-        modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding).padding(horizontal = 16.dp),
+        modifier = Modifier.align(Alignment.Center).inMiddleOfPicture(insets).offset(y = sizes.bar / 2 + ControlsPadding)
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (offered == null) sizes.between else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -386,11 +391,21 @@ private fun Countdown(toMs: Long, modifier: Modifier) {
     }
 }
 
+/** From the middle of what the [insets] leave to that of the whole picture: the camera is only on one side of it. */
+private fun Modifier.inMiddleOfPicture(insets: WindowInsets, isVertically: Boolean = true) = absoluteOffset {
+    val x = insets.getRight(this, LayoutDirection.Ltr) - insets.getLeft(this, LayoutDirection.Ltr)
+    val y = if (isVertically) insets.getBottom(this) - insets.getTop(this) else 0
+    IntOffset(x / 2, y / 2)
+}
+
 /** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
 @Composable
-private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>, sizes: ControlSizes) {
+private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>, sizes: ControlSizes, insets: WindowInsets) {
     Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = seeking::play.felt(Touch.Key)))
-    Column(Modifier.matchParentSize().padding(top = 8.dp, start = 60.dp, end = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.matchParentSize().inMiddleOfPicture(insets, isVertically = false).padding(top = 8.dp, start = 60.dp, end = 60.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         ChapterAt(seeking.positionMs, chapters)
         // Whatever is left of a small player.
         BoxWithConstraints(Modifier.weight(1f), Alignment.Center) {
