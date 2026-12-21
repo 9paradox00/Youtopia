@@ -37,7 +37,6 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
-import io.github.smarttubemobile.ui.common.rememberSystemFling
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -102,14 +101,12 @@ fun Feed(
         end = contentPadding.calculateEndPadding(direction) + 6.dp,
         bottom = contentPadding.calculateBottomPadding(),
     )
-    val fling = rememberSystemFling()
     LazyVerticalGrid(
         // In a low window a wide card wouldn't fit into the height.
         columns = GridCells.Adaptive(minSize = if (room.isLow && room.isWide) 240.dp else 320.dp),
         modifier = modifier.fillMaxSize(),
         state = gridState,
         contentPadding = padding,
-        flingBehavior = fling,
     ) {
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
@@ -128,7 +125,6 @@ fun Feed(
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = inset, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        flingBehavior = fling,
                     ) {
                         items(section.videos, key = { it.id }) { ShortsCard(it, onClick = { onVideoClick(it) }) }
                     }

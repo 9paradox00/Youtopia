@@ -59,7 +59,6 @@ import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.MaxTextWidth
 import io.github.smarttubemobile.ui.common.appViewModel
-import io.github.smarttubemobile.ui.common.rememberSystemFling
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.glass.GlassBar
@@ -156,7 +155,7 @@ private fun Suggestions(
         modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState(), flingBehavior = rememberSystemFling())
+            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             // In a wide window right under the field.
             .padding(start = if (windowRoom().isWide) 12.dp + GlassBarHeight + 8.dp else 12.dp, end = 12.dp)
