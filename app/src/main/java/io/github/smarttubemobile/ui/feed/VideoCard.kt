@@ -1,9 +1,11 @@
 package io.github.smarttubemobile.ui.feed
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -33,6 +37,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.laterPosition
 import io.github.smarttubemobile.ui.glass.GlassCardSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.playlists.rememberVideoMenu
 
 private val CardShape = smoothShape(28.dp)
 private val ThumbnailShape = smoothShape(20.dp)
@@ -46,6 +51,8 @@ private val ThumbnailShape = smoothShape(20.dp)
 fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isInRow: Boolean = false) {
     GlassCardSurface(
         onClick = onClick,
+        onLongClick = rememberVideoMenu(video),
+        longClickLabel = stringResource(R.string.video_actions),
         modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) 6.dp else 12.dp, vertical = 6.dp),
         shape = CardShape,
     ) {
@@ -74,10 +81,47 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
 }
 
+/** In one line, for lists where the order matters more than the pictures. @param isOpen whether it's the one being played */
+@Composable
+fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isOpen: Boolean = false) {
+    GlassCardSurface(
+        onClick = onClick,
+        onLongClick = rememberVideoMenu(video),
+        longClickLabel = stringResource(R.string.video_actions),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).semantics { selected = isOpen },
+        shape = smoothShape(24.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (isOpen) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)) else Modifier)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Thumbnail(video, Modifier.width(136.dp).aspectRatio(16f / 9), smoothShape(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                video.subtitle?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ShortsCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
     GlassCardSurface(
         onClick = onClick,
+        onLongClick = rememberVideoMenu(video),
+        longClickLabel = stringResource(R.string.video_actions),
         modifier = modifier.width(148.dp),
         shape = smoothShape(24.dp),
     ) {

@@ -92,6 +92,7 @@ fun VideoHeading(
     onLike: (Boolean) -> Unit,
     download: VideoDownload?,
     onDownload: () -> Unit,
+    onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val channel = details?.channel
@@ -118,7 +119,10 @@ fun VideoHeading(
         FilledRows(
             gap = 8.dp,
             Modifier.padding(top = 4.dp, bottom = 6.dp),
-            shortLast = {
+            short = {
+                GlassPill(onSave, sidePadding = ActionPadding) {
+                    Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save), Modifier.size(18.dp))
+                }
                 GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
                     Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
                 }
@@ -126,6 +130,10 @@ fun VideoHeading(
         ) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
             if (!video.isLive) DownloadButton(download, onDownload)
+            GlassPill(onSave, sidePadding = ActionPadding) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
+                Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
             GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
                 Icon(Icons.Default.Share, contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
@@ -233,6 +241,7 @@ fun Context.share(video: Video) {
  *
  * @param details null until loaded
  * @param heading null if it's elsewhere
+ * @param playlist what the video is played from, null if from nothing
  */
 @Composable
 fun VideoInfo(
@@ -243,6 +252,7 @@ fun VideoInfo(
     gridState: LazyGridState,
     modifier: Modifier = Modifier,
     heading: (@Composable () -> Unit)? = null,
+    playlist: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val fullWidth: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -260,6 +270,7 @@ fun VideoInfo(
             flingBehavior = rememberDeviceFling(),
         ) {
             heading?.let { item(key = "heading", span = fullWidth) { it() } }
+            playlist?.let { item(key = "playlist", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
             if (details == null) {
                 item(key = "loading", span = fullWidth) {
                     Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }

@@ -2,6 +2,7 @@ package io.github.smarttubemobile.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.smarttubemobile.data.Channel
+import io.github.smarttubemobile.data.Playlist
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
@@ -27,6 +29,9 @@ import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.history.HistoryScreen
 import io.github.smarttubemobile.ui.home.HomeScreen
+import io.github.smarttubemobile.ui.playlists.LocalIsInFront
+import io.github.smarttubemobile.ui.playlists.PlaylistScreen
+import io.github.smarttubemobile.ui.playlists.PlaylistsScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
 import io.github.smarttubemobile.ui.shorts.ShortsScreen
 import io.github.smarttubemobile.ui.video.VideoScreen
@@ -47,6 +52,12 @@ data object SignInKey : NavKey
 
 @Serializable
 data object HistoryKey : NavKey
+
+@Serializable
+data object PlaylistsKey : NavKey
+
+@Serializable
+data class PlaylistKey(val playlist: Playlist) : NavKey
 
 /** @property videoId the video it was opened from */
 @Serializable
@@ -69,6 +80,10 @@ fun AppNavigation() {
         focus.clearFocus()
         videos.openShorts(video, feed)
     }
+    val openPlaylist = { playlist: Playlist, video: Video, feed: FeedPager ->
+        focus.clearFocus()
+        videos.openPlaylist(playlist, video, feed)
+    }
     // Over the video there's no room for another screen, so it goes on in its small window. Shorts have none.
     val leaveVideo = { if (shorts != null) videos.close() else videos.setMinimized(true) }
     val openChannel = { channel: Channel, videoId: String ->
@@ -81,7 +96,10 @@ fun AppNavigation() {
     }
 
     Box {
-        Screens(backStack, openVideo, openShorts, signIn, isInFront = openedVideo == null || isMinimized, if (isCovered) Modifier.unseen() else Modifier)
+        val isInFront = openedVideo == null || isMinimized
+        CompositionLocalProvider(LocalIsInFront provides isInFront) {
+            Screens(backStack, openVideo, openShorts, openPlaylist, signIn, isInFront, if (isCovered) Modifier.unseen() else Modifier)
+        }
         openedVideo?.let {
             when (val list = shorts) {
                 null -> VideoScreen(it, videos, openVideo, openChannel, signIn, onCovering = { isCovered = it })
@@ -100,6 +118,7 @@ private fun Screens(
     backStack: NavBackStack<NavKey>,
     openVideo: (Video) -> Unit,
     openShorts: (Video, FeedPager) -> Unit,
+    openPlaylist: (Playlist, Video, FeedPager) -> Unit,
     signIn: (hasAccounts: Boolean) -> Unit,
     isInFront: Boolean,
     modifier: Modifier,
@@ -123,17 +142,30 @@ private fun Screens(
                 )
             }
             entry<SearchKey> {
-                SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
+                SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo, onSignIn = signIn)
             }
             entry<AccountKey> {
                 AccountScreen(
                     onBack = { backStack.close(AccountKey) },
                     onAddAccount = { backStack.open(SignInKey) },
                     onHistoryClick = { backStack.open(HistoryKey) },
+                    onPlaylistClick = { backStack.open(PlaylistKey(it)) },
+                    onPlaylistsClick = { backStack.open(PlaylistsKey) },
                 )
             }
             entry<HistoryKey> {
-                HistoryScreen(onBack = { backStack.close(HistoryKey) }, onVideoClick = openVideo)
+                HistoryScreen(onBack = { backStack.close(HistoryKey) }, onVideoClick = openVideo, onSignIn = signIn)
+            }
+            entry<PlaylistsKey> {
+                PlaylistsScreen(onBack = { backStack.close(PlaylistsKey) }, onPlaylistClick = { backStack.open(PlaylistKey(it)) })
+            }
+            entry<PlaylistKey> {
+                PlaylistScreen(
+                    playlist = it.playlist,
+                    onBack = { backStack.close(it) },
+                    onVideoClick = { video, feed -> openPlaylist(it.playlist, video, feed) },
+                    onSignIn = signIn,
+                )
             }
             entry<ChannelKey> {
                 ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, openShorts, signIn)

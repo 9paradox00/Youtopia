@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Playlist
 import io.github.smarttubemobile.data.UserAccount
 import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.BackButton
@@ -60,6 +61,8 @@ fun AccountScreen(
     onBack: () -> Unit,
     onAddAccount: () -> Unit,
     onHistoryClick: () -> Unit,
+    onPlaylistClick: (Playlist) -> Unit,
+    onPlaylistsClick: () -> Unit,
     viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -102,6 +105,24 @@ fun AccountScreen(
             }
             // A guest has none on YouTube.
             if (current.selected != null) {
+                val watchLater = stringResource(R.string.watch_later)
+                SectionTitle(stringResource(R.string.playlists))
+                GlassSurface(Modifier.fillMaxWidth()) {
+                    Column {
+                        ListItem(
+                            headlineContent = { Text(watchLater) },
+                            modifier = Modifier.clickable { onPlaylistClick(Playlist(Playlist.WATCH_LATER, watchLater)) },
+                            leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_watch_later), contentDescription = null) },
+                            colors = onGlass(),
+                        )
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.all_playlists)) },
+                            modifier = Modifier.clickable(onClick = onPlaylistsClick),
+                            leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_playlist), contentDescription = null) },
+                            colors = onGlass(),
+                        )
+                    }
+                }
                 SectionTitle(stringResource(R.string.history))
                 GlassSurface(Modifier.fillMaxWidth()) {
                     Column {

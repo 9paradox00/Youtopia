@@ -71,11 +71,13 @@ import io.github.smarttubemobile.ui.glass.denseGlass
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
+import io.github.smarttubemobile.ui.playlists.VideoMenus
 
 @Composable
 fun SearchScreen(
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onSignIn: (hasAccounts: Boolean) -> Unit,
     viewModel: SearchViewModel = appViewModel { app, saved -> SearchViewModel(app.youTube, saved) },
 ) {
     val results by viewModel.results.collectAsStateWithLifecycle()
@@ -104,41 +106,43 @@ fun SearchScreen(
     LaunchedEffect(isEditing, query) { bar.show() }
 
     GlassScreen {
-        if (isEditing) {
-            Suggestions(suggestions, onClick = ::submit, Modifier.glassContent(), padding)
-        } else {
-            // Another query starts from the top.
-            key(query) {
-                Feed(
-                    state = results,
-                    onVideoClick = onVideoClick,
-                    onLoadMore = viewModel::loadMore,
-                    onRetry = viewModel::retry,
-                    modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),
-                    contentPadding = padding,
-                ) {
-                    CenteredMessage(stringResource(R.string.nothing_found))
+        VideoMenus(onSignIn) {
+            if (isEditing) {
+                Suggestions(suggestions, onClick = ::submit, Modifier.glassContent(), padding)
+            } else {
+                // Another query starts from the top.
+                key(query) {
+                    Feed(
+                        state = results,
+                        onVideoClick = onVideoClick,
+                        onLoadMore = viewModel::loadMore,
+                        onRetry = viewModel::retry,
+                        modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),
+                        contentPadding = padding,
+                    ) {
+                        CenteredMessage(stringResource(R.string.nothing_found))
+                    }
                 }
             }
-        }
-        StatusBarBlur(Modifier.align(Alignment.TopCenter))
-        GlassBar(Modifier.align(Alignment.TopCenter), bar) {
-            BackButton(onBack)
-            GlassSurface(
-                modifier = Modifier.weight(1f, fill = false).widthIn(max = MaxTextWidth).height(GlassBarHeight),
-                shape = CircleShape,
-                style = denseGlass(),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                SearchField(
-                    state = text,
-                    onSearch = { submit(text.text.toString()) },
-                    onClear = { text.clearText(); focusRequester.requestFocus() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { if (it.isFocused && !isEditing) viewModel.startEditing() },
-                )
+            StatusBarBlur(Modifier.align(Alignment.TopCenter))
+            GlassBar(Modifier.align(Alignment.TopCenter), bar) {
+                BackButton(onBack)
+                GlassSurface(
+                    modifier = Modifier.weight(1f, fill = false).widthIn(max = MaxTextWidth).height(GlassBarHeight),
+                    shape = CircleShape,
+                    style = denseGlass(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    SearchField(
+                        state = text,
+                        onSearch = { submit(text.text.toString()) },
+                        onClear = { text.clearText(); focusRequester.requestFocus() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { if (it.isFocused && !isEditing) viewModel.startEditing() },
+                    )
+                }
             }
         }
     }

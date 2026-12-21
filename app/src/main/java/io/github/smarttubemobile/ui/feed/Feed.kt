@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.filter
  * as the end comes near.
  *
  * @param hasShortsInGrid whether Shorts are the feed itself rather than a row in it
+ * @param hasRows whether videos are shown in one line each, smaller than on cards
  * @param header scrolls along, on top of the videos or of what's there instead of them
  * @param empty shown if there turn out to be no videos at all
  */
@@ -60,6 +61,7 @@ fun Feed(
     gridState: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(),
     hasShortsInGrid: Boolean = false,
+    hasRows: Boolean = false,
     header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
 ) {
@@ -109,10 +111,11 @@ fun Feed(
         bottom = contentPadding.calculateBottomPadding(),
     )
     val fling = rememberDeviceFling()
-    val isShortsGrid = hasShortsInGrid && state.sections.all { it.isShorts }
+    val isShortsGrid = !hasRows && hasShortsInGrid && state.sections.all { it.isShorts }
     LazyVerticalGrid(
         columns = when {
             isShortsGrid -> GridCells.Adaptive(160.dp)
+            hasRows -> GridCells.Adaptive(340.dp)
             !room.isWide -> GridCells.Fixed(1)
             // In a low window a wide card wouldn't fit into the height.
             room.isLow -> GridCells.Adaptive(240.dp)
@@ -127,7 +130,11 @@ fun Feed(
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
         state.sections.forEachIndexed { index, section ->
-            if (isShortsGrid) {
+            if (hasRows) {
+                items(section.videos, key = { "video ${it.id}" }, contentType = { "row" }) {
+                    VideoRow(it, onClick = { onVideoClick(it) }, Modifier.animateItem())
+                }
+            } else if (isShortsGrid) {
                 items(section.videos, key = { "video ${it.id}" }, contentType = { "shorts" }) {
                     ShortsCard(it, onClick = { onVideoClick(it) }, Modifier.fillMaxWidth().padding(6.dp))
                 }

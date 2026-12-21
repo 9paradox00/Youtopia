@@ -11,6 +11,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -230,6 +231,7 @@ fun GlassButtonSurface(
  * background is too soft for refraction to show, while real glass is rendered anew for every card in every frame.
  *
  * @param fillsWidth whether the content has to be as wide as the surface, should that be wider
+ * @param longClickLabel what [onLongClick] does, for those who can't see
  */
 @Composable
 fun GlassCardSurface(
@@ -237,6 +239,8 @@ fun GlassCardSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     fillsWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -255,7 +259,14 @@ fun GlassCardSurface(
             }
             .then(if (isPlain) Modifier.plainPanel(shape, overPicture = false) else Modifier.frostedPanel(shape))
             .clip(shape)
-            .clickable(interactions, if (isPlain) LocalIndication.current else null, role = Role.Button, onClick = onClick),
+            .combinedClickable(
+                interactions,
+                if (isPlain) LocalIndication.current else null,
+                role = Role.Button,
+                onLongClickLabel = longClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
         propagateMinConstraints = fillsWidth,
         content = content,
     )

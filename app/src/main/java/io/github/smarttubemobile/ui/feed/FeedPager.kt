@@ -40,6 +40,8 @@ data class FeedState(
     val generation: Int = 0,
 )
 
+fun FeedState.videos(): List<Video> = sections.flatMap { it.videos }
+
 /**
  * Turns groups of videos into an endless feed: first the groups as they come, then the next pages of the first group
  * that has them, then of the second one and so on. No video is shown twice.
@@ -58,6 +60,16 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     private val seen = HashSet<String>()
     /** Whether next pages go into the last section rather than a new one. */
     private var lastSectionIsOpen = false
+
+    /** One that goes on from where this one has got to, on its own. */
+    fun copy(scope: CoroutineScope): FeedPager = FeedPager(scope, continuesShorts).also {
+        it.source = source
+        it.continuations += continuations
+        it.seen += seen
+        it.lastSectionIsOpen = lastSectionIsOpen
+        val status = if (continuations.isEmpty()) FeedStatus.End else FeedStatus.HasMore
+        it._state.value = _state.value.copy(status = status)
+    }
 
     /** Drops what's there and loads another feed. */
     fun load(source: () -> Flow<List<FeedGroup>>) {
@@ -106,6 +118,11 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
                 if (videos.isNotEmpty()) break
             }
         }
+    }
+
+    fun remove(videoId: String) = _state.update { state ->
+        val sections = state.sections.map { section -> FeedSection(section.videos.filter { it.id != videoId }) }
+        state.copy(sections = sections.filter { it.videos.isNotEmpty() })
     }
 
     /** Repeats what has failed. */

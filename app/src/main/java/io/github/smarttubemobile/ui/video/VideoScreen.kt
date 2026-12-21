@@ -100,6 +100,10 @@ import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.sideInsets
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.navigation.close
+import io.github.smarttubemobile.ui.navigation.open
+import io.github.smarttubemobile.ui.playlists.VideoMenuState
+import io.github.smarttubemobile.ui.playlists.VideoMenus
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
@@ -141,6 +145,10 @@ fun VideoScreen(
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val areCommentsShown = areCommentsOpen && comments != null
+    val playlist by viewModel.playlist.collectAsStateWithLifecycle()
+    var isPlaylistOpen by rememberSaveable(playlist?.playlist?.id) { mutableStateOf(false) }
+    val isPlaylistShown = isPlaylistOpen && playlist != null
+    val menus = remember { VideoMenuState() }
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
     val infoState = key(video.id) { rememberLazyGridState() }
@@ -188,6 +196,7 @@ fun VideoScreen(
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
+            menus.close()
         }
     }
     AskForNotifications(viewModel::shouldAskForNotifications)
@@ -196,7 +205,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && (!areCommentsShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -216,148 +225,163 @@ fun VideoScreen(
             }
         },
     ) {
-        VideoLayout(
-            place = place,
-            fillsWindow = fillsWindow,
-            picture = {
-                val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
-                PlayerPicture(player, ratio, zoom)
-            },
-            heading = {
-                if (!isOnlyWindow) VideoHeading(
-                    video = video,
-                    details = details,
-                    marks = marks,
-                    onChannelClick = { onChannelClick(it, video.id) },
-                    onSubscribe = viewModel::setSubscribed,
-                    onLike = viewModel::setLiked,
-                    download = download,
-                    onDownload = {
-                        if (download == null) viewModel.loadDownloadOptions()
-                        isDownloadOpen = true
-                    },
-                )
-            },
-            info = { heading ->
-                if (!isOnlyWindow) {
-                    // Another video begins with its description collapsed.
-                    key(video.id) {
-                        VideoInfo(details, comments, { areCommentsOpen = true }, onVideoClick, infoState, heading = heading)
-                    }
-                    CommentsPanel(
-                        visible = areCommentsShown,
-                        comments = comments,
-                        thread = thread,
+        VideoMenus(onSignIn, menus, snackbar = snackbar) {
+            VideoLayout(
+                place = place,
+                fillsWindow = fillsWindow,
+                picture = {
+                    val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
+                    PlayerPicture(player, ratio, zoom)
+                },
+                heading = {
+                    if (!isOnlyWindow) VideoHeading(
+                        video = video,
+                        details = details,
                         marks = marks,
-                        listState = commentsState,
-                        handlesBack = !isMinimized,
-                        onReplies = viewModel::openReplies,
+                        onChannelClick = { onChannelClick(it, video.id) },
+                        onSubscribe = viewModel::setSubscribed,
                         onLike = viewModel::setLiked,
-                        onDismiss = {
-                            areCommentsOpen = false
-                            viewModel.openReplies(null)
+                        download = download,
+                        onDownload = {
+                            if (download == null) viewModel.loadDownloadOptions()
+                            isDownloadOpen = true
                         },
+                        onSave = { if (viewModel.checkAccount()) menus.open(video, VideoMenuState.Sheet.Playlists) },
                     )
-                }
-            },
-            overlay = {
-                if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
-                    player = player,
-                    state = playerState,
-                    error = status.error,
-                    segments = status.segments,
-                    chapters = details?.chapters.orEmpty(),
-                    storyboard = storyboard,
-                    place = place,
-                    zoom = zoom,
-                    isFullscreen = fullscreen.isFullscreen,
-                    areControlsVisible = areControlsVisible,
-                    canHideControls = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen,
-                    onControlsVisible = { areControlsVisible = it },
-                    onSubtitles = viewModel::setShowSubtitles,
-                    onSettings = { areSettingsOpen = true },
-                    onFullscreen = fullscreen.set,
-                    onMinimize = { viewModel.setMinimized(true) },
-                    onRelated = {
-                        if (!details?.related.isNullOrEmpty()) {
-                            areControlsVisible = false
-                            areRelatedOpen = true
+                },
+                info = { heading ->
+                    if (!isOnlyWindow) {
+                        // Another video begins with its description collapsed.
+                        key(video.id) {
+                            VideoInfo(
+                                details, comments, { areCommentsOpen = true }, onVideoClick, infoState,
+                                heading = heading,
+                                playlist = playlist?.let { list -> { modifier -> PlaylistCard(list, video, { isPlaylistOpen = true }, modifier) } },
+                            )
                         }
-                    },
-                    onRetry = viewModel::retry,
-                ) }
-            },
-            mini = {
-                if (isMinimized && !isInPictureInPicture) MiniPlayer(
-                    player = player,
-                    state = playerState,
-                    window = place.mini,
-                    onExpand = { viewModel.setMinimized(false) },
-                    onClose = viewModel::close,
-                )
-            },
-        )
-        if (!isInPictureInPicture) SnackbarHost(
-            snackbar,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(bottom = if (fullscreen.isFullscreen || isMinimized) 88.dp else 8.dp),
-        ) { GlassSnackbar(it) }
+                        PlaylistPanel(
+                            visible = isPlaylistShown,
+                            list = playlist,
+                            video = video,
+                            handlesBack = !isMinimized && !fillsWindow,
+                            onVideoClick = viewModel::showInPlaylist,
+                            onDismiss = { isPlaylistOpen = false },
+                        )
+                        CommentsPanel(
+                            visible = areCommentsShown,
+                            comments = comments,
+                            thread = thread,
+                            marks = marks,
+                            listState = commentsState,
+                            handlesBack = !isMinimized,
+                            onReplies = viewModel::openReplies,
+                            onLike = viewModel::setLiked,
+                            onDismiss = {
+                                areCommentsOpen = false
+                                viewModel.openReplies(null)
+                            },
+                        )
+                    }
+                },
+                overlay = {
+                    if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
+                        player = player,
+                        state = playerState,
+                        error = status.error,
+                        segments = status.segments,
+                        chapters = details?.chapters.orEmpty(),
+                        storyboard = storyboard,
+                        place = place,
+                        zoom = zoom,
+                        isFullscreen = fullscreen.isFullscreen,
+                        areControlsVisible = areControlsVisible,
+                        canHideControls = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen,
+                        onControlsVisible = { areControlsVisible = it },
+                        onSubtitles = viewModel::setShowSubtitles,
+                        onSettings = { areSettingsOpen = true },
+                        onFullscreen = fullscreen.set,
+                        onMinimize = { viewModel.setMinimized(true) },
+                        onRelated = {
+                            if (!details?.related.isNullOrEmpty()) {
+                                areControlsVisible = false
+                                areRelatedOpen = true
+                            }
+                        },
+                        onRetry = viewModel::retry,
+                    ) }
+                },
+                mini = {
+                    if (isMinimized && !isInPictureInPicture) MiniPlayer(
+                        player = player,
+                        state = playerState,
+                        window = place.mini,
+                        onExpand = { viewModel.setMinimized(false) },
+                        onClose = viewModel::close,
+                    )
+                },
+            )
+            if (!isInPictureInPicture) SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(bottom = if (fullscreen.isFullscreen || isMinimized) 88.dp else 8.dp),
+            ) { GlassSnackbar(it) }
 
-        if (playerState != null) PlaybackSettingsSheet(
-            visible = areSettingsOpen && !isInPictureInPicture,
-            qualities = playerState.qualities,
-            selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
-            speed = playerState.speed,
-            voices = playerState.voices,
-            voice = playerState.voice,
-            subtitles = playerState.subtitles,
-            shownSubtitles = playerState.shownSubtitles,
-            skipSponsors = settings.skipSponsors,
-            pictureInPicture = settings.pictureInPicture,
-            onQuality = { viewModel.setQuality(it?.lines) },
-            onSpeed = { player?.setPlaybackSpeed(it) },
-            onVoice = {
-                areSettingsOpen = false
-                areVoicesOpen = true
-            },
-            onSubtitles = {
-                areSettingsOpen = false
-                areSubtitlesOpen = true
-            },
-            onSkipSponsors = viewModel::setSkipSponsors,
-            onPictureInPicture = viewModel::setPictureInPicture,
-            onDismiss = { areSettingsOpen = false },
-        )
-        if (playerState != null) VoicesSheet(
-            visible = areVoicesOpen && !isInPictureInPicture,
-            voices = playerState.voices,
-            playing = playerState.voice,
-            onSelect = {
-                areVoicesOpen = false
-                viewModel.setVoice(it)
-            },
-            onDismiss = { areVoicesOpen = false },
-        )
-        if (playerState != null) SubtitlesSheet(
-            visible = areSubtitlesOpen && !isInPictureInPicture,
-            subtitles = playerState.subtitles,
-            shown = playerState.shownSubtitles,
-            onSelect = {
-                areSubtitlesOpen = false
-                if (it != null) viewModel.setSubtitles(it) else viewModel.setShowSubtitles(false)
-            },
-            onDismiss = { areSubtitlesOpen = false },
-        )
-        DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
-        RelatedVideosSheet(
-            visible = areRelatedOpen && !isInPictureInPicture,
-            videos = details?.related.orEmpty(),
-            onVideoClick = {
-                areRelatedOpen = false
-                onVideoClick(it)
-            },
-            onDismiss = { areRelatedOpen = false },
-        )
+            if (playerState != null) PlaybackSettingsSheet(
+                visible = areSettingsOpen && !isInPictureInPicture,
+                qualities = playerState.qualities,
+                selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
+                speed = playerState.speed,
+                voices = playerState.voices,
+                voice = playerState.voice,
+                subtitles = playerState.subtitles,
+                shownSubtitles = playerState.shownSubtitles,
+                skipSponsors = settings.skipSponsors,
+                pictureInPicture = settings.pictureInPicture,
+                onQuality = { viewModel.setQuality(it?.lines) },
+                onSpeed = { player?.setPlaybackSpeed(it) },
+                onVoice = {
+                    areSettingsOpen = false
+                    areVoicesOpen = true
+                },
+                onSubtitles = {
+                    areSettingsOpen = false
+                    areSubtitlesOpen = true
+                },
+                onSkipSponsors = viewModel::setSkipSponsors,
+                onPictureInPicture = viewModel::setPictureInPicture,
+                onDismiss = { areSettingsOpen = false },
+            )
+            if (playerState != null) VoicesSheet(
+                visible = areVoicesOpen && !isInPictureInPicture,
+                voices = playerState.voices,
+                playing = playerState.voice,
+                onSelect = {
+                    areVoicesOpen = false
+                    viewModel.setVoice(it)
+                },
+                onDismiss = { areVoicesOpen = false },
+            )
+            if (playerState != null) SubtitlesSheet(
+                visible = areSubtitlesOpen && !isInPictureInPicture,
+                subtitles = playerState.subtitles,
+                shown = playerState.shownSubtitles,
+                onSelect = {
+                    areSubtitlesOpen = false
+                    if (it != null) viewModel.setSubtitles(it) else viewModel.setShowSubtitles(false)
+                },
+                onDismiss = { areSubtitlesOpen = false },
+            )
+            DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
+            RelatedVideosSheet(
+                visible = areRelatedOpen && !isInPictureInPicture,
+                videos = details?.related.orEmpty(),
+                onVideoClick = {
+                    areRelatedOpen = false
+                    onVideoClick(it)
+                },
+                onDismiss = { areRelatedOpen = false },
+            )
+        }
     }
 }
 

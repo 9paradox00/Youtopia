@@ -101,8 +101,8 @@
     <string name="open_channel">Открыть канал</string>
     <string name="videos">Видео</string>
     <string name="channel_empty">На этом канале нет видео.</string>
-    <string name="mark_needs_account">Для лайков и подписок нужен аккаунт</string>
-    <string name="mark_not_saved">YouTube не сохранил отметку. Попробуйте ещё раз</string>
+    <string name="mark_needs_account">Для этого нужен аккаунт</string>
+    <string name="mark_not_saved">YouTube не сохранил изменение. Попробуйте ещё раз</string>
     <string name="downloads">Загрузки</string>
     <string name="download">Скачать</string>
     <string name="downloaded">Скачано</string>
@@ -126,4 +126,25 @@
     <string name="history_empty">Здесь появятся видео, которые вы посмотрите.</string>
     <string name="keep_history">Сохранять историю</string>
     <string name="keep_history_hint">YouTube узнаёт, что вы посмотрели, и точнее подбирает рекомендации. Если выключено, место остановки помнит только это приложение</string>
+    <string name="watch_later">Смотреть позже</string>
+    <string name="remove_from_watch_later">Убрать из «Смотреть позже»</string>
+    <string name="playlists">Плейлисты</string>
+    <string name="all_playlists">Все плейлисты</string>
+    <string name="save_to_playlist">Сохранить в плейлист</string>
+    <string name="save">Сохранить</string>
+    <string name="remove_from_playlist">Убрать из этого плейлиста</string>
+    <string name="new_playlist">Новый плейлист</string>
+    <string name="playlist_title">Название</string>
+    <string name="create">Создать</string>
+    <string name="saved_to">Добавлено в «%1$s»</string>
+    <string name="removed_from">Убрано из «%1$s»</string>
+    <string name="already_in">Уже есть в «%1$s»</string>
+    <string name="no_playlists">Плейлистов пока нет. Задержите палец на видео, чтобы сохранить его в плейлист.</string>
+    <string name="playlist_empty">В этом плейлисте нет видео.</string>
+    <string name="play_all">Смотреть всё</string>
+    <string name="video_of">%1$d из %2$d</string>
+    <string name="video_number">Видео %1$d</string>
+    <string name="up_next">Далее: %1$s</string>
+    <string name="open_playlist">Показать плейлист</string>
+    <string name="video_actions">Что сделать с видео</string>
 </resources>

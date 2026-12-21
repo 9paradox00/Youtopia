@@ -7,6 +7,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -124,10 +125,34 @@ fun CommentsPanel(
     onDismiss: () -> Unit,
 ) {
     BackHandler(enabled = visible && handlesBack) { if (thread != null) onReplies(null) else onDismiss() }
+    InfoPanel(
+        visible = visible && comments != null,
+        title = stringResource(if (thread != null) R.string.replies else R.string.comments),
+        onBack = if (thread != null) ({ onReplies(null) }) else null,
+        onDismiss = onDismiss,
+    ) {
+        when {
+            thread != null -> CommentsList(
+                thread.replies, rememberLazyListState(), marks, onLike, onReplies = {}, parent = thread.comment,
+            )
+            comments != null -> CommentsList(comments, listState, marks, onLike, onReplies)
+        }
+    }
+}
+
+/** Glass over what's under the player: the video goes on above. @param onBack null if there's nowhere to */
+@Composable
+fun InfoPanel(
+    visible: Boolean,
+    title: String,
+    onBack: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val drag = rememberSheetDrag(onDismiss)
     LaunchedEffect(visible) { if (visible) drag.offset = 0f }
     AnimatedVisibility(
-        visible = visible && comments != null,
+        visible = visible,
         enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
     ) {
@@ -135,22 +160,19 @@ fun CommentsPanel(
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                 Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (thread != null) IconButton({ onReplies(null) }) {
+                    if (onBack != null) IconButton(onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                     Text(
-                        stringResource(if (thread != null) R.string.replies else R.string.comments),
+                        title,
                         Modifier.weight(1f).padding(horizontal = 12.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 }
-                when {
-                    thread != null -> CommentsList(
-                        thread.replies, rememberLazyListState(), marks, onLike, onReplies = {}, parent = thread.comment,
-                    )
-                    comments != null -> CommentsList(comments, listState, marks, onLike, onReplies)
-                }
+                content()
             }
         }
     }

@@ -55,6 +55,7 @@ import io.github.smarttubemobile.ui.glass.StatusBarBlur
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
+import io.github.smarttubemobile.ui.playlists.VideoMenus
 
 /**
  * A channel with its videos, sorted into tabs as YouTube has them.
@@ -86,29 +87,31 @@ fun ChannelScreen(
     MarkMessages(snackbar, viewModel.problems, isEnabled = isInFront, onSignIn)
 
     GlassScreen {
-        savedTabs.SaveableStateProvider(selected) {
-            Feed(
-                state = feed,
-                onVideoClick = { if (it.isShorts && section != null) onShortsClick(it, section.pager) else onVideoClick(it) },
-                onLoadMore = { section?.loadMore() },
-                onRetry = { section?.retry() ?: viewModel.load() },
-                modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),
-                contentPadding = glassBarsPadding(),
-                hasShortsInGrid = true,
-                header = {
-                    ChannelHeader(channel, isSubscribed, viewModel::setSubscribed)
-                    if (state.sections.size > 1) Tabs(state.sections, selected, tabs, onClick = { selected = it })
-                },
-            ) {
-                CenteredMessage(stringResource(R.string.channel_empty))
+        VideoMenus(onSignIn, snackbar = snackbar) {
+            savedTabs.SaveableStateProvider(selected) {
+                Feed(
+                    state = feed,
+                    onVideoClick = { if (it.isShorts && section != null) onShortsClick(it, section.pager) else onVideoClick(it) },
+                    onLoadMore = { section?.loadMore() },
+                    onRetry = { section?.retry() ?: viewModel.load() },
+                    modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),
+                    contentPadding = glassBarsPadding(),
+                    hasShortsInGrid = true,
+                    header = {
+                        ChannelHeader(channel, isSubscribed, viewModel::setSubscribed)
+                        if (state.sections.size > 1) Tabs(state.sections, selected, tabs, onClick = { selected = it })
+                    },
+                ) {
+                    CenteredMessage(stringResource(R.string.channel_empty))
+                }
             }
+            StatusBarBlur(Modifier.align(Alignment.TopCenter))
+            GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), bar, navigation = { BackButton(onBack) })
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
+            ) { GlassSnackbar(it) }
         }
-        StatusBarBlur(Modifier.align(Alignment.TopCenter))
-        GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), bar, navigation = { BackButton(onBack) })
-        SnackbarHost(
-            snackbar,
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
-        ) { GlassSnackbar(it) }
     }
 }
 

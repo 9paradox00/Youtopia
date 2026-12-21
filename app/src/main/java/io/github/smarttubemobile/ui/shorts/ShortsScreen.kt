@@ -419,7 +419,7 @@ private fun ShortInfo(
             FilledRows(
                 gap = 8.dp,
                 Modifier.padding(top = 4.dp),
-                shortLast = {
+                short = {
                     GlassPill({ context.share(video) }, sidePadding = ActionPadding) {
                         Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
                     }

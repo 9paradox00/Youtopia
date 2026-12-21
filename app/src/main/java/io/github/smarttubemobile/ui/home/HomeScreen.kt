@@ -54,6 +54,7 @@ import io.github.smarttubemobile.ui.glass.StatusBarBlur
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
+import io.github.smarttubemobile.ui.playlists.VideoMenus
 import kotlinx.coroutines.launch
 
 private enum class Tab(val title: Int) {
@@ -94,73 +95,75 @@ fun HomeScreen(
     }
 
     GlassScreen {
-        Box(Modifier.fillMaxSize().nestedScroll(topBar.nestedScrollConnection)) {
-            savedTabs.SaveableStateProvider(tab) {
-                if (tab == Tab.Downloads) DownloadList(
-                    downloads = downloaded,
-                    onClick = { onVideoClick(it.video) },
-                    onMore = {
-                        managedId = it.video.id
-                        isManaging = true
-                    },
-                    contentPadding = padding,
-                    gridState = grids.getValue(tab),
-                    modifier = Modifier.glassContent(),
-                ) else AccountFeed(
-                    viewModel = when (tab) {
-                        Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, source = app.youTube::home) }
-                        Tab.Shorts -> appViewModel("shorts") { app, _ ->
-                            AccountFeedViewModel(app.accounts, isForShorts = true, app.youTube::shorts)
-                        }
-                        else -> appViewModel("subscriptions") { app, _ ->
-                            AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
-                        }
-                    },
-                    gridState = grids.getValue(tab),
-                    contentPadding = padding,
-                    isForShorts = tab == Tab.Shorts,
-                    onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
-                    onSignInClick = onGuestSignIn,
-                )
+        VideoMenus(onSignIn = { onGuestSignIn() }) {
+            Box(Modifier.fillMaxSize().nestedScroll(topBar.nestedScrollConnection)) {
+                savedTabs.SaveableStateProvider(tab) {
+                    if (tab == Tab.Downloads) DownloadList(
+                        downloads = downloaded,
+                        onClick = { onVideoClick(it.video) },
+                        onMore = {
+                            managedId = it.video.id
+                            isManaging = true
+                        },
+                        contentPadding = padding,
+                        gridState = grids.getValue(tab),
+                        modifier = Modifier.glassContent(),
+                    ) else AccountFeed(
+                        viewModel = when (tab) {
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, source = app.youTube::home) }
+                            Tab.Shorts -> appViewModel("shorts") { app, _ ->
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.youTube::shorts)
+                            }
+                            else -> appViewModel("subscriptions") { app, _ ->
+                                AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
+                            }
+                        },
+                        gridState = grids.getValue(tab),
+                        contentPadding = padding,
+                        isForShorts = tab == Tab.Shorts,
+                        onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
+                        onSignInClick = onGuestSignIn,
+                    )
+                }
             }
-        }
-        StatusBarBlur(Modifier.align(Alignment.TopCenter))
-        GlassTopBar(
-            title = stringResource(tab.title),
-            modifier = Modifier.align(Alignment.TopCenter),
-            state = topBar,
-        ) {
-            GlassIconButton(Icons.Default.Search, stringResource(R.string.search), onSearchClick)
-            GlassButtonSurface(onAccountClick, Modifier.size(GlassBarHeight)) {
-                Avatar(accounts?.selected?.avatarUrl, stringResource(R.string.account), size = 36.dp)
+            StatusBarBlur(Modifier.align(Alignment.TopCenter))
+            GlassTopBar(
+                title = stringResource(tab.title),
+                modifier = Modifier.align(Alignment.TopCenter),
+                state = topBar,
+            ) {
+                GlassIconButton(Icons.Default.Search, stringResource(R.string.search), onSearchClick)
+                GlassButtonSurface(onAccountClick, Modifier.size(GlassBarHeight)) {
+                    Avatar(accounts?.selected?.avatarUrl, stringResource(R.string.account), size = 36.dp)
+                }
             }
+            GlassNavigationBar(
+                items = listOf(
+                    GlassNavigationItem(stringResource(R.string.home), Icons.Default.Home) { onTabClick(Tab.Home) },
+                    GlassNavigationItem(stringResource(R.string.shorts), ImageVector.vectorResource(R.drawable.ic_shorts)) {
+                        onTabClick(Tab.Shorts)
+                    },
+                    GlassNavigationItem(stringResource(R.string.subscriptions), ImageVector.vectorResource(R.drawable.ic_subscriptions)) {
+                        onTabClick(Tab.Subscriptions)
+                    },
+                    GlassNavigationItem(stringResource(R.string.downloads), ImageVector.vectorResource(R.drawable.ic_download)) {
+                        onTabClick(Tab.Downloads)
+                    },
+                ),
+                selected = tab.ordinal,
+                place = navigation,
+                modifier = Modifier.align(
+                    if (navigation == NavigationPlace.Side) Alignment.CenterStart else Alignment.BottomCenter,
+                ),
+            )
+            DownloadedSheet(
+                visible = isManaging,
+                download = downloaded?.find { it.video.id == managedId },
+                onRetry = downloads::retry,
+                onRemove = downloads::remove,
+                onDismiss = { isManaging = false },
+            )
         }
-        GlassNavigationBar(
-            items = listOf(
-                GlassNavigationItem(stringResource(R.string.home), Icons.Default.Home) { onTabClick(Tab.Home) },
-                GlassNavigationItem(stringResource(R.string.shorts), ImageVector.vectorResource(R.drawable.ic_shorts)) {
-                    onTabClick(Tab.Shorts)
-                },
-                GlassNavigationItem(stringResource(R.string.subscriptions), ImageVector.vectorResource(R.drawable.ic_subscriptions)) {
-                    onTabClick(Tab.Subscriptions)
-                },
-                GlassNavigationItem(stringResource(R.string.downloads), ImageVector.vectorResource(R.drawable.ic_download)) {
-                    onTabClick(Tab.Downloads)
-                },
-            ),
-            selected = tab.ordinal,
-            place = navigation,
-            modifier = Modifier.align(
-                if (navigation == NavigationPlace.Side) Alignment.CenterStart else Alignment.BottomCenter,
-            ),
-        )
-        DownloadedSheet(
-            visible = isManaging,
-            download = downloaded?.find { it.video.id == managedId },
-            onRetry = downloads::retry,
-            onRemove = downloads::remove,
-            onDismiss = { isManaging = false },
-        )
     }
 }
 
