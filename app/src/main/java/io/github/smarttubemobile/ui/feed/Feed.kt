@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,15 +128,6 @@ fun Feed(
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
         state.sections.forEachIndexed { index, section ->
-            if (section.title != null) {
-                fullWidthItem("title $index") {
-                    Text(
-                        text = section.title,
-                        modifier = Modifier.padding(start = inset + 12.dp, end = inset + 12.dp, top = 16.dp, bottom = 6.dp),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-            }
             if (isShortsGrid) {
                 items(section.videos, key = { "video ${it.id}" }, contentType = { "shorts" }) {
                     ShortsCard(it, onClick = { onVideoClick(it) }, Modifier.fillMaxWidth().padding(6.dp))

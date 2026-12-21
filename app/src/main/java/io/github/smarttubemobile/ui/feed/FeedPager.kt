@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class FeedSection(val title: String?, val videos: List<Video>) {
+data class FeedSection(val videos: List<Video>) {
     /** Shown as a row of their own. */
     val isShorts: Boolean = videos.isNotEmpty() && videos.all { it.isShorts }
 }
@@ -49,14 +49,12 @@ data class FeedState(
  * @param continuesShorts whether to go on with groups of Shorts as well, rather than leave them as they come
  */
 class FeedPager(private val scope: CoroutineScope, private val continuesShorts: Boolean = false) {
-    private class Continuation(val title: String?, val load: suspend () -> FeedGroup?)
-
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
 
     private var source: () -> Flow<List<FeedGroup>> = { error("load() hasn't been called") }
     private var job: Job? = null
-    private val continuations = ArrayDeque<Continuation>()
+    private val continuations = ArrayDeque<suspend () -> FeedGroup?>()
     private val seen = HashSet<String>()
     /** Whether next pages go into the last section rather than a new one. */
     private var lastSectionIsOpen = false
@@ -90,17 +88,16 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
         launch(FeedStatus.LoadingMore, isMore = true) {
             var emptyPages = 0
             while (continuations.isNotEmpty()) {
-                val current = continuations.first()
-                val page = current.load()
+                val page = continuations.first()()
                 val videos = page?.videos.orEmpty().filter { seen.add(it.id) }
                 emptyPages = if (videos.isEmpty()) emptyPages + 1 else 0
-                if (videos.isNotEmpty()) append(current.title, videos)
+                if (videos.isNotEmpty()) append(videos)
 
                 continuations.removeFirst()
                 val next = page?.next
                 // After its end a feed may start over, that is, return what has been shown already.
                 if (next != null && emptyPages < MAX_EMPTY_PAGES) {
-                    continuations.addFirst(Continuation(current.title, next))
+                    continuations.addFirst(next)
                 } else {
                     lastSectionIsOpen = false
                     emptyPages = 0
@@ -117,20 +114,20 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     }
 
     private fun addGroup(group: FeedGroup): FeedSection? {
-        val section = FeedSection(group.title, group.videos.filter { seen.add(it.id) })
+        val section = FeedSection(group.videos.filter { seen.add(it.id) })
         // A shelf of Shorts goes on sideways, endlessly: not among other videos.
-        if (group.next != null && (continuesShorts || !section.isShorts)) continuations += Continuation(group.title, group.next)
+        if (group.next != null && (continuesShorts || !section.isShorts)) continuations += group.next
         return section.takeIf { it.videos.isNotEmpty() }
     }
 
-    private fun append(title: String?, videos: List<Video>) {
+    private fun append(videos: List<Video>) {
         _state.update {
             val last = it.sections.lastOrNull()
             it.copy(
                 sections = if (lastSectionIsOpen && last != null) {
                     it.sections.dropLast(1) + last.copy(videos = last.videos + videos)
                 } else {
-                    it.sections + FeedSection(title, videos)
+                    it.sections + FeedSection(videos)
                 }
             )
         }

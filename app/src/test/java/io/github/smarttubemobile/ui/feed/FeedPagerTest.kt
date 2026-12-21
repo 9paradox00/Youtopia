@@ -27,7 +27,7 @@ class FeedPagerTest {
     private fun group(title: String?, vararg ids: String, more: (suspend () -> FeedGroup?)? = null) =
         FeedGroup(title, videos(*ids), more)
 
-    private val sections get() = pager.state.value.sections.map { s -> s.title to s.videos.joinToString("") { it.id } }
+    private val sections get() = pager.state.value.sections.map { s -> s.videos.joinToString("") { it.id } }
     private val status get() = pager.state.value.status
 
     @Test
@@ -36,7 +36,7 @@ class FeedPagerTest {
         assertEquals(FeedStatus.HasMore, status)
         pager.loadMore()
         pager.loadMore()
-        assertEquals(listOf(null to "abcd"), sections)
+        assertEquals(listOf("abcd"), sections)
         assertEquals(FeedStatus.End, status)
         pager.loadMore()
         assertEquals(FeedStatus.End, status)
@@ -50,9 +50,9 @@ class FeedPagerTest {
                 listOf(group("2", "b") { group("2", "e") }),
             )
         }
-        assertEquals(listOf("1" to "a", "2" to "b"), sections)
+        assertEquals(listOf("a", "b"), sections)
         repeat(3) { pager.loadMore() }
-        assertEquals(listOf("1" to "a", "2" to "b", "1" to "cd", "2" to "e"), sections)
+        assertEquals(listOf("a", "b", "cd", "e"), sections)
         assertEquals(FeedStatus.End, status)
     }
 
@@ -62,7 +62,7 @@ class FeedPagerTest {
         fun same(): FeedGroup = group(null, "a", "b") { loads++; same() }
         pager.load { flowOf(listOf(same())) }
         pager.loadMore()
-        assertEquals(listOf(null to "ab"), sections)
+        assertEquals(listOf("ab"), sections)
         assertEquals(FeedStatus.End, status)
         assertEquals(3, loads)
     }
@@ -86,10 +86,10 @@ class FeedPagerTest {
         pager.load { flowOf(listOf(group(null, "a", more = more))) }
         pager.loadMore()
         assertEquals(FeedStatus.Failed(AppError.Network, isMore = true), status)
-        assertEquals(listOf(null to "a"), sections)
+        assertEquals(listOf("a"), sections)
         online = true
         pager.retry()
-        assertEquals(listOf(null to "ab"), sections)
+        assertEquals(listOf("ab"), sections)
     }
 
     @Test
@@ -99,10 +99,10 @@ class FeedPagerTest {
         online = false
         pager.refresh()
         assertEquals(FeedStatus.Failed(AppError.Network, isMore = false), status)
-        assertEquals(listOf(null to "a"), sections)
+        assertEquals(listOf("a"), sections)
         online = true
         pager.retry()
-        assertEquals(listOf(null to "a"), sections)
+        assertEquals(listOf("a"), sections)
         assertEquals(FeedStatus.End, status)
     }
 
@@ -114,6 +114,6 @@ class FeedPagerTest {
         assertEquals(FeedStatus.Loading, status)
         pager.load { flowOf(listOf(group(null, "new"))) }
         slow.complete(Unit)
-        assertEquals(listOf(null to "new"), sections)
+        assertEquals(listOf("new"), sections)
     }
 }
