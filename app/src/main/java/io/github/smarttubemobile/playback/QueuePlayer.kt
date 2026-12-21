@@ -1,5 +1,4 @@
 package io.github.smarttubemobile.playback
-
 import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -10,6 +9,8 @@ import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smarttubemobile.data.Video
+import kotlin.math.abs
+
 
 /**
  * What the screens, the notification and headphones control: [player] that can also go to the next and the previous
@@ -70,6 +71,8 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
             else -> queue.open(mediaItems.map(VideoItems::video), index)
         }
         val item = mediaItems.getOrNull(index)
+        // Only what's around it has changed.
+        if (item != null && isPlayingAt(item, startPositionMs)) return Futures.immediateVoidFuture()
         val position = if (startPositionMs == C.TIME_UNSET && item != null) positionOf(VideoItems.video(item)) else startPositionMs
         return super.handleSetMediaItems(listOfNotNull(item), 0, position)
     }
@@ -85,6 +88,11 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         return super.handleRemoveMediaItems(fromIndex, toIndex)
     }
 
+    private fun isPlayingAt(item: MediaItem, positionMs: Long): Boolean =
+        player.currentMediaItem?.mediaId == item.mediaId && positionMs != C.TIME_UNSET &&
+            player.playbackState.let { it == STATE_BUFFERING || it == STATE_READY } &&
+            abs(player.currentPosition - positionMs) < SAME_PLACE_MS
+
     private fun play(video: Video?): ListenableFuture<*> {
         if (video != null) {
             player.setMediaItem(VideoItems.create(video), positionOf(video))
@@ -97,6 +105,8 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
     private fun positionOf(video: Video): Long = resumeMs(video) ?: C.TIME_UNSET
 
     private companion object {
+        /** A position is a little late by the time it gets here. */
+        const val SAME_PLACE_MS = 2_000L
         val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
         val PREVIOUS = intArrayOf(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
     }
