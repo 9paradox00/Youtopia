@@ -24,8 +24,10 @@ import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
 import io.github.smarttubemobile.ui.channel.ChannelScreen
 import io.github.smarttubemobile.ui.common.appViewModel
+import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
+import io.github.smarttubemobile.ui.shorts.ShortsScreen
 import io.github.smarttubemobile.ui.video.VideoScreen
 import io.github.smarttubemobile.ui.video.VideoViewModel
 import kotlinx.serialization.Serializable
@@ -58,20 +60,29 @@ fun AppNavigation() {
         focus.clearFocus()
         videos.open(video)
     }
-    // Over the video there's no room for another screen, so it goes on in its small window.
+    val shorts by videos.shorts.collectAsStateWithLifecycle()
+    val openShorts = { video: Video, feed: FeedPager ->
+        focus.clearFocus()
+        videos.openShorts(video, feed)
+    }
+    // Over the video there's no room for another screen, so it goes on in its small window. Shorts have none.
+    val leaveVideo = { if (shorts != null) videos.close() else videos.setMinimized(true) }
     val openChannel = { channel: Channel, videoId: String ->
-        videos.setMinimized(true)
+        leaveVideo()
         if ((backStack.lastOrNull() as? ChannelKey)?.channel?.id != channel.id) backStack.add(ChannelKey(channel, videoId))
     }
     val signIn = { hasAccounts: Boolean ->
-        videos.setMinimized(true)
+        leaveVideo()
         backStack.open(if (hasAccounts) AccountKey else SignInKey)
     }
 
     Box {
-        Screens(backStack, openVideo, signIn, isInFront = openedVideo == null || isMinimized, if (isCovered) Modifier.unseen() else Modifier)
+        Screens(backStack, openVideo, openShorts, signIn, isInFront = openedVideo == null || isMinimized, if (isCovered) Modifier.unseen() else Modifier)
         openedVideo?.let {
-            VideoScreen(it, videos, openVideo, openChannel, signIn, onCovering = { isCovered = it })
+            when (val list = shorts) {
+                null -> VideoScreen(it, videos, openVideo, openChannel, signIn, onCovering = { isCovered = it })
+                else -> ShortsScreen(it, list, videos, openChannel, signIn, onCovering = { isCovered = it })
+            }
         }
     }
 }
@@ -84,6 +95,7 @@ private fun Modifier.unseen() = drawWithContent {}.clearAndSetSemantics {}
 private fun Screens(
     backStack: NavBackStack<NavKey>,
     openVideo: (Video) -> Unit,
+    openShorts: (Video, FeedPager) -> Unit,
     signIn: (hasAccounts: Boolean) -> Unit,
     isInFront: Boolean,
     modifier: Modifier,
@@ -100,6 +112,7 @@ private fun Screens(
             entry<HomeKey> {
                 HomeScreen(
                     onVideoClick = openVideo,
+                    onShortsClick = openShorts,
                     onSearchClick = { backStack.open(SearchKey) },
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },
@@ -112,7 +125,7 @@ private fun Screens(
                 AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })
             }
             entry<ChannelKey> {
-                ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, signIn)
+                ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, openShorts, signIn)
             }
             entry<SignInKey> {
                 SignInScreen(onBack = { backStack.close(SignInKey) }, onSignedIn = { backStack.popToFirst() })

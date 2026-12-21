@@ -13,6 +13,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,8 +100,14 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
+        // Shorts come with their first frame, which is often black. Most have a picture chosen for them as well.
+        val cover = remember(video.thumbnailUrl) {
+            video.thumbnailUrl?.takeIf { it.endsWith(FIRST_FRAME) }?.replace(FIRST_FRAME, CHOSEN_FRAME)?.replace("/vi/", "/vi_webp/")
+        }
+        var hasCover by remember(cover) { mutableStateOf(cover != null) }
         AsyncImage(
-            model = video.thumbnailUrl,
+            model = if (hasCover) cover else video.thumbnailUrl,
+            onError = { hasCover = false },
             contentDescription = null, // the title is right below
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
@@ -140,3 +150,6 @@ private fun BoxScope.Badge(text: String, color: Color) {
 
 private val LiveColor = Color(0xFFD9262B)
 private val ProgressColor = Color(0xFFFF3B30)
+
+private const val FIRST_FRAME = "/frame0.jpg"
+private const val CHOSEN_FRAME = "/oar2.webp"

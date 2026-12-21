@@ -15,12 +15,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** A feed that belongs to the account, loaded anew whenever another one is selected. */
+/**
+ * A feed that belongs to the account, loaded anew whenever another one is selected.
+ *
+ * @param isForShorts whether there's nothing else in it
+ */
 class AccountFeedViewModel(
     accounts: AccountRepository,
+    isForShorts: Boolean = false,
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
-    private val pager = FeedPager(viewModelScope)
+    val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
     val feed: StateFlow<FeedState> = pager.state
 
     val isGuest: StateFlow<Boolean> = accounts.state

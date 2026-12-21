@@ -56,6 +56,16 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
+    fun shortsAreGivenToGuestsAsWell() {
+        val first = await { repository.shorts().toList() }.flatten().last()
+        val second = await { first.next!!() }!!
+        (first.videos.take(3) + second.videos.take(3)).forEach(::println)
+        assertTrue(first.videos.size > 5)
+        assertTrue((first.videos + second.videos).all { it.isShorts && it.thumbnailUrl != null && it.title.isNotBlank() })
+        assertTrue((second.videos.map { it.id } - first.videos.map { it.id }.toSet()).isNotEmpty())
+    }
+
+    @Test
     fun detailsAndSegmentsAreGiven() {
         val details = await { repository.details(BIG_BUCK_BUNNY) }
         details.related.take(4).forEach(::println)

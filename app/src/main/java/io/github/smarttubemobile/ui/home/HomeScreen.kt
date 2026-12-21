@@ -44,6 +44,7 @@ import io.github.smarttubemobile.ui.downloads.DownloadList
 import io.github.smarttubemobile.ui.downloads.DownloadedSheet
 import io.github.smarttubemobile.ui.downloads.DownloadsViewModel
 import io.github.smarttubemobile.ui.feed.Feed
+import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.feed.FeedStatus
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
 import io.github.smarttubemobile.ui.glass.GlassButtonSurface
@@ -60,13 +61,14 @@ import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import kotlinx.coroutines.launch
 
 private enum class Tab(val title: Int) {
-    Home(R.string.home), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
+    Home(R.string.home), Shorts(R.string.shorts), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onVideoClick: (Video) -> Unit,
+    onShortsClick: (Video, FeedPager) -> Unit,
     onSearchClick: () -> Unit,
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
@@ -75,7 +77,7 @@ fun HomeScreen(
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // Here rather than in the tabs, so that each keeps its place.
-    val grids = mapOf(Tab.Home to rememberLazyGridState(), Tab.Subscriptions to rememberLazyGridState(), Tab.Downloads to rememberLazyGridState())
+    val grids = Tab.entries.associateWith { rememberLazyGridState() }
     val savedTabs = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     // With accounts there already it's enough to select one.
@@ -111,14 +113,18 @@ fun HomeScreen(
                     modifier = Modifier.glassContent(),
                 ) else AccountFeed(
                     viewModel = when (tab) {
-                        Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, app.youTube::home) }
+                        Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, source = app.youTube::home) }
+                        Tab.Shorts -> appViewModel("shorts") { app, _ ->
+                            AccountFeedViewModel(app.accounts, isForShorts = true, app.youTube::shorts)
+                        }
                         else -> appViewModel("subscriptions") { app, _ ->
-                            AccountFeedViewModel(app.accounts, app.youTube::subscriptions)
+                            AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
                         }
                     },
                     gridState = grids.getValue(tab),
                     contentPadding = padding,
-                    onVideoClick = onVideoClick,
+                    isForShorts = tab == Tab.Shorts,
+                    onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
                     onSignInClick = onGuestSignIn,
                 )
             }
@@ -137,6 +143,9 @@ fun HomeScreen(
         GlassNavigationBar(
             items = listOf(
                 GlassNavigationItem(stringResource(R.string.home), Icons.Default.Home) { onTabClick(Tab.Home) },
+                GlassNavigationItem(stringResource(R.string.shorts), ImageVector.vectorResource(R.drawable.ic_shorts)) {
+                    onTabClick(Tab.Shorts)
+                },
                 GlassNavigationItem(stringResource(R.string.subscriptions), ImageVector.vectorResource(R.drawable.ic_subscriptions)) {
                     onTabClick(Tab.Subscriptions)
                 },
@@ -166,7 +175,8 @@ private fun AccountFeed(
     viewModel: AccountFeedViewModel,
     gridState: LazyGridState,
     contentPadding: PaddingValues,
-    onVideoClick: (Video) -> Unit,
+    isForShorts: Boolean,
+    onVideoClick: (Video, FeedPager) -> Unit,
     onSignInClick: () -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
@@ -189,14 +199,16 @@ private fun AccountFeed(
     ) {
         Feed(
             state = feed,
-            onVideoClick = onVideoClick,
+            onVideoClick = { onVideoClick(it, viewModel.pager) },
             onLoadMore = viewModel::loadMore,
             onRetry = viewModel::retry,
             modifier = Modifier.glassContent(),
             gridState = gridState,
             contentPadding = contentPadding,
+            hasShortsInGrid = isForShorts,
         ) {
-            if (isGuest) {
+            // Shorts are there without an account as well.
+            if (isGuest && !isForShorts) {
                 CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
                     Button(onSignInClick) { Text(stringResource(R.string.sign_in_action)) }
                 }

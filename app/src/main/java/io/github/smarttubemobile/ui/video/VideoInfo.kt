@@ -135,7 +135,7 @@ fun VideoHeading(
 }
 
 @Composable
-private fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onSubscribe: (Boolean) -> Unit) {
+fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onSubscribe: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = ChannelRowHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -171,7 +171,7 @@ private fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> U
 
 /** @param details null until it's known whether it's liked: until then there's nothing to change */
 @Composable
-private fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Unit) {
+fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Unit) {
     val count = countWithMark(details?.likes, wasMarked = details?.isLiked == true, isMarked = isLiked)
     val description = stringResource(R.string.like)
     GlassPill(
@@ -189,7 +189,7 @@ private fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolea
 }
 
 @Composable
-private fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick, sidePadding = ActionPadding) {
+fun DownloadButton(download: VideoDownload?, onClick: () -> Unit) = GlassPill(onClick, sidePadding = ActionPadding) {
     val state = download?.state
     val size = Modifier.size(18.dp)
     when (state) {
@@ -220,7 +220,7 @@ fun LikeIcon(isLiked: Boolean, size: Dp) = Icon(
     tint = if (isLiked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
 )
 
-private fun Context.share(video: Video) {
+fun Context.share(video: Video) {
     val link = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, "https://youtu.be/${video.id}")
@@ -320,8 +320,8 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
 )
 
 private val EmptyLines = Regex("\n\\s*\n")
-private val ChannelRowHeight = 56.dp
+val ChannelRowHeight = 56.dp
 
 /** Small enough for all the buttons to fit into a row on a usual phone. */
-private val ActionPadding = 10.dp
+val ActionPadding = 10.dp
 private val MinCardWidth = 320.dp

@@ -45,6 +45,7 @@ import io.github.smarttubemobile.ui.common.SubscribeButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.feed.Feed
+import io.github.smarttubemobile.ui.feed.FeedPager
 import io.github.smarttubemobile.ui.feed.FeedState
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassScreen
@@ -68,6 +69,7 @@ fun ChannelScreen(
     isInFront: Boolean,
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
+    onShortsClick: (Video, FeedPager) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
     viewModel: ChannelViewModel = appViewModel { app, _ -> ChannelViewModel(channel, videoId, app.youTube, app.marks) },
 ) {
@@ -87,7 +89,7 @@ fun ChannelScreen(
         savedTabs.SaveableStateProvider(selected) {
             Feed(
                 state = feed,
-                onVideoClick = onVideoClick,
+                onVideoClick = { if (it.isShorts && section != null) onShortsClick(it, section.pager) else onVideoClick(it) },
                 onLoadMore = { section?.loadMore() },
                 onRetry = { section?.retry() ?: viewModel.load() },
                 modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),

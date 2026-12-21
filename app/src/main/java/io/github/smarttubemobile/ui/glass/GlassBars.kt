@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +73,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 val GlassBarHeight = 48.dp
 private val BarPadding = 8.dp
 private val ItemPadding = 6.dp
-private val BottomItemSize = DpSize(104.dp, 52.dp)
+private val BottomItemSize = DpSize(92.dp, 52.dp)
 private val SideItemSize = DpSize(76.dp, 60.dp)
 
 /** Where the floating navigation is. */
@@ -220,7 +222,11 @@ fun GlassNavigationBar(
     modifier: Modifier = Modifier,
 ) {
     val isAtSide = place == NavigationPlace.Side
-    val itemSize = if (isAtSide) SideItemSize else BottomItemSize
+    val itemSize = if (isAtSide) SideItemSize else {
+        // Four of them may not fit into a narrow phone.
+        val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        BottomItemSize.copy(width = minOf(BottomItemSize.width, (window - ItemPadding * 2 - BarPadding * 2) / items.size))
+    }
     val itemShape = if (isAtSide) smoothShape(24.dp) else CircleShape
     val indicator by animateFloatAsState(
         targetValue = selected.toFloat(),

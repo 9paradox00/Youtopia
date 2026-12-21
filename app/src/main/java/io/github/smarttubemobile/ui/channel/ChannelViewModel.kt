@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** A part of a channel, on a tab of its own. @property title null for the one YouTube hasn't named */
-class ChannelSection(val title: String?, private val pager: FeedPager) {
+class ChannelSection(val title: String?, val pager: FeedPager) {
     val feed: StateFlow<FeedState> = pager.state
     fun loadMore() = pager.loadMore()
     fun retry() = pager.retry()

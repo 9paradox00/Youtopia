@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -40,6 +41,9 @@ import io.github.smarttubemobile.playback.VideoItems
 import io.github.smarttubemobile.settings.PlayerSettings
 import io.github.smarttubemobile.settings.SettingsRepository
 import io.github.smarttubemobile.ui.downloads.OptionsState
+import io.github.smarttubemobile.ui.feed.FeedPager
+import io.github.smarttubemobile.ui.feed.FeedState
+import io.github.smarttubemobile.ui.feed.FeedStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -83,6 +87,12 @@ class VideoViewModel(
     val video: StateFlow<Video?> = _video.asStateFlow()
 
     val isMinimized: StateFlow<Boolean> = saved.getStateFlow(MINIMIZED, false)
+
+    private val _shorts = MutableStateFlow(_video.value?.let(::shortsOf))
+
+    /** Those to go through with a swipe, the open one among them. Null if the open video is an ordinary one. */
+    val shorts: StateFlow<List<Video>?> = _shorts.asStateFlow()
+    private var shortsJob: Job? = null
 
     private val _player = MutableStateFlow<Player?>(null)
 
@@ -136,6 +146,7 @@ class VideoViewModel(
 
     /** The one that has begun to play. */
     private val loadedId = MutableStateFlow<String?>(null)
+    val loaded: StateFlow<String?> = loadedId.asStateFlow()
 
     /** Small frames to seek by, null if there are none or not yet. */
     val storyboard: StateFlow<Storyboard?> = loadedId
@@ -169,7 +180,10 @@ class VideoViewModel(
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             // The one from the feed has more told about it than the player has.
             if (mediaItem != null && _video.value != null && mediaItem.mediaId != _video.value?.id) {
-                setVideo(VideoItems.video(mediaItem))
+                val short = _shorts.value?.find { it.id == mediaItem.mediaId }
+                val video = short ?: VideoItems.video(mediaItem)
+                if (short == null) setShorts(shortsOf(video))
+                setVideo(video)
             }
         }
 
@@ -182,12 +196,51 @@ class VideoViewModel(
         if (_video.value != null) connect()
     }
 
-    fun open(video: Video) {
+    fun open(video: Video) = open(video, shortsOf(video))
+
+    /** @param feed what to go through from this one on, which goes on as its end comes near */
+    fun openShorts(video: Video, feed: FeedPager) {
+        open(video, feed.state.value.shorts().takeIf { shorts -> shorts.any { it.id == video.id } } ?: listOf(video))
+        shortsJob = viewModelScope.launch { follow(feed) }
+    }
+
+    private fun open(video: Video, shorts: List<Video>?) {
+        setShorts(shorts)
         setVideo(video)
         setMinimized(false)
         val controller = _player.value
         if (controller != null) play(controller) else connect()
     }
+
+    /** Another one of the [shorts]. */
+    fun showShort(video: Video) {
+        if (video.id == _video.value?.id) return
+        setVideo(video)
+        _player.value?.let(::play)
+    }
+
+    private suspend fun follow(feed: FeedPager) {
+        var lastId: String? = null
+        combine(feed.state, _video, ::Pair).collect { (state, video) ->
+            val shorts = state.shorts()
+            val index = shorts.indexOfFirst { it.id == video?.id }
+            if (index < 0) return@collect
+            _shorts.value = shorts
+            // After a failure not again and again, but with the next one.
+            val canLoad = state.status == FeedStatus.HasMore || state.status is FeedStatus.Failed && lastId != video?.id
+            lastId = video?.id
+            if (canLoad && shorts.size - index <= SHORTS_AHEAD) feed.loadMore()
+        }
+    }
+
+    private fun setShorts(shorts: List<Video>?) {
+        shortsJob?.cancel()
+        _shorts.value = shorts
+    }
+
+    private fun shortsOf(video: Video): List<Video>? = if (video.isShorts) listOf(video) else null
+
+    private fun FeedState.shorts() = sections.flatMap { it.videos }.filter { it.isShorts }
 
     fun setMinimized(minimized: Boolean) {
         saved[MINIMIZED] = minimized
@@ -195,6 +248,7 @@ class VideoViewModel(
 
     /** Stops the video. */
     fun close() {
+        setShorts(null)
         setVideo(null)
         _player.value?.run {
             stop()
@@ -301,8 +355,19 @@ class VideoViewModel(
     /** Plays the open video, unless it's playing already. */
     private fun play(controller: Player) {
         val video = _video.value ?: return
+        val shorts = _shorts.value
+        // They're so short that one often wants to see them again.
+        controller.repeatMode = if (shorts != null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         if (controller.currentMediaItem?.mediaId == video.id) return
-        controller.setMediaItem(VideoItems.create(video))
+        val index = shorts?.indexOfFirst { it.id == video.id } ?: -1
+        if (shorts != null && index >= 0) {
+            // The ones around it are for the buttons out of the app.
+            val from = maxOf(0, index - SHORTS_AROUND)
+            val around = shorts.subList(from, minOf(shorts.size, index + SHORTS_AROUND + 1))
+            controller.setMediaItems(around.map(VideoItems::create), index - from, C.TIME_UNSET)
+        } else {
+            controller.setMediaItem(VideoItems.create(video))
+        }
         controller.prepare()
         controller.play()
     }
@@ -340,5 +405,9 @@ class VideoViewModel(
         const val TAG = "Video"
         const val VIDEO = "video"
         const val MINIMIZED = "minimized"
+
+        /** How many are left when more are asked for. */
+        const val SHORTS_AHEAD = 6
+        const val SHORTS_AROUND = 10
     }
 }

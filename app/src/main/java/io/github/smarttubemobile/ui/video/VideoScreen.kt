@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -133,7 +134,6 @@ fun VideoScreen(
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     val download by viewModel.download.collectAsStateWithLifecycle()
-    val downloadOptions by viewModel.downloadOptions.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
@@ -310,25 +310,7 @@ fun VideoScreen(
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
         )
-        // Which one it is, is up to when it was opened: it shouldn't turn into the other.
-        val hasDownload = remember(isDownloadOpen) { download != null }
-        DownloadOptionsSheet(
-            visible = isDownloadOpen && !hasDownload,
-            state = downloadOptions,
-            onSelect = {
-                viewModel.startDownload(it)
-                isDownloadOpen = false
-            },
-            onRetry = viewModel::loadDownloadOptions,
-            onDismiss = { isDownloadOpen = false },
-        )
-        DownloadedSheet(
-            visible = isDownloadOpen && hasDownload && download != null,
-            download = download,
-            onRetry = viewModel::retryDownload,
-            onRemove = viewModel::removeDownload,
-            onDismiss = { isDownloadOpen = false },
-        )
+        DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
         RelatedVideosSheet(
             visible = areRelatedOpen && !isInPictureInPicture,
             videos = details?.related.orEmpty(),
@@ -339,6 +321,32 @@ fun VideoScreen(
             onDismiss = { areRelatedOpen = false },
         )
     }
+}
+
+/** What the open video can be downloaded in, or what to do with it if it is already. */
+@Composable
+fun BoxScope.DownloadSheets(viewModel: VideoViewModel, isOpen: Boolean, onDismiss: () -> Unit) {
+    val download by viewModel.download.collectAsStateWithLifecycle()
+    val options by viewModel.downloadOptions.collectAsStateWithLifecycle()
+    // Which one it is, is up to when it was opened: it shouldn't turn into the other.
+    val hasDownload = remember(isOpen) { download != null }
+    DownloadOptionsSheet(
+        visible = isOpen && !hasDownload,
+        state = options,
+        onSelect = {
+            viewModel.startDownload(it)
+            onDismiss()
+        },
+        onRetry = viewModel::loadDownloadOptions,
+        onDismiss = onDismiss,
+    )
+    DownloadedSheet(
+        visible = isOpen && hasDownload && download != null,
+        download = download,
+        onRetry = viewModel::retryDownload,
+        onRemove = viewModel::removeDownload,
+        onDismiss = onDismiss,
+    )
 }
 
 private val PlayerCorner = 24.dp
@@ -509,7 +517,7 @@ private val MaxPaneWidth = 1050.dp
 
 /** Shows what has been skipped, with a way back to it. */
 @Composable
-private fun SkipMessages(snackbar: SnackbarHostState, skipped: Flow<SkipSegment>, onUndo: (Long) -> Unit) {
+fun SkipMessages(snackbar: SnackbarHostState, skipped: Flow<SkipSegment>, onUndo: (Long) -> Unit) {
     val resources = LocalResources.current
     // The player comes later than the first composition.
     val undo by rememberUpdatedState(onUndo)
@@ -542,7 +550,7 @@ private val SkipCategory.title: Int
  * app is out of sight.
  */
 @Composable
-private fun HideVideoWhenUnseen(player: Player?) {
+fun HideVideoWhenUnseen(player: Player?) {
     val owner = LocalLifecycleOwner.current
     val activity = LocalActivity.current
     DisposableEffect(player, owner, activity) {
@@ -564,7 +572,7 @@ private fun Player.setVideoHidden(hidden: Boolean) {
 
 /** Without the permission the sound still goes on out of the app, but there's nothing to stop it with. */
 @Composable
-private fun AskForNotifications(shouldAsk: suspend () -> Boolean) {
+fun AskForNotifications(shouldAsk: suspend () -> Boolean) {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {

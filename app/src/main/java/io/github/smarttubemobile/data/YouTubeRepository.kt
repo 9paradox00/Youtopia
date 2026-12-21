@@ -53,6 +53,12 @@ class YouTubeRepository(
         emit(listOfNotNull(content.subscriptionsObserve.awaitCore()?.toFeedGroup()))
     }
 
+    /**
+     * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody. The core
+     * asks for each of them separately, so it takes a few seconds.
+     */
+    fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup()) }
+
     fun search(query: String): Flow<List<FeedGroup>> = flow {
         val groups = content.getSearchObserve(query).awaitCore().orEmpty().filterNotNull()
         // The title of the first group only repeats the query.
