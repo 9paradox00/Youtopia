@@ -59,31 +59,39 @@ class StreamRepository(private val service: ServiceManager) {
         isLive -> null
         containsDashFormats() -> StreamSource.DashManifest(
             xml = createMpdStream().use { it.readBytes() },
-            subtitles = subtitles.orEmpty().mapNotNull { it.toTrack() },
+            subtitles = subtitleTracks(),
         )
         containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
         containsUrlFormats() -> createUrlList()?.firstOrNull()?.let(StreamSource::Progressive)
         else -> null
     }
 
+    private fun MediaItemFormatInfo.subtitleTracks(): List<SubtitleTrack> =
+        subtitles.orEmpty().mapNotNull { it.toTrack() }
+            .withoutRepeats()
+            .markOriginal(originalAudioLanguage(adaptiveFormats.orEmpty().mapNotNull { it.audioTrackId }))
+
+    /** The core tells the kind no other way than by the address. */
     private fun MediaSubtitle.toTrack(): SubtitleTrack? {
         val url = baseUrl ?: return null
         val kind = when {
-            // The core tells no other way: a translation is said to be of the same type as what it's made from.
+            // A translation is said to be of the same type as what it's made from.
             "&tlang=" in url -> Subtitles.Kind.Translated
-            isAutoDub -> Subtitles.Kind.Dub
+            DUB in url -> Subtitles.Kind.Dub
             type == AUTOMATIC -> Subtitles.Kind.Automatic
             else -> Subtitles.Kind.Author
         }
         val language = languageCode ?: return null
         // The core marks with an asterisk all that a machine has made.
         val name = name?.removeSuffix("*")?.trim().orEmpty().ifEmpty { language }
-        return SubtitleTrack(url, Subtitles(language, name, kind, isOriginal || isOriginalAuto))
+        return SubtitleTrack(url, Subtitles(language, name, kind))
     }
 
     private companion object {
         const val TAG = "Streams"
         const val AUTOMATIC = "asr"
+        /** What YouTube has heard in a dub: the core knows them by this, see its PlayerResultExtensions. */
+        const val DUB = "variant=timing-optimized"
         /** That's how many the core has. */
         const val CLIENTS = 11
     }

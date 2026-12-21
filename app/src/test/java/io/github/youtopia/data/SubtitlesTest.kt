@@ -43,4 +43,47 @@ class SubtitlesTest {
         assertEquals(heard, (all - english).choose(emptyList()))
         assertNull(emptyList<Subtitles>().choose(listOf("en")))
     }
+
+    private fun track(language: String, kind: Subtitles.Kind, url: String = "$language/$kind") =
+        SubtitleTrack(url, Subtitles(language, language, kind))
+
+    @Test
+    fun originalSoundTellsTheLanguage() {
+        assertEquals("ru", originalAudioLanguage(listOf("en.10", "ru.4", "de.3")))
+        assertEquals(null, originalAudioLanguage(listOf("en.10", "de")))
+        assertEquals(null, originalAudioLanguage(emptyList()))
+    }
+
+    @Test
+    fun ownSubtitlesInTheVideosLanguageAreOriginal() {
+        val tracks = listOf(
+            track("en", Subtitles.Kind.Author),
+            track("ru", Subtitles.Kind.Author),
+            track("ru-RU", Subtitles.Kind.Author),
+            track("ru", Subtitles.Kind.Automatic),
+            track("de", Subtitles.Kind.Dub),
+            track("fr", Subtitles.Kind.Translated),
+        )
+        val original = tracks.markOriginal("ru-RU").filter { it.subtitles.isOriginal }.map { it.url }
+        assertEquals(listOf("ru-RU/Author", "ru/Automatic"), original)
+    }
+
+    @Test
+    fun withoutOriginalSoundWhatYouTubeHeardTellsTheLanguage() {
+        val tracks = listOf(track("de", Subtitles.Kind.Dub), track("en", Subtitles.Kind.Author), track("en", Subtitles.Kind.Automatic))
+        assertEquals(listOf("en/Author", "en/Automatic"), tracks.markOriginal(null).filter { it.subtitles.isOriginal }.map { it.url })
+        assertEquals(emptyList<SubtitleTrack>(), listOf(track("en", Subtitles.Kind.Author)).markOriginal(null).filter { it.subtitles.isOriginal })
+    }
+
+    @Test
+    fun translationsDoNotRepeatTheVideosOwn() {
+        val tracks = listOf(
+            track("en", Subtitles.Kind.Automatic, url = "a"),
+            track("de", Subtitles.Kind.Dub, url = "b"),
+            track("en", Subtitles.Kind.Translated, url = "a"),
+            track("de", Subtitles.Kind.Translated, url = "a&tlang=de"),
+            track("fr", Subtitles.Kind.Translated, url = "a&tlang=fr"),
+        )
+        assertEquals(listOf("a", "b", "a&tlang=fr"), tracks.withoutRepeats().map { it.url })
+    }
 }
