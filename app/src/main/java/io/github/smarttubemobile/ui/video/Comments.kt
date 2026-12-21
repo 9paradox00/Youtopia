@@ -13,25 +13,29 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Comment
+import io.github.smarttubemobile.data.Mark
+import io.github.smarttubemobile.data.countWithMark
 import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
@@ -110,9 +116,11 @@ fun CommentsPanel(
     visible: Boolean,
     comments: CommentsPager?,
     thread: CommentThread?,
+    marks: Map<Mark, Boolean>,
     listState: LazyListState,
     handlesBack: Boolean,
     onReplies: (Comment?) -> Unit,
+    onLike: (Comment, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     BackHandler(enabled = visible && handlesBack) { if (thread != null) onReplies(null) else onDismiss() }
@@ -138,8 +146,10 @@ fun CommentsPanel(
                     IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 }
                 when {
-                    thread != null -> CommentsList(thread.replies, rememberLazyListState(), onReplies = {}, parent = thread.comment)
-                    comments != null -> CommentsList(comments, listState, onReplies)
+                    thread != null -> CommentsList(
+                        thread.replies, rememberLazyListState(), marks, onLike, onReplies = {}, parent = thread.comment,
+                    )
+                    comments != null -> CommentsList(comments, listState, marks, onLike, onReplies)
                 }
             }
         }
@@ -148,7 +158,14 @@ fun CommentsPanel(
 
 /** @param parent the comment these reply to, on top of them */
 @Composable
-private fun CommentsList(pager: CommentsPager, listState: LazyListState, onReplies: (Comment) -> Unit, parent: Comment? = null) {
+private fun CommentsList(
+    pager: CommentsPager,
+    listState: LazyListState,
+    marks: Map<Mark, Boolean>,
+    onLike: (Comment, Boolean) -> Unit,
+    onReplies: (Comment) -> Unit,
+    parent: Comment? = null,
+) {
     val state by pager.state.collectAsStateWithLifecycle()
     LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
     // The status changes with every page, so a page too short to scroll is followed by the next one.
@@ -167,12 +184,14 @@ private fun CommentsList(pager: CommentsPager, listState: LazyListState, onRepli
         flingBehavior = rememberDeviceFling(),
     ) {
         if (parent != null) item(key = "parent") {
-            CommentRow(parent, onReplies = null)
+            CommentRow(parent, marks.isLiked(parent), onLike, onReplies = null)
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
         items(state.comments, key = { it.id }, contentType = { "comment" }) { comment ->
             CommentRow(
                 comment,
+                marks.isLiked(comment),
+                onLike,
                 onReplies = { onReplies(comment) }.takeIf { comment.repliesKey != null },
                 Modifier.padding(start = if (parent != null) 28.dp else 0.dp),
             )
@@ -199,7 +218,13 @@ private fun CommentsList(pager: CommentsPager, listState: LazyListState, onRepli
 
 /** @param onReplies null if there are none to open */
 @Composable
-private fun CommentRow(comment: Comment, onReplies: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun CommentRow(
+    comment: Comment,
+    isLiked: Boolean,
+    onLike: (Comment, Boolean) -> Unit,
+    onReplies: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     var isExpanded by rememberSaveable(comment.id) { mutableStateOf(false) }
     var isLong by remember { mutableStateOf(false) }
@@ -228,17 +253,24 @@ private fun CommentRow(comment: Comment, onReplies: (() -> Unit)?, modifier: Mod
                 )
                 if (isLong || isExpanded) MoreLabel(isExpanded, Modifier.padding(top = 4.dp))
             }
-            if (comment.likes != null || onReplies != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    comment.likes?.let { likes ->
-                        val description = stringResource(R.string.likes, likes)
+            if (comment.likes != null || comment.likeKey != null || onReplies != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val count = countWithMark(comment.likes, comment.isLiked, isLiked)
+                    val description = count?.let { stringResource(R.string.likes, it) } ?: stringResource(R.string.like)
+                    CompositionLocalProvider(LocalContentColor provides secondary) {
                         Row(
-                            Modifier.clearAndSetSemantics { contentDescription = description },
+                            Modifier
+                                .offset(x = (-8).dp)
+                                .clip(CircleShape)
+                                .toggleable(isLiked, enabled = comment.likeKey != null, role = Role.Checkbox) { onLike(comment, it) }
+                                .heightIn(min = 36.dp)
+                                .padding(horizontal = 8.dp)
+                                .clearAndSetSemantics { contentDescription = description },
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.ThumbUp, contentDescription = null, Modifier.size(14.dp), tint = secondary)
-                            Text(likes, color = secondary, style = MaterialTheme.typography.labelMedium)
+                            LikeIcon(isLiked, 16.dp)
+                            if (count != null) Text(count, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     if (onReplies != null) Text(
@@ -252,5 +284,7 @@ private fun CommentRow(comment: Comment, onReplies: (() -> Unit)?, modifier: Mod
         }
     }
 }
+
+private fun Map<Mark, Boolean>.isLiked(comment: Comment) = this[Mark.CommentLike(comment.id)] ?: comment.isLiked
 
 private const val LOAD_MORE_AHEAD = 6

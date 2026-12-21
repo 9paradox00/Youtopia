@@ -17,8 +17,12 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.Comment
+import io.github.smarttubemobile.data.Mark
+import io.github.smarttubemobile.data.MarkProblem
+import io.github.smarttubemobile.data.MarkRepository
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.data.Video
@@ -41,7 +45,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -58,6 +64,8 @@ class VideoViewModel(
     private val context: Context,
     private val youTube: YouTubeRepository,
     private val settingsRepository: SettingsRepository,
+    private val markRepository: MarkRepository,
+    accounts: AccountRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _video = MutableStateFlow(saved.get<Bundle>(VIDEO)?.let { decodeFromSavedState<Video>(it) })
@@ -80,9 +88,10 @@ class VideoViewModel(
     /** Segments as they're skipped. */
     val skipped: SharedFlow<SkipSegment> = _skipped.asSharedFlow()
 
-    /** Null until loaded. */
-    val details: StateFlow<VideoDetails?> = _video.map { it?.id }.distinctUntilChanged()
-        .transformLatest { id ->
+    /** Null until loaded. Another account has its own likes and subscriptions, so they're loaded anew for it. */
+    val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull()) { video, state -> video?.id to state.selected?.id }
+        .distinctUntilChanged()
+        .transformLatest { (id, _) ->
             emit(null)
             if (id != null) emit(loadDetails(id))
         }
@@ -94,6 +103,10 @@ class VideoViewModel(
         .distinctUntilChanged()
         .map { key -> key?.let(::commentsPager) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Those left since the details were loaded. */
+    val marks: StateFlow<Map<Mark, Boolean>> = markRepository.marks
+    val markProblems: SharedFlow<MarkProblem> = markRepository.problems
 
     private val _thread = MutableStateFlow<CommentThread?>(null)
 
@@ -166,6 +179,16 @@ class VideoViewModel(
             stop()
             clearMediaItems()
         }
+    }
+
+    fun setLiked(isLiked: Boolean) {
+        markRepository.setLiked(_video.value?.id ?: return, isLiked)
+    }
+
+    fun setLiked(comment: Comment, isLiked: Boolean) = markRepository.setLiked(comment, isLiked)
+
+    fun setSubscribed(isSubscribed: Boolean) {
+        markRepository.setSubscribed(details.value?.channel?.id ?: return, _video.value?.id ?: return, isSubscribed)
     }
 
     /** @param comment null to go back to the comments */

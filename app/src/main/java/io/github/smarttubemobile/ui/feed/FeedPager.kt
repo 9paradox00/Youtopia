@@ -45,8 +45,10 @@ data class FeedState(
  * that has them, then of the second one and so on. No video is shown twice.
  *
  * To be used on the main thread, [scope] included.
+ *
+ * @param continuesShorts whether to go on with groups of Shorts as well, rather than leave them as they come
  */
-class FeedPager(private val scope: CoroutineScope) {
+class FeedPager(private val scope: CoroutineScope, private val continuesShorts: Boolean = false) {
     private class Continuation(val title: String?, val load: suspend () -> FeedGroup?)
 
     private val _state = MutableStateFlow(FeedState())
@@ -116,8 +118,8 @@ class FeedPager(private val scope: CoroutineScope) {
 
     private fun addGroup(group: FeedGroup): FeedSection? {
         val section = FeedSection(group.title, group.videos.filter { seen.add(it.id) })
-        // A shelf of Shorts goes on sideways, endlessly: not here.
-        if (group.next != null && !section.isShorts) continuations += Continuation(group.title, group.next)
+        // A shelf of Shorts goes on sideways, endlessly: not among other videos.
+        if (group.next != null && (continuesShorts || !section.isShorts)) continuations += Continuation(group.title, group.next)
         return section.takeIf { it.videos.isNotEmpty() }
     }
 

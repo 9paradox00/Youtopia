@@ -82,4 +82,13 @@
     <string name="replies">Ответы</string>
     <string name="no_comments">Комментариев пока нет</string>
     <string name="likes">Нравится: %1$s</string>
+    <string name="like">Нравится</string>
+    <string name="share">Поделиться</string>
+    <string name="subscribe">Подписаться</string>
+    <string name="subscribed">Вы подписаны</string>
+    <string name="open_channel">Открыть канал</string>
+    <string name="videos">Видео</string>
+    <string name="channel_empty">На этом канале нет видео.</string>
+    <string name="mark_needs_account">Для лайков и подписок нужен аккаунт</string>
+    <string name="mark_not_saved">YouTube не сохранил отметку. Попробуйте ещё раз</string>
 </resources>

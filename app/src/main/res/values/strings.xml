@@ -83,4 +83,13 @@
     <string name="replies">Replies</string>
     <string name="no_comments">No comments yet</string>
     <string name="likes">Likes: %1$s</string>
+    <string name="like">Like</string>
+    <string name="share">Share</string>
+    <string name="subscribe">Subscribe</string>
+    <string name="subscribed">Subscribed</string>
+    <string name="open_channel">Open the channel</string>
+    <string name="videos">Videos</string>
+    <string name="channel_empty">This channel has no videos.</string>
+    <string name="mark_needs_account">Likes and subscriptions need an account</string>
+    <string name="mark_not_saved">YouTube hasn\'t saved it. Try again</string>
 </resources>

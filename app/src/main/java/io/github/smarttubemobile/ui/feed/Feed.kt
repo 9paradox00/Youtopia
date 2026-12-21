@@ -47,6 +47,8 @@ import kotlinx.coroutines.flow.filter
  * Videos one under another, or in several columns where there's room, with Shorts in rows of their own. Asks for more
  * as the end comes near.
  *
+ * @param hasShortsInGrid whether Shorts are the feed itself rather than a row in it
+ * @param header scrolls along, on top of the videos or of what's there instead of them
  * @param empty shown if there turn out to be no videos at all
  */
 @Composable
@@ -58,6 +60,8 @@ fun Feed(
     modifier: Modifier = Modifier,
     gridState: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(),
+    hasShortsInGrid: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
 ) {
     // Otherwise the grid would stay at the index it's at, whatever video is there now.
@@ -71,13 +75,16 @@ fun Feed(
 
     val status = state.status
     if (state.sections.isEmpty()) {
-        when (status) {
-            FeedStatus.Idle -> {}
-            FeedStatus.Loading, FeedStatus.LoadingMore ->
-                Box(modifier.fillMaxSize().padding(contentPadding), Alignment.Center) { CircularWavyProgressIndicator() }
-            is FeedStatus.Failed ->
-                CenteredMessage(status.error.message(), modifier.padding(contentPadding)) { RetryButton(onRetry) }
-            FeedStatus.HasMore, FeedStatus.End -> Box(modifier.fillMaxSize().padding(contentPadding)) { empty() }
+        Column(modifier.fillMaxSize().padding(contentPadding)) {
+            header?.invoke()
+            Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
+                when (status) {
+                    FeedStatus.Idle -> {}
+                    FeedStatus.Loading, FeedStatus.LoadingMore -> CircularWavyProgressIndicator()
+                    is FeedStatus.Failed -> CenteredMessage(status.error.message()) { RetryButton(onRetry) }
+                    FeedStatus.HasMore, FeedStatus.End -> empty()
+                }
+            }
         }
         return
     }
@@ -103,14 +110,22 @@ fun Feed(
         bottom = contentPadding.calculateBottomPadding(),
     )
     val fling = rememberDeviceFling()
+    val isShortsGrid = hasShortsInGrid && state.sections.all { it.isShorts }
     LazyVerticalGrid(
         // In a low window a wide card wouldn't fit into the height.
-        columns = GridCells.Adaptive(minSize = if (room.isLow && room.isWide) 240.dp else 320.dp),
+        columns = GridCells.Adaptive(
+            minSize = when {
+                isShortsGrid -> 160.dp
+                room.isLow && room.isWide -> 240.dp
+                else -> 320.dp
+            },
+        ),
         modifier = modifier.fillMaxSize(),
         state = gridState,
         contentPadding = padding,
         flingBehavior = fling,
     ) {
+        if (header != null) fullWidthItem("header") { Column { header() } }
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
         state.sections.forEachIndexed { index, section ->
@@ -123,7 +138,11 @@ fun Feed(
                     )
                 }
             }
-            if (section.isShorts) {
+            if (isShortsGrid) {
+                items(section.videos, key = { "video ${it.id}" }, contentType = { "shorts" }) {
+                    ShortsCard(it, onClick = { onVideoClick(it) }, Modifier.fillMaxWidth().padding(6.dp))
+                }
+            } else if (section.isShorts) {
                 fullWidthItem("shorts $index") {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = inset, vertical = 6.dp),

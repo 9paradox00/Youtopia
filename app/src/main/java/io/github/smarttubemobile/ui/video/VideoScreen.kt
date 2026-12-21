@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,19 +21,17 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -87,16 +84,17 @@ import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.playback.closestTo
+import io.github.smarttubemobile.ui.common.MarkMessages
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassScreen
-import io.github.smarttubemobile.ui.glass.GlassSurface
-import io.github.smarttubemobile.ui.glass.denseGlass
+import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.sideInsets
 import io.github.smarttubemobile.ui.glass.smoothShape
 import kotlin.math.abs
@@ -110,7 +108,14 @@ import kotlinx.coroutines.flow.Flow
  * @param onCovering whether nothing can be seen of the screens under it
  */
 @Composable
-fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -> Unit, onCovering: (Boolean) -> Unit) {
+fun VideoScreen(
+    video: Video,
+    viewModel: VideoViewModel,
+    onVideoClick: (Video) -> Unit,
+    onChannelClick: (channel: Channel, videoId: String) -> Unit,
+    onSignIn: (hasAccounts: Boolean) -> Unit,
+    onCovering: (Boolean) -> Unit,
+) {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -129,6 +134,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val areCommentsShown = areCommentsOpen && comments != null
+    val marks by viewModel.marks.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
     val infoState = key(video.id) { rememberLazyGridState() }
     val commentsState = key(video.id) { rememberLazyListState() }
@@ -176,6 +182,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
+    MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
         BackHandler(enabled = !areSettingsOpen && !areRelatedOpen && (!areCommentsShown || fillsWindow)) {
@@ -205,7 +212,16 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
                 val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
                 PlayerPicture(player, ratio, zoom)
             },
-            heading = { if (!isOnlyWindow) VideoHeading(video) },
+            heading = {
+                if (!isOnlyWindow) VideoHeading(
+                    video = video,
+                    details = details,
+                    marks = marks,
+                    onChannelClick = { onChannelClick(it, video.id) },
+                    onSubscribe = viewModel::setSubscribed,
+                    onLike = viewModel::setLiked,
+                )
+            },
             info = { heading ->
                 if (!isOnlyWindow) {
                     // Another video begins with its description collapsed.
@@ -216,9 +232,11 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
                         visible = areCommentsShown,
                         comments = comments,
                         thread = thread,
+                        marks = marks,
                         listState = commentsState,
                         handlesBack = !isMinimized,
                         onReplies = viewModel::openReplies,
+                        onLike = viewModel::setLiked,
                         onDismiss = {
                             areCommentsOpen = false
                             viewModel.openReplies(null)
@@ -343,22 +361,6 @@ private fun VideoGlow(video: Video) {
 }
 
 @Composable
-private fun GlassSnackbar(data: SnackbarData) {
-    GlassSurface(
-        Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
-        shape = CircleShape,
-        style = denseGlass(),
-    ) {
-        Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-            data.visuals.actionLabel?.let { label ->
-                TextButton(data::performAction) { Text(label, style = MaterialTheme.typography.labelLarge) }
-            }
-        }
-    }
-}
-
-@Composable
 fun PlayerError(error: AppError, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 48.dp),
@@ -396,7 +398,9 @@ private fun VideoLayout(
     Layout(
         contents = listOf(
             {
-                if (!fillsWindow) Box { if (hasTwoPanes) heading() else info(heading) }
+                if (!fillsWindow) Box {
+                    if (hasTwoPanes) Box(Modifier.verticalScroll(rememberScrollState())) { heading() } else info(heading)
+                }
             },
             { if (!fillsWindow && hasTwoPanes) Box { info(null) } },
             { Box { picture() } },

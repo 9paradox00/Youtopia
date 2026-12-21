@@ -13,9 +13,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -248,6 +253,29 @@ fun GlassCardSurface(
             .then(if (isPlain) Modifier.plainPanel(shape, overPicture = false) else Modifier.frostedPanel(shape))
             .clip(shape)
             .clickable(interactions, if (isPlain) LocalIndication.current else null, role = Role.Button, onClick = onClick),
+        content = content,
+    )
+}
+
+/**
+ * A small button of any width, or a tab, that scrolls with the content.
+ *
+ * @param color instead of glass
+ */
+@Composable
+fun GlassPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color? = null,
+    content: @Composable RowScope.() -> Unit,
+) = GlassCardSurface(onClick, CircleShape, modifier) {
+    Row(
+        Modifier
+            .then(if (color != null) Modifier.background(color) else Modifier)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }

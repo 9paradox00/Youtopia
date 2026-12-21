@@ -1,0 +1,160 @@
+package io.github.smarttubemobile.ui.channel
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.Channel
+import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.ui.common.Avatar
+import io.github.smarttubemobile.ui.common.BackButton
+import io.github.smarttubemobile.ui.common.CenteredMessage
+import io.github.smarttubemobile.ui.common.MarkMessages
+import io.github.smarttubemobile.ui.common.SubscribeButton
+import io.github.smarttubemobile.ui.common.appViewModel
+import io.github.smarttubemobile.ui.common.rememberDeviceFling
+import io.github.smarttubemobile.ui.feed.Feed
+import io.github.smarttubemobile.ui.feed.FeedState
+import io.github.smarttubemobile.ui.glass.GlassPill
+import io.github.smarttubemobile.ui.glass.GlassScreen
+import io.github.smarttubemobile.ui.glass.GlassSnackbar
+import io.github.smarttubemobile.ui.glass.GlassTopBar
+import io.github.smarttubemobile.ui.glass.StatusBarBlur
+import io.github.smarttubemobile.ui.glass.glassBarsPadding
+import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.glass.rememberHidingBarState
+
+/**
+ * A channel with its videos, sorted into tabs as YouTube has them.
+ *
+ * @param videoId a video of the channel
+ * @param isInFront whether no video covers it
+ */
+@Composable
+fun ChannelScreen(
+    channel: Channel,
+    videoId: String,
+    isInFront: Boolean,
+    onBack: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    onSignIn: (hasAccounts: Boolean) -> Unit,
+    viewModel: ChannelViewModel = appViewModel { app, _ -> ChannelViewModel(channel, videoId, app.youTube, app.marks) },
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val isSubscribed by viewModel.isSubscribed.collectAsStateWithLifecycle()
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val section = state.sections.getOrNull(selected)
+    val feed = section?.feed?.collectAsStateWithLifecycle()?.value ?: FeedState(status = state.status)
+    // Each tab keeps its place.
+    val savedTabs = rememberSaveableStateHolder()
+    val tabs = rememberLazyListState()
+    val bar = rememberHidingBarState()
+    val snackbar = remember { SnackbarHostState() }
+    MarkMessages(snackbar, viewModel.problems, isEnabled = isInFront, onSignIn)
+
+    GlassScreen {
+        savedTabs.SaveableStateProvider(selected) {
+            Feed(
+                state = feed,
+                onVideoClick = onVideoClick,
+                onLoadMore = { section?.loadMore() },
+                onRetry = { section?.retry() ?: viewModel.load() },
+                modifier = Modifier.nestedScroll(bar.nestedScrollConnection).glassContent(),
+                contentPadding = glassBarsPadding(),
+                hasShortsInGrid = true,
+                header = {
+                    ChannelHeader(channel, isSubscribed, viewModel::setSubscribed)
+                    if (state.sections.size > 1) Tabs(state.sections, selected, tabs, onClick = { selected = it })
+                },
+            ) {
+                CenteredMessage(stringResource(R.string.channel_empty))
+            }
+        }
+        StatusBarBlur(Modifier.align(Alignment.TopCenter))
+        GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), bar, navigation = { BackButton(onBack) })
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
+        ) { GlassSnackbar(it) }
+    }
+}
+
+@Composable
+private fun ChannelHeader(channel: Channel, isSubscribed: Boolean, onSubscribe: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(channel.avatarUrl, contentDescription = null, size = 80.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(channel.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            channel.subscribers?.let {
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+            SubscribeButton(isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun Tabs(sections: List<ChannelSection>, selected: Int, state: LazyListState, onClick: (Int) -> Unit) {
+    LazyRow(
+        Modifier.selectableGroup(),
+        state,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        flingBehavior = rememberDeviceFling(),
+    ) {
+        itemsIndexed(sections) { index, section ->
+            val colors = MaterialTheme.colorScheme
+            val isSelected = index == selected
+            GlassPill(
+                onClick = { onClick(index) },
+                Modifier.semantics {
+                    role = Role.Tab
+                    this.selected = isSelected
+                },
+                color = if (isSelected) colors.onSurface else null,
+            ) {
+                Text(
+                    section.title ?: stringResource(R.string.videos),
+                    color = if (isSelected) colors.surface else colors.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

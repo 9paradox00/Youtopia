@@ -18,9 +18,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.smarttubemobile.data.Channel
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
+import io.github.smarttubemobile.ui.channel.ChannelScreen
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
@@ -40,21 +42,37 @@ data object AccountKey : NavKey
 @Serializable
 data object SignInKey : NavKey
 
+/** @property videoId the video it was opened from */
+@Serializable
+data class ChannelKey(val channel: Channel, val videoId: String) : NavKey
+
 @Composable
 fun AppNavigation() {
     val backStack = rememberNavBackStack(HomeKey)
-    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, saved) }
+    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.accounts, saved) }
     val openedVideo by videos.video.collectAsStateWithLifecycle()
+    val isMinimized by videos.isMinimized.collectAsStateWithLifecycle()
     var isCovered by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val openVideo = { video: Video ->
         focus.clearFocus()
         videos.open(video)
     }
+    // Over the video there's no room for another screen, so it goes on in its small window.
+    val openChannel = { channel: Channel, videoId: String ->
+        videos.setMinimized(true)
+        if ((backStack.lastOrNull() as? ChannelKey)?.channel?.id != channel.id) backStack.add(ChannelKey(channel, videoId))
+    }
+    val signIn = { hasAccounts: Boolean ->
+        videos.setMinimized(true)
+        backStack.open(if (hasAccounts) AccountKey else SignInKey)
+    }
 
     Box {
-        Screens(backStack, openVideo, if (isCovered) Modifier.unseen() else Modifier)
-        openedVideo?.let { VideoScreen(it, videos, onVideoClick = openVideo, onCovering = { isCovered = it }) }
+        Screens(backStack, openVideo, signIn, isInFront = openedVideo == null || isMinimized, if (isCovered) Modifier.unseen() else Modifier)
+        openedVideo?.let {
+            VideoScreen(it, videos, openVideo, openChannel, signIn, onCovering = { isCovered = it })
+        }
     }
 }
 
@@ -63,7 +81,13 @@ private fun Modifier.unseen() = drawWithContent {}.clearAndSetSemantics {}
 
 /** All but the video, which is over them. */
 @Composable
-private fun Screens(backStack: NavBackStack<NavKey>, openVideo: (Video) -> Unit, modifier: Modifier) {
+private fun Screens(
+    backStack: NavBackStack<NavKey>,
+    openVideo: (Video) -> Unit,
+    signIn: (hasAccounts: Boolean) -> Unit,
+    isInFront: Boolean,
+    modifier: Modifier,
+) {
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -86,6 +110,9 @@ private fun Screens(backStack: NavBackStack<NavKey>, openVideo: (Video) -> Unit,
             }
             entry<AccountKey> {
                 AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })
+            }
+            entry<ChannelKey> {
+                ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, signIn)
             }
             entry<SignInKey> {
                 SignInScreen(onBack = { backStack.close(SignInKey) }, onSignedIn = { backStack.popToFirst() })
