@@ -1,5 +1,6 @@
 package io.github.smarttubemobile.ui.glass
 
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
@@ -83,6 +85,13 @@ class HidingBarState {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             offset = (offset + available.y).coerceIn(-height, 0f)
             return Offset.Zero
+        }
+
+        /** Never stops halfway, over the clock. */
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            val target = if (offset < -height / 2) -height else 0f
+            if (offset != target) animate(offset, target) { value, _ -> offset = value }
+            return Velocity.Zero
         }
     }
 

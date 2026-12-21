@@ -93,6 +93,7 @@ fun BoxScope.GlassSheet(
                     onDragStopped = { drag.settle(it) },
                 ),
             shape = smoothShape(36.dp),
+            style = denseGlass(),
         ) {
             Column {
                 Box(

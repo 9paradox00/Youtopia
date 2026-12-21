@@ -108,7 +108,10 @@ private fun <T> Choice(
                 onClick = { onSelect(it) },
                 label = { Text(label(it)) },
                 shape = CircleShape,
-                colors = FilterChipDefaults.filterChipColors(containerColor = Color.Transparent),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = Color.Transparent,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                ),
             )
         }
     }

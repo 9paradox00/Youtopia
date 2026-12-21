@@ -69,8 +69,9 @@ object GlassStyles {
         }
     }
 
-    /** Keeps what's behind it visible: for controls over a picture or video, with a dimming layer under them. */
+    /** Keeps what's behind it visible, but dark enough for white icons on any picture: for controls over a video. */
     val Clear: GlassStyle = GlassStyle.clear.then {
+        tint(Color.Black.copy(alpha = 0.4f))
         pressed {
             scale(0.94f)
             lightingIntensity(1f)
