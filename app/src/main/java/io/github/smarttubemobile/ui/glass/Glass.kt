@@ -58,6 +58,9 @@ import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+
 
 /*
  * Glass floats over the content and refracts it. What's under the glass of a screen is drawn into its sources:
@@ -211,6 +214,7 @@ fun GlassButtonSurface(
     role: Role = Role.Button,
     contentAlignment: Alignment = Alignment.Center,
     enabled: Boolean = true,
+    touch: Touch = Touch.Press,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -220,7 +224,7 @@ fun GlassButtonSurface(
         modifier = modifier
             .glass(shape, style, interactions)
             .clip(shape)
-            .clickable(interactions, indication, enabled, role = role, onClick = onClick),
+            .clickable(interactions, indication, enabled, role = role, onClick = onClick.felt(touch)),
         contentAlignment = contentAlignment,
         content = content,
     )
@@ -241,6 +245,7 @@ fun GlassCardSurface(
     fillsWidth: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
+    touch: Touch = Touch.Press,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -265,7 +270,7 @@ fun GlassCardSurface(
                 role = Role.Button,
                 onLongClickLabel = longClickLabel,
                 onLongClick = onLongClick,
-                onClick = onClick,
+                onClick = onClick.felt(touch),
             ),
         propagateMinConstraints = fillsWidth,
         content = content,
@@ -284,8 +289,9 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     color: Color? = null,
     sidePadding: Dp = 16.dp,
+    touch: Touch = Touch.Press,
     content: @Composable RowScope.() -> Unit,
-) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true) {
+) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, touch = touch) {
     Row(
         Modifier
             .then(if (color != null) Modifier.background(color) else Modifier)
@@ -325,8 +331,9 @@ fun GlassIconButton(
     style: GlassStyle = GlassStyles.Regular,
     tint: Color = LocalContentColor.current,
     enabled: Boolean = true,
+    touch: Touch = Touch.Press,
 ) {
-    GlassButtonSurface(onClick, modifier.size(size), style = style, enabled = enabled) {
+    GlassButtonSurface(onClick, modifier.size(size), style = style, enabled = enabled, touch = touch) {
         Icon(icon, contentDescription, Modifier.size(iconSize), tint = if (enabled) tint else tint.copy(alpha = 0.35f))
     }
 }

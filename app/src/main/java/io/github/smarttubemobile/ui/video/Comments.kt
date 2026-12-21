@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -71,6 +72,9 @@ import io.github.smarttubemobile.ui.glass.SheetHandle
 import io.github.smarttubemobile.ui.glass.denseGlass
 import io.github.smarttubemobile.ui.glass.dragDown
 import io.github.smarttubemobile.ui.glass.rememberSheetDrag
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+import io.github.smarttubemobile.ui.touch.play
 import kotlinx.coroutines.flow.first
 
 /** The first comment, and the way to the others. */
@@ -80,7 +84,7 @@ fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier =
     LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
     GlassSurface(modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.comments), style = MaterialTheme.typography.titleSmall)
@@ -160,7 +164,7 @@ fun InfoPanel(
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                 Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) IconButton(onBack) {
+                    if (onBack != null) IconButton(onBack.felt()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                     Text(
@@ -170,7 +174,7 @@ fun InfoPanel(
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                    IconButton(onDismiss.felt()) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 }
                 content()
             }
@@ -263,9 +267,11 @@ private fun CommentRow(
             )
             Column(
                 // The text itself answers the tap: a flash over it would only disturb the reading.
-                if (!isLong && !isExpanded) Modifier else Modifier.clickable(interactionSource = null, indication = null) {
-                    isExpanded = !isExpanded
-                },
+                if (!isLong && !isExpanded) Modifier else Modifier.clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = { isExpanded = !isExpanded }.felt(),
+                ),
             ) {
                 Text(
                     comment.text,
@@ -280,12 +286,21 @@ private fun CommentRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     val count = countWithMark(comment.likes, comment.isLiked, isLiked)
                     val description = count?.let { stringResource(R.string.likes, it) } ?: stringResource(R.string.like)
+                    val haptic = LocalHapticFeedback.current
                     CompositionLocalProvider(LocalContentColor provides secondary) {
                         Row(
                             Modifier
                                 .offset(x = (-8).dp)
                                 .clip(CircleShape)
-                                .toggleable(isLiked, enabled = comment.likeKey != null, role = Role.Checkbox) { onLike(comment, it) }
+                                .toggleable(
+                                    isLiked,
+                                    enabled = comment.likeKey != null,
+                                    role = Role.Checkbox,
+                                    onValueChange = {
+                                        haptic.play(if (it) Touch.Done else Touch.Off)
+                                        onLike(comment, it)
+                                    },
+                                )
                                 .heightIn(min = 36.dp)
                                 .padding(horizontal = 8.dp)
                                 .clearAndSetSemantics { contentDescription = description },
@@ -298,7 +313,7 @@ private fun CommentRow(
                     }
                     if (onReplies != null) Text(
                         comment.replies ?: stringResource(R.string.replies),
-                        Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onReplies).padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onReplies.felt()).padding(horizontal = 10.dp, vertical = 8.dp),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                     )

@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,6 +59,9 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.play
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -285,6 +287,8 @@ private fun rememberGestures(
     /** What the speed was before it was doubled, and the video it was for. */
     val held = remember { mutableStateOf<Pair<String?, Float>?>(null) }
     val currentChapters by rememberUpdatedState(chapters)
+    /** Whether something would happen if the finger let go of the video now. */
+    val isFarEnough = remember { mutableStateOf(false) }
 
     return object : PlayerGestures {
         override val isZoomable get() = isFullscreen && player != null
@@ -295,12 +299,14 @@ private fun rememberGestures(
         override fun onSeek(forward: Boolean) {
             if (player == null) return
             if (forward) player.seekForward() else player.seekBack()
+            haptic.play(Touch.Press)
             hints.seek(forward)
         }
 
         override fun onChapter(forward: Boolean) {
             val chapter = currentChapters.from(player?.currentPosition ?: return, forward) ?: return
             player.seekTo(chapter.startMs)
+            haptic.play(Touch.Choice)
             hints.note(chapter.title)
         }
 
@@ -308,7 +314,7 @@ private fun rememberGestures(
             if (player == null || !player.isPlaying || player.isCurrentMediaItemLive) return false
             held.value = player.currentMediaItem?.mediaId to player.playbackParameters.speed
             player.setPlaybackSpeed(2f)
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.play(Touch.Hold)
             hints.note(doubleSpeed, isLasting = true)
             onControlsHidden()
             return true
@@ -330,29 +336,46 @@ private fun rememberGestures(
             } else {
                 place.minimizeBy(by, wholeWay = maxOf(place.mini.rect.top - place.full.top, place.full.height * 1.5f))
             }
+            val isFar = abs(place.pull) > with(density) { FarPull.toPx() } || place.minimized > FAR_MINIMIZED
+            if (isFar && !isFarEnough.value) haptic.play(Touch.Threshold)
+            isFarEnough.value = isFar
+        }
+
+        /** Thrown, the video gets there without the finger. */
+        private fun feelThrow() {
+            if (!isFarEnough.value) haptic.play(Touch.Threshold)
         }
 
         override fun onDragEnd(velocity: Float) = with(density) {
-            val far = 70.dp.toPx()
+            val far = FarPull.toPx()
             val fast = 875.dp.toPx()
             val pull = place.pull
             when {
                 isFullscreen -> {
                     if (pull > far || pull > 0 && velocity > fast) {
+                        feelThrow()
                         place.endPull()
                         onFullscreen(false)
                     } else {
-                        if (pull < -far || pull < 0 && velocity < -fast) onRelated()
+                        if (pull < -far || pull < 0 && velocity < -fast) {
+                            feelThrow()
+                            onRelated()
+                        }
                         place.settle(isMinimized = false)
                     }
                 }
                 pull < -far || pull < 0 && velocity < -fast -> {
+                    feelThrow()
                     place.endPull()
                     onFullscreen(true)
                 }
-                place.minimized > 0.25f && velocity > -fast || place.minimized > 0 && velocity > fast -> onMinimize()
+                place.minimized > FAR_MINIMIZED && velocity > -fast || place.minimized > 0 && velocity > fast -> {
+                    feelThrow()
+                    onMinimize()
+                }
                 else -> place.settle(isMinimized = false)
             }
+            isFarEnough.value = false
         }
 
         override fun onZoom(center: Offset, pan: Offset, by: Float) {
@@ -363,6 +386,8 @@ private fun rememberGestures(
         override fun onZoomEnd() {
             val before = zoom.scale
             zoom.settle()
+            // It has snapped to the edges of the screen.
+            if (zoom.scale != before && (zoom.isFilling || !zoom.isZoomed)) haptic.play(Touch.Choice)
             if (hints.note != null || zoom.scale != before) hints.note(zoomText())
         }
 
@@ -429,5 +454,8 @@ private val LeftBulge = GenericShape { size, _ ->
 @Composable
 private fun Modifier.cutoutPadding(isFullscreen: Boolean) = if (isFullscreen) displayCutoutPadding() else this
 
+/** How far the video is to be pulled for something to happen. */
+private val FarPull = 70.dp
+private const val FAR_MINIMIZED = 0.25f
 private const val CONTROLS_TIMEOUT_MS = 3_000L
 private const val END_SETTLES_MS = 300L

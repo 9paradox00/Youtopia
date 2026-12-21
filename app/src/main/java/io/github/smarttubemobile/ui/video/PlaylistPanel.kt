@@ -42,6 +42,7 @@ import io.github.smarttubemobile.ui.feed.FeedStatus
 import io.github.smarttubemobile.ui.feed.VideoRow
 import io.github.smarttubemobile.ui.feed.videos
 import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.touch.felt
 import kotlinx.coroutines.flow.first
 
 /** What playlist the video is from, what comes next, and the way to the others. */
@@ -54,7 +55,7 @@ fun PlaylistCard(list: PlayingList, video: Video, onClick: () -> Unit, modifier:
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.open_playlist), role = Role.Button, onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.open_playlist), role = Role.Button, onClick = onClick.felt())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,

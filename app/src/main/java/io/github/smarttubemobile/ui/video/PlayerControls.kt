@@ -94,6 +94,8 @@ import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -140,6 +142,7 @@ fun PlayerControls(
     val frames = remember(storyboard, duration, state.isLive) {
         storyboard?.takeIf { duration > 0 && !state.isLive }?.let { Frames(it, duration) }
     }
+    seeking.Felt(chapters, duration, frames?.storyboard?.frameMs)
     if (frames != null && seeking.isActive) {
         val context = LocalContext.current
         LaunchedEffect(frames) { frames.load(context) }
@@ -181,7 +184,7 @@ fun PlayerControls(
                             .onGloballyPositioned { bar = it.positionInRoot().x - left to it.size.width.toFloat() },
                     )
                     TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
-                    Box(Modifier.fillMaxHeight().width(44.dp).clickable(role = Role.Button, onClick = onFullscreen), Alignment.Center) {
+                    Box(Modifier.fillMaxHeight().width(44.dp).clickable(role = Role.Button, onClick = onFullscreen.felt()), Alignment.Center) {
                         Icon(
                             ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
                             stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
@@ -243,6 +246,7 @@ private fun BoxScope.UsualControls(
         onClick = { onLike(!isLiked) },
         // The bar below has as much room around it.
         Modifier.align(Alignment.BottomStart).padding(start = ControlsPadding).semantics { toggleableState = ToggleableState(isLiked) },
+        touch = if (isLiked) Touch.Off else Touch.Done,
     )
     // Of one opened by its address there may be nothing to show.
     val offered = next?.takeIf { state.isEnded && state.hasNext && it.title.isNotBlank() }
@@ -276,11 +280,13 @@ private fun CornerButton(
     sizes: ControlSizes,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    touch: Touch = Touch.Press,
 ) = GlassIconButton(
     icon = icon,
     contentDescription = stringResource(text),
     onClick = onClick,
     modifier = modifier,
+    touch = touch,
     size = sizes.corner,
     iconSize = sizes.corner * 0.54f,
     style = GlassStyles.Clear,
@@ -294,6 +300,7 @@ private fun NextVideo(video: Video, startsAtMs: Long?, sizes: ControlSizes, onCl
     modifier = modifier.widthIn(max = 420.dp),
     shape = smoothShape(24.dp),
     style = GlassStyles.Clear,
+    touch = Touch.Key,
 ) {
     Row(
         // Clear glass alone wouldn't keep the text readable over a bright picture.
@@ -343,7 +350,7 @@ private fun Countdown(toMs: Long, modifier: Modifier) {
 /** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
 @Composable
 private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>, sizes: ControlSizes) {
-    Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = seeking::play))
+    Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = seeking::play.felt(Touch.Key)))
     Column(Modifier.matchParentSize().padding(top = 8.dp, start = 60.dp, end = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         ChapterAt(seeking.positionMs, chapters)
         // Whatever is left of a small player.
@@ -353,6 +360,7 @@ private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>, size
                 icon = Icons.Default.PlayArrow,
                 contentDescription = stringResource(R.string.play),
                 onClick = seeking::play,
+                touch = Touch.Key,
                 size = size,
                 iconSize = size * 0.6f,
                 style = GlassStyles.Clear,
@@ -382,6 +390,7 @@ private fun AnotherVideoButton(icon: Int, text: Int, isEnabled: Boolean, size: D
     style = GlassStyles.Clear,
     tint = Color.White,
     enabled = isEnabled,
+    touch = Touch.Key,
 )
 
 /** The frame the [finger] is at goes along over it. */
@@ -451,6 +460,7 @@ private fun PlayPauseButton(player: Player, isEnded: Boolean, size: Dp) {
         icon = icon,
         contentDescription = stringResource(text),
         onClick = button::onClick,
+        touch = Touch.Key,
         size = size,
         iconSize = size * 0.58f,
         style = GlassStyles.Clear,

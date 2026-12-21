@@ -35,9 +35,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.play
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -109,6 +112,8 @@ private fun RefreshString(pull: PullToRefreshState, isRefreshing: Boolean, modif
     }
 
     val isEnough by remember { derivedStateOf { pull.distanceFraction >= 1f } }
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(isEnough) { if (isEnough && !isRefreshing) haptic.play(Touch.Threshold) }
     val brightness by animateFloatAsState(if (isEnough || isRefreshing) 1f else 0.5f)
     val color = MaterialTheme.colorScheme.primary
     val path = remember { Path() }

@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.ui.links
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.ui.glass.GlassGroup
+import io.github.smarttubemobile.ui.touch.felt
 
 
 private const val YOUTUBE_APP = "com.google.android.youtube"
@@ -69,7 +71,7 @@ fun LinksRow(onClick: () -> Unit) {
     }
     ListItem(
         headlineContent = { Text(stringResource(R.string.open_links)) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick.felt()),
         supportingContent = { Text(stringResource(hint)) },
         leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_link), contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -110,7 +112,7 @@ fun LinksHelp() {
 private fun Step(text: String, action: String, onClick: () -> Unit) = GlassGroup {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
-        Button(onClick) { Text(action) }
+        Button(onClick.felt()) { Text(action) }
     }
 }
 

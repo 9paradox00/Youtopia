@@ -24,6 +24,8 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.touch.felt
+
 
 @Composable
 fun AppError.message(): String = when (this) {
@@ -67,7 +69,7 @@ fun CenteredMessage(
 }
 
 @Composable
-fun RetryButton(onClick: () -> Unit) = Button(onClick) { Text(stringResource(R.string.retry)) }
+fun RetryButton(onClick: () -> Unit) = Button(onClick.felt()) { Text(stringResource(R.string.retry)) }
 
 /** Round glass, as the other buttons of the floating bars. */
 @Composable

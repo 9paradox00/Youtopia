@@ -190,4 +190,7 @@
     <string name="autoplay">Автовоспроизведение</string>
     <string name="autoplay_hint">После видео через %1$d с начнётся следующее. Отсчёт можно отменить</string>
     <string name="next_starts">Сейчас начнётся</string>
+
+    <string name="touch_feedback">Тактильная отдача</string>
+    <string name="touch_feedback_hint">Нажатия и жесты отзываются короткой вибрацией. Если она выключена в настройках телефона, её не будет и здесь</string>
 </resources>

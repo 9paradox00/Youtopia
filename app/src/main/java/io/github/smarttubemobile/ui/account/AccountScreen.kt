@@ -1,4 +1,5 @@
 package io.github.smarttubemobile.ui.account
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,8 @@ import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.links.LinksHelp
 import io.github.smarttubemobile.ui.links.LinksRow
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 
 
 @Composable
@@ -69,6 +72,7 @@ fun AccountScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
+    val touchFeedback by viewModel.touchFeedback.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
@@ -101,7 +105,7 @@ fun AccountScreen(
             GlassSurface(Modifier.fillMaxWidth()) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.add_account)) },
-                    modifier = Modifier.clickable(onClick = onAddAccount),
+                    modifier = Modifier.clickable(onClick = onAddAccount.felt()),
                     leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
                     colors = onGlass(),
                 )
@@ -114,13 +118,13 @@ fun AccountScreen(
                     Column {
                         ListItem(
                             headlineContent = { Text(watchLater) },
-                            modifier = Modifier.clickable { onPlaylistClick(Playlist(Playlist.WATCH_LATER, watchLater)) },
+                            modifier = Modifier.clickable(onClick = { onPlaylistClick(Playlist(Playlist.WATCH_LATER, watchLater)) }.felt()),
                             leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_watch_later), contentDescription = null) },
                             colors = onGlass(),
                         )
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.all_playlists)) },
-                            modifier = Modifier.clickable(onClick = onPlaylistsClick),
+                            modifier = Modifier.clickable(onClick = onPlaylistsClick.felt()),
                             leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_playlist), contentDescription = null) },
                             colors = onGlass(),
                         )
@@ -131,7 +135,7 @@ fun AccountScreen(
                     Column {
                         ListItem(
                             headlineContent = { Text(stringResource(R.string.open_history)) },
-                            modifier = Modifier.clickable(onClick = onHistoryClick),
+                            modifier = Modifier.clickable(onClick = onHistoryClick.felt()),
                             leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_history), contentDescription = null) },
                             colors = onGlass(),
                         )
@@ -148,12 +152,20 @@ fun AccountScreen(
             GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
             SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
-                SwitchRow(
-                    title = stringResource(R.string.reduce_transparency),
-                    hint = stringResource(R.string.reduce_transparency_hint),
-                    checked = reduceTransparency,
-                    onChange = viewModel::setReduceTransparency,
-                )
+                Column {
+                    SwitchRow(
+                        title = stringResource(R.string.touch_feedback),
+                        hint = stringResource(R.string.touch_feedback_hint),
+                        checked = touchFeedback,
+                        onChange = viewModel::setTouchFeedback,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.reduce_transparency),
+                        hint = stringResource(R.string.reduce_transparency_hint),
+                        checked = reduceTransparency,
+                        onChange = viewModel::setReduceTransparency,
+                    )
+                }
             }
         }
         StatusBarBlur(Modifier.align(Alignment.TopCenter))
@@ -187,14 +199,14 @@ private fun SectionTitle(text: String) {
 private fun AccountRow(account: UserAccount, onSelect: () -> Unit, onRemove: () -> Unit) {
     ListItem(
         headlineContent = { Text(account.name) },
-        modifier = Modifier.selectable(account.isSelected, role = Role.RadioButton, onClick = onSelect),
+        modifier = Modifier.selectable(account.isSelected, role = Role.RadioButton, onClick = onSelect.felt(Touch.Choice)),
         overlineContent = if (account.isSelected) {
             { Text(stringResource(R.string.current_account), color = MaterialTheme.colorScheme.primary) }
         } else null,
         supportingContent = account.email?.let { { Text(it) } },
         leadingContent = { Avatar(account.avatarUrl, contentDescription = null, size = 48.dp) },
         trailingContent = {
-            IconButton(onRemove) { Icon(Icons.Default.Delete, stringResource(R.string.remove_account)) }
+            IconButton(onRemove.felt()) { Icon(Icons.Default.Delete, stringResource(R.string.remove_account)) }
         },
         colors = onGlass(),
     )
@@ -204,7 +216,7 @@ private fun AccountRow(account: UserAccount, onSelect: () -> Unit, onRemove: () 
 private fun GuestRow(isSelected: Boolean, onSelect: () -> Unit) {
     ListItem(
         headlineContent = { Text(stringResource(R.string.no_account)) },
-        modifier = Modifier.selectable(isSelected, role = Role.RadioButton, onClick = onSelect),
+        modifier = Modifier.selectable(isSelected, role = Role.RadioButton, onClick = onSelect.felt(Touch.Choice)),
         supportingContent = { Text(stringResource(R.string.no_account_hint)) },
         leadingContent = { Avatar(url = null, contentDescription = null, size = 48.dp) },
         trailingContent = if (isSelected) {
@@ -223,9 +235,9 @@ private fun RemoveAccount(account: UserAccount, onRemove: () -> Unit, onCancel: 
         Text(stringResource(R.string.remove_account_title, account.name), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.remove_account_text), style = MaterialTheme.typography.bodyLarge)
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onCancel) { Text(stringResource(R.string.cancel)) }
+            TextButton(onCancel.felt()) { Text(stringResource(R.string.cancel)) }
             Button(
-                onClick = onRemove,
+                onClick = onRemove.felt(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,

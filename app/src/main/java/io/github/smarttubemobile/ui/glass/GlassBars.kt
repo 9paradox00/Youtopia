@@ -68,6 +68,8 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 
 /** Height of a bar's glass, without the system bars. */
 val GlassBarHeight = 48.dp
@@ -265,7 +267,7 @@ private fun NavigationItem(item: GlassNavigationItem, isSelected: Boolean, modif
     val color = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
     Column(
         modifier = modifier
-            .clickable(role = Role.Tab, onClick = item.onClick)
+            .clickable(role = Role.Tab, onClick = item.onClick.felt(Touch.Choice))
             .semantics { selected = isSelected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

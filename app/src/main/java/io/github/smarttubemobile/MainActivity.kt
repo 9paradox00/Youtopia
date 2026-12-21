@@ -1,4 +1,5 @@
 package io.github.smarttubemobile
+
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -18,6 +19,7 @@ import io.github.smarttubemobile.ui.common.Scaled
 import io.github.smarttubemobile.ui.feed.LocalWatchPositions
 import io.github.smarttubemobile.ui.navigation.AppNavigation
 import io.github.smarttubemobile.ui.theme.AppTheme
+import io.github.smarttubemobile.ui.touch.TouchSettings
 import kotlinx.coroutines.launch
 
 
@@ -34,11 +36,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.downloads.resume() } }
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
-            AppTheme(reduceTransparency) {
+            val touchFeedback by settings.touchFeedback.collectAsStateWithLifecycle(initialValue = true)
+            AppTheme(reduceTransparency) { TouchSettings(touchFeedback) {
                 CompositionLocalProvider(LocalWatchPositions provides appContainer.history.positions.collectAsStateWithLifecycle()) {
                     Scaled(APP_SCALE) { AppNavigation(link, onLinkTaken = { link = null }) }
                 }
-            }
+            } }
         }
     }
 

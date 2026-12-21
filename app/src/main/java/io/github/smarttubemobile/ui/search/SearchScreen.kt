@@ -74,6 +74,7 @@ import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import io.github.smarttubemobile.ui.playlists.VideoMenus
+import io.github.smarttubemobile.ui.touch.felt
 
 /** @param channel the only one to search in, null for all of YouTube */
 @Composable
@@ -180,7 +181,7 @@ private fun Suggestions(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onClick(suggestion) }
+                            .clickable(onClick = { onClick(suggestion) }.felt())
                             .heightIn(min = 48.dp)
                             .padding(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -223,7 +224,7 @@ private fun SearchField(state: TextFieldState, hint: String, onSearch: () -> Uni
                 if (state.text.isEmpty()) {
                     Spacer(Modifier.width(20.dp))
                 } else {
-                    IconButton(onClick = onClear) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) }
+                    IconButton(onClick = onClear.felt()) { Icon(Icons.Default.Clear, stringResource(R.string.clear)) }
                 }
             }
         },

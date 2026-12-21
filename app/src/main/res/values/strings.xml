@@ -192,4 +192,7 @@
     <string name="autoplay">Autoplay</string>
     <string name="autoplay_hint">The next video starts %1$d s after the current one. You can cancel the countdown</string>
     <string name="next_starts">Starts soon</string>
+
+    <string name="touch_feedback">Touch feedback</string>
+    <string name="touch_feedback_hint">Presses and gestures answer with a short vibration. If it\'s off in the phone\'s settings, it\'s off here too</string>
 </resources>

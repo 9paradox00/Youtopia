@@ -62,7 +62,9 @@ import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import io.github.smarttubemobile.ui.playlists.VideoMenus
 import io.github.smarttubemobile.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.smarttubemobile.ui.subscriptions.SubscriptionsFeed
+import io.github.smarttubemobile.ui.touch.felt
 import kotlinx.coroutines.launch
+
 
 private enum class Tab(val title: Int) {
     Home(R.string.home), Shorts(R.string.shorts), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
@@ -234,7 +236,7 @@ private fun AccountFeed(
 @Composable
 fun GuestHint(onSignInClick: () -> Unit) =
     CenteredMessage(stringResource(R.string.guest_hint), title = stringResource(R.string.not_signed_in)) {
-        Button(onSignInClick) { Text(stringResource(R.string.sign_in_action)) }
+        Button(onSignInClick.felt()) { Text(stringResource(R.string.sign_in_action)) }
     }
 
 /**

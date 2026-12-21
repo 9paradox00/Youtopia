@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,10 @@ import io.github.smarttubemobile.ui.glass.GlassTopBar
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+import io.github.smarttubemobile.ui.touch.play
+
 
 private const val ACTIVATION_URL = "https://www.youtube.com/activate"
 
@@ -59,8 +64,12 @@ fun SignInScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val haptic = LocalHapticFeedback.current
     LaunchedEffect(state) {
-        if (state == SignInState.Done) onSignedIn()
+        if (state == SignInState.Done) {
+            haptic.play(Touch.Done)
+            onSignedIn()
+        }
     }
 
     GlassScreen {
@@ -83,7 +92,7 @@ fun SignInScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
-                    Button(onClick = viewModel::start) { Text(stringResource(R.string.get_new_code)) }
+                    Button(onClick = viewModel::start.felt()) { Text(stringResource(R.string.get_new_code)) }
                 }
             }
         }
@@ -124,7 +133,7 @@ private fun Code(code: String) {
     Button(onClick = {
         copyCode(context, code)
         openActivationPage(context)
-    }) { Text(stringResource(R.string.copy_and_open)) }
+    }.felt()) { Text(stringResource(R.string.copy_and_open)) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         Text(stringResource(R.string.waiting_for_confirmation), style = MaterialTheme.typography.bodyMedium)

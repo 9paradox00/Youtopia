@@ -37,6 +37,9 @@ import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+
 
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
@@ -137,7 +140,7 @@ fun BoxScope.PlaybackSettingsSheet(
 @Composable
 private fun SheetRow(title: String, value: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onClick.felt()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -162,7 +165,7 @@ private fun <T> Choice(
         options.forEach {
             FilterChip(
                 selected = it == selected,
-                onClick = { onSelect(it) },
+                onClick = { onSelect(it) }.felt(Touch.Choice),
                 label = { Text(label(it)) },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(

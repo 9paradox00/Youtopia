@@ -40,6 +40,8 @@ import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 import kotlin.math.roundToInt
 
 
@@ -121,7 +123,7 @@ private fun OptionRow(option: DownloadOption, isEnabled: Boolean, onClick: () ->
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(isEnabled, role = Role.Button, onClick = onClick)
+            .clickable(isEnabled, role = Role.Button, onClick = onClick.felt(Touch.Done))
             .alpha(if (isEnabled) 1f else 0.4f)
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -156,7 +158,7 @@ fun BoxScope.DownloadedSheet(
                 onClick = {
                     onRemove(download)
                     onDismiss()
-                },
+                }.felt(),
             ) {
                 Text(
                     stringResource(if (isGoing) R.string.cancel_download else R.string.remove_download),
@@ -168,7 +170,7 @@ fun BoxScope.DownloadedSheet(
                     onClick = {
                         onRetry(download)
                         onDismiss()
-                    },
+                    }.felt(),
                 ) { Text(stringResource(R.string.retry)) }
             }
         }

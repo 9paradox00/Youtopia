@@ -4,7 +4,6 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -52,8 +51,10 @@ import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.phoneLanguages
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import io.github.smarttubemobile.ui.glass.smoothShape
-import kotlinx.coroutines.flow.Flow
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
 
 /**
  * What's being said, in letters that grow with the picture and with the phone's text size.
@@ -149,7 +150,7 @@ fun LanguageRow(name: String, isSelected: Boolean, note: String? = null, onClick
     Row(
         Modifier.fillMaxWidth()
             .clip(smoothShape(16.dp))
-            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick.felt(Touch.Choice))
             .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

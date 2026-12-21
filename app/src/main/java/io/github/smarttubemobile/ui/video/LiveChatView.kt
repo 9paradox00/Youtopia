@@ -61,6 +61,7 @@ import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.sideInsets
+import io.github.smarttubemobile.ui.touch.felt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
@@ -81,7 +82,7 @@ fun LiveChatCard(chat: LiveChat, onClick: () -> Unit, modifier: Modifier = Modif
     }
     GlassSurface(modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.live_chat), style = MaterialTheme.typography.titleSmall)
@@ -120,7 +121,7 @@ fun LiveChatBeside(chat: LiveChat, onDismiss: () -> Unit) {
         Column(Modifier.windowInsetsPadding(sideInsets.only(WindowInsetsSides.End))) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.live_chat), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                IconButton(onDismiss.felt()) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             }
             LiveChatMessages(chat)
         }

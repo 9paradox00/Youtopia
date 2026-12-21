@@ -82,6 +82,8 @@ import io.github.smarttubemobile.ui.feed.VideoCard
 import io.github.smarttubemobile.ui.glass.GlassPill
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 
 /** The title, the channel, and what can be done about the video. All of it begins and ends where the panels below do. */
 @Composable
@@ -156,7 +158,7 @@ fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onS
                 .weight(1f)
                 // Round on the side of the avatar, which begins where the title does.
                 .clip(CircleShape)
-                .clickable(onClickLabel = stringResource(R.string.open_channel), role = Role.Button, onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.open_channel), role = Role.Button, onClick = onClick.felt())
                 .padding(top = 6.dp, end = 12.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -191,6 +193,7 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
             toggleableState = ToggleableState(isLiked)
         },
         sidePadding = ActionPadding,
+        touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
         LikeIcon(isLiked, 18.dp)
         // As wide before it's loaded as with a usual count.
@@ -308,7 +311,7 @@ private fun Description(text: String, modifier: Modifier) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (isLong || isExpanded) Modifier.clickable { isExpanded = !isExpanded } else Modifier)
+                .then(if (isLong || isExpanded) Modifier.clickable(onClick = { isExpanded = !isExpanded }.felt()) else Modifier)
                 .animateContentSize()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {

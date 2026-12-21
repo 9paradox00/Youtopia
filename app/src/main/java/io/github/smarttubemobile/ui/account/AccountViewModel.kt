@@ -26,6 +26,13 @@ class AccountViewModel(
         viewModelScope.launch { settings.setReduceTransparency(reduce) }
     }
 
+    val touchFeedback: StateFlow<Boolean> =
+        settings.touchFeedback.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setTouchFeedback(enabled: Boolean) {
+        viewModelScope.launch { settings.setTouchFeedback(enabled) }
+    }
+
     val keepHistory: StateFlow<Boolean> =
         settings.player.map { it.keepHistory }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 

@@ -35,6 +35,7 @@ import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.feed.Thumbnail
 import io.github.smarttubemobile.ui.glass.GlassCardSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.felt
 
 /** The videos kept on the device, and those on their way there. Works without the internet. */
 @Composable
@@ -85,7 +86,7 @@ private fun DownloadCard(download: VideoDownload, onClick: () -> Unit, onMore: (
                     LinearProgressIndicator(progress = { it.progress }, Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
-            IconButton(onMore) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
+            IconButton(onMore.felt()) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions)) }
         }
     }
 }

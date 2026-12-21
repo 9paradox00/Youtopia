@@ -79,6 +79,17 @@ class SettingsRepository(context: Context) {
         .map { it[REDUCE_TRANSPARENCY] ?: false }
         .distinctUntilChanged()
 
+    /** Whether presses are felt. */
+    val touchFeedback: Flow<Boolean> = store.data
+        .catch { e ->
+            if (e !is IOException) throw e
+            emit(emptyPreferences())
+        }
+        .map { it[TOUCH_FEEDBACK] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setTouchFeedback(enabled: Boolean) = store.edit { it[TOUCH_FEEDBACK] = enabled }
+
     suspend fun setReduceTransparency(reduce: Boolean) = store.edit { it[REDUCE_TRANSPARENCY] = reduce }
 
     /** @param lines null to let the player decide */
@@ -112,6 +123,7 @@ class SettingsRepository(context: Context) {
         val AUTOPLAY = booleanPreferencesKey("autoplay")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
         val KEEP_HISTORY = booleanPreferencesKey("keep_history")

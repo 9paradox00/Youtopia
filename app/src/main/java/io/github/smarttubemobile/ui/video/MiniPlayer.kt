@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -52,7 +53,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+import io.github.smarttubemobile.ui.touch.play
 import kotlin.math.abs
+
 
 val MiniShape = RoundedCornerShape(16.dp)
 
@@ -70,6 +75,7 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
     val close by rememberUpdatedState(onClose)
     val name = stringResource(R.string.mini_player)
     val closeText = stringResource(R.string.close)
+    val haptic by rememberUpdatedState(LocalHapticFeedback.current)
     Box(
         Modifier
             .fillMaxSize()
@@ -82,8 +88,14 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
             }
             .pointerInput(window) {
                 detectTapGestures(
-                    onDoubleTap = { if (window.isHidden) window.show() else window.toggleSize() },
-                    onTap = { if (window.isHidden) window.show() else expand() },
+                    onDoubleTap = {
+                        haptic.play(Touch.Press)
+                        if (window.isHidden) window.show() else window.toggleSize()
+                    },
+                    onTap = {
+                        haptic.play(Touch.Press)
+                        if (window.isHidden) window.show() else expand()
+                    },
                 )
             }
             .pointerInput(window) {
@@ -111,7 +123,14 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
                             event.changes.forEach { it.consume() }
                         }
                     }
-                    if (isDragged) window.settle(tracker.calculateVelocity()) { close() }
+                    if (isDragged) {
+                        val wasHidden = window.isHidden
+                        window.settle(tracker.calculateVelocity()) {
+                            haptic.play(Touch.Threshold)
+                            close()
+                        }
+                        if (window.isHidden && !wasHidden) haptic.play(Touch.Threshold)
+                    }
                 }
             },
     ) {
@@ -159,7 +178,7 @@ private fun PlayPause(player: Player, isEnded: Boolean, modifier: Modifier) {
     val button = rememberPlayPauseButtonState(player)
     Box(
         modifier.padding(4.dp).size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = button::onClick),
+            .clickable(onClick = button::onClick.felt(Touch.Key)),
         Alignment.Center,
     ) {
         Icon(

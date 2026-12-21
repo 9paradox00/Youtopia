@@ -48,6 +48,9 @@ class SettingsRepositoryTest {
         val settings = SettingsRepository(context)
         assertEquals(false, settings.reduceTransparency.first())
         settings.setReduceTransparency(true)
+        assertEquals(true, settings.touchFeedback.first())
+        settings.setTouchFeedback(false)
+        assertEquals(false, settings.touchFeedback.first())
         assertEquals(true, settings.reduceTransparency.first())
     }
 }

@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
@@ -100,6 +99,8 @@ import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.sideInsets
 import io.github.smarttubemobile.ui.theme.DarkTheme
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.play
 import io.github.smarttubemobile.ui.video.ActionPadding
 import io.github.smarttubemobile.ui.video.AskForNotifications
 import io.github.smarttubemobile.ui.video.AutoPictureInPicture
@@ -366,10 +367,13 @@ private fun Modifier.playByTouch(player: Player?): Modifier {
                 if (player.isPlaying) {
                     speed = player.playbackParameters.speed
                     player.setPlaybackSpeed(2f)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.play(Touch.Hold)
                 }
             },
-            onTap = { toggle() },
+            onTap = {
+                haptic.play(Touch.Key)
+                toggle()
+            },
         )
     }
 }

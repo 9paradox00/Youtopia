@@ -70,6 +70,8 @@ import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.rememberHidingBarState
 import io.github.smarttubemobile.ui.playlists.VideoMenus
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 
 /**
  * A channel with its videos, sorted into tabs as YouTube has them.
@@ -170,7 +172,7 @@ private fun Orders(orders: List<ChannelSection>, selected: Int, onClick: (Int) -
                     Modifier
                         .clip(CircleShape)
                         .background(if (isSelected) colors.onSurface.copy(alpha = 0.16f) else Color.Transparent)
-                        .selectable(isSelected, role = Role.RadioButton) { onClick(index) }
+                        .selectable(isSelected, role = Role.RadioButton, onClick = { onClick(index) }.felt(Touch.Choice))
                         .heightIn(min = 40.dp)
                         .padding(horizontal = 16.dp),
                     Alignment.Center,

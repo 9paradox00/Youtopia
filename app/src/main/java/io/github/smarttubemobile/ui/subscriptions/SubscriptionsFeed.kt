@@ -60,6 +60,8 @@ import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.smoothShape
 import io.github.smarttubemobile.ui.home.AccountFeedViewModel
 import io.github.smarttubemobile.ui.home.GuestHint
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
 
 /**
  * Videos of the channels the account is subscribed to, under a row of these channels. A tap on one leaves only its
@@ -202,7 +204,7 @@ private fun ChannelItem(
         modifier
             .width(76.dp)
             .clip(smoothShape(20.dp))
-            .selectable(isSelected, enabled = channel != null, role = Role.Tab, onClick = onClick)
+            .selectable(isSelected, enabled = channel != null, role = Role.Tab, onClick = onClick.felt(Touch.Choice))
             .semantics { if (channel?.hasNew == true) stateDescription = newText }
             .graphicsLayer { this.alpha = alpha }
             .padding(vertical = 6.dp),

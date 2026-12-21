@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.feltAsSwitch
 
 /** A setting to turn on or off, by a tap anywhere on the row. */
 @Composable
@@ -24,7 +25,7 @@ fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean)
         modifier = Modifier
             .fillMaxWidth()
             .clip(smoothShape(24.dp))
-            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange.feltAsSwitch())
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

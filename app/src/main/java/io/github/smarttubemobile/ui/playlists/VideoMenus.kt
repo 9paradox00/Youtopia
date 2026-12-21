@@ -84,6 +84,9 @@ import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.smoothShape
+import io.github.smarttubemobile.ui.touch.Touch
+import io.github.smarttubemobile.ui.touch.felt
+import io.github.smarttubemobile.ui.touch.feltAsSwitch
 import io.github.smarttubemobile.ui.video.SheetHeading
 import io.github.smarttubemobile.ui.video.share
 import kotlinx.coroutines.flow.Flow
@@ -255,7 +258,7 @@ private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(smoothShape(24.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick.felt())
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -318,7 +321,7 @@ private fun PlaylistRow(title: String, hasVideo: Boolean, onChange: (Boolean) ->
         Modifier
             .fillMaxWidth()
             .clip(smoothShape(24.dp))
-            .toggleable(hasVideo, role = Role.Checkbox, onValueChange = onChange)
+            .toggleable(hasVideo, role = Role.Checkbox, onValueChange = onChange.feltAsSwitch())
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -346,8 +349,8 @@ private fun ColumnScope.NewPlaylist(onCreate: (String) -> Unit, onCancel: () -> 
         shape = smoothShape(20.dp),
     )
     Row(Modifier.align(Alignment.End).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onCancel) { Text(stringResource(R.string.cancel)) }
-        Button(onClick = create, enabled = text.text.isNotBlank()) { Text(stringResource(R.string.create)) }
+        TextButton(onCancel.felt()) { Text(stringResource(R.string.cancel)) }
+        Button(onClick = create.felt(Touch.Done), enabled = text.text.isNotBlank()) { Text(stringResource(R.string.create)) }
     }
 }
 
