@@ -164,4 +164,9 @@
     <string name="link_not_supported">This isn\'t a link to a video, a channel or a playlist on YouTube</string>
     <string name="channel_not_found">Couldn\'t open the channel. It may be gone, or have no videos.</string>
     <string name="playlist">Playlist</string>
+
+    <string name="not_interested">Not interested</string>
+    <string name="dismissed">Hidden, there will be fewer like it</string>
+    <string name="download_started">Downloading, it will be in Downloads</string>
+    <string name="download_with_status">Download: %1$s</string>
 </resources>

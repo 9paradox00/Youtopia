@@ -24,14 +24,17 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -64,25 +68,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.DismissedVideos
 import io.github.smarttubemobile.data.Playlist
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.downloads.DownloadState
+import io.github.smarttubemobile.downloads.VideoDownload
 import io.github.smarttubemobile.ui.common.MarkMessages
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.downloads.DownloadSheets
+import io.github.smarttubemobile.ui.downloads.statusText
 import io.github.smarttubemobile.ui.feed.Thumbnail
 import io.github.smarttubemobile.ui.glass.GlassGroup
 import io.github.smarttubemobile.ui.glass.GlassSheet
 import io.github.smarttubemobile.ui.glass.GlassSnackbar
 import io.github.smarttubemobile.ui.glass.smoothShape
 import io.github.smarttubemobile.ui.video.SheetHeading
+import io.github.smarttubemobile.ui.video.share
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withTimeoutOrNull
+
 
 /** What's open of a video's menu. */
 @Stable
 class VideoMenuState {
-    enum class Sheet { Actions, Playlists }
+    enum class Sheet { Actions, Playlists, Download }
 
     /** Stays after the sheet is closed, for the sheet to show while it slides away. */
     var video by mutableStateOf<Video?>(null)
@@ -122,10 +134,14 @@ fun BoxScope.VideoMenus(
     state: VideoMenuState = remember { VideoMenuState() },
     playlist: Playlist? = null,
     snackbar: SnackbarHostState? = null,
-    viewModel: VideoMenuViewModel = appViewModel { app, _ -> VideoMenuViewModel(app.youTube, app.marks) },
+    viewModel: VideoMenuViewModel = appViewModel { app, _ ->
+        VideoMenuViewModel(app.youTube, app.marks, app.downloads, app.dismissed, app.settings)
+    },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val download by viewModel.download.collectAsStateWithLifecycle()
+    val options by viewModel.downloadOptions.collectAsStateWithLifecycle()
     val video = state.video
     val focus = LocalFocusManager.current
     LaunchedEffect(state.isOpen, video) {
@@ -137,7 +153,7 @@ fun BoxScope.VideoMenus(
     CompositionLocalProvider(LocalVideoMenu provides state) { content() }
 
     val messages = snackbar ?: remember { SnackbarHostState() }
-    ChangeMessages(messages, viewModel.messages)
+    ChangeMessages(messages, viewModel.messages, viewModel::undoDismissal)
     if (snackbar == null) {
         MarkMessages(messages, viewModel.problems, isEnabled = LocalIsInFront.current, onSignIn)
         SnackbarHost(
@@ -147,11 +163,21 @@ fun BoxScope.VideoMenus(
     }
 
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Actions, onDismiss = state::close) {
-        if (video != null) Actions(video, playlist, playlists, viewModel, state)
+        if (video != null) Actions(video, playlist, playlists, download, viewModel, state)
     }
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Playlists, onDismiss = state::close, Modifier.imePadding()) {
         if (video != null) key(video.id) { PlaylistChoice(video, playlists, viewModel, state::close) }
     }
+    DownloadSheets(
+        isOpen = state.sheet == VideoMenuState.Sheet.Download,
+        download = download,
+        options = options,
+        onSelect = { if (video != null) viewModel.startDownload(video, it) },
+        onReload = { if (video != null) viewModel.loadDownloadOptions(video) },
+        onRetry = viewModel::retryDownload,
+        onRemove = viewModel::removeDownload,
+        onDismiss = state::close,
+    )
 }
 
 /** Whether the screens aren't covered by a video. */
@@ -162,10 +188,15 @@ private fun Actions(
     video: Video,
     playlist: Playlist?,
     playlists: PlaylistsForVideo,
+    download: VideoDownload?,
     viewModel: VideoMenuViewModel,
     state: VideoMenuState,
 ) {
-    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val context = LocalContext.current
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             Modifier.padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -185,6 +216,27 @@ private fun Actions(
             }
             ActionRow(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save_to_playlist)) {
                 if (viewModel.checkAccount()) state.open(video, VideoMenuState.Sheet.Playlists) else state.close()
+            }
+            if (!video.isLive) {
+                val text = when (download?.state) {
+                    null -> stringResource(R.string.download)
+                    DownloadState.Done -> stringResource(R.string.downloaded)
+                    else -> stringResource(R.string.download_with_status, download.statusText())
+                }
+                ActionRow(ImageVector.vectorResource(R.drawable.ic_download), text) {
+                    if (download == null) viewModel.loadDownloadOptions(video)
+                    state.open(video, VideoMenuState.Sheet.Download)
+                }
+            }
+            ActionRow(Icons.Default.Share, stringResource(R.string.share)) {
+                context.share(video)
+                state.close()
+            }
+            if (video.dismissal != null) {
+                ActionRow(ImageVector.vectorResource(R.drawable.ic_not_interested), stringResource(R.string.not_interested)) {
+                    viewModel.dismiss(video)
+                    state.close()
+                }
             }
             // Only if it's the user's own: others can't be changed.
             if (playlist != null && playlist.id != Playlist.WATCH_LATER && playlists.hasIn(playlist.id)) {
@@ -300,16 +352,36 @@ private fun ColumnScope.NewPlaylist(onCreate: (String) -> Unit, onCancel: () -> 
 }
 
 @Composable
-private fun ChangeMessages(snackbar: SnackbarHostState, messages: Flow<VideoMenuViewModel.Message>) {
+private fun ChangeMessages(
+    snackbar: SnackbarHostState,
+    messages: Flow<VideoMenuViewModel.Message>,
+    onUndoDismissal: (videoId: String) -> Unit,
+) {
     val resources = LocalResources.current
     LaunchedEffect(messages) {
         messages.collectLatest {
-            val text = when (it.change) {
-                VideoMenuViewModel.Change.Added -> R.string.saved_to
-                VideoMenuViewModel.Change.Removed -> R.string.removed_from
-                VideoMenuViewModel.Change.AlreadyThere -> R.string.already_in
+            when (it) {
+                is VideoMenuViewModel.Message.InPlaylist -> {
+                    val text = when (it.change) {
+                        VideoMenuViewModel.Change.Added -> R.string.saved_to
+                        VideoMenuViewModel.Change.Removed -> R.string.removed_from
+                        VideoMenuViewModel.Change.AlreadyThere -> R.string.already_in
+                    }
+                    snackbar.showSnackbar(resources.getString(text, it.playlist ?: resources.getString(R.string.watch_later)))
+                }
+                VideoMenuViewModel.Message.DownloadStarted -> snackbar.showSnackbar(resources.getString(R.string.download_started))
+                is VideoMenuViewModel.Message.Dismissed -> {
+                    // Gone as soon as it's too late.
+                    val result = withTimeoutOrNull(DismissedVideos.UNDO_MS) {
+                        snackbar.showSnackbar(
+                            message = resources.getString(R.string.dismissed),
+                            actionLabel = resources.getString(R.string.undo),
+                            duration = SnackbarDuration.Indefinite,
+                        )
+                    }
+                    if (result == SnackbarResult.ActionPerformed) onUndoDismissal(it.videoId)
+                }
             }
-            snackbar.showSnackbar(resources.getString(text, it.playlist ?: resources.getString(R.string.watch_later)))
         }
     }
 }

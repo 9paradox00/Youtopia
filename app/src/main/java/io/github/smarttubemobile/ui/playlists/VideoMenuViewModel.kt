@@ -4,27 +4,40 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.DismissedVideos
 import io.github.smarttubemobile.data.Mark
 import io.github.smarttubemobile.data.MarkProblem
 import io.github.smarttubemobile.data.MarkRepository
-import io.github.smarttubemobile.data.MarkService
 import io.github.smarttubemobile.data.Playlist
 import io.github.smarttubemobile.data.PlaylistMark
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
 import io.github.smarttubemobile.data.toAppError
+import io.github.smarttubemobile.downloads.DownloadOption
+import io.github.smarttubemobile.downloads.DownloadRepository
+import io.github.smarttubemobile.downloads.VideoDownload
+import io.github.smarttubemobile.settings.SettingsRepository
+import io.github.smarttubemobile.ui.downloads.DownloadOptionsLoader
+import io.github.smarttubemobile.ui.downloads.OptionsState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
 
 /** The account's playlists as seen from a video. */
 sealed interface PlaylistsForVideo {
@@ -34,11 +47,22 @@ sealed interface PlaylistsForVideo {
 }
 
 /** What a video's menu can do. */
-class VideoMenuViewModel(private val service: MarkService, private val marks: MarkRepository) : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class)
+class VideoMenuViewModel(
+    private val youTube: YouTubeRepository,
+    private val marks: MarkRepository,
+    private val downloads: DownloadRepository,
+    private val dismissed: DismissedVideos,
+    private val settings: SettingsRepository,
+) : ViewModel() {
     enum class Change { Added, Removed, AlreadyThere }
 
-    /** @property playlist its title, null for "Watch later" */
-    class Message(val change: Change, val playlist: String?)
+    sealed interface Message {
+        /** @property playlist its title, null for "Watch later" */
+        class InPlaylist(val change: Change, val playlist: String?) : Message
+        data object DownloadStarted : Message
+        class Dismissed(val videoId: String) : Message
+    }
 
     private val _playlists = MutableStateFlow<PlaylistsForVideo>(PlaylistsForVideo.Loading)
 
@@ -51,15 +75,28 @@ class VideoMenuViewModel(private val service: MarkService, private val marks: Ma
 
     private var loading: Job? = null
 
+    private val videoId = MutableStateFlow<String?>(null)
+
+    /** Of the video last asked for, null if it isn't downloaded. */
+    val download: StateFlow<VideoDownload?> = videoId
+        .flatMapLatest { id -> if (id == null) flowOf(null) else downloads.download(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val optionsLoader = DownloadOptionsLoader(viewModelScope, downloads) { settings.player.first().voice }
+
+    /** What it can be downloaded in, once asked for. */
+    val downloadOptions: StateFlow<OptionsState> = optionsLoader.state
+
     /** False without an account. */
     fun checkAccount(): Boolean = marks.checkAccount()
 
     fun load(video: Video) {
+        videoId.value = video.id
         loading?.cancel()
         _playlists.value = PlaylistsForVideo.Loading
         loading = viewModelScope.launch {
             val loaded = try {
-                service.playlistsFor(video.id) ?: error("No playlists")
+                youTube.playlistsFor(video.id) ?: error("No playlists")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -79,7 +116,7 @@ class VideoMenuViewModel(private val service: MarkService, private val marks: Ma
     fun set(playlistId: String, title: String?, video: Video, isIn: Boolean) {
         if (!checkAccount()) return
         marks.setInPlaylist(playlistId, video, isIn)
-        _messages.tryEmit(Message(if (isIn) Change.Added else Change.Removed, title))
+        _messages.tryEmit(Message.InPlaylist(if (isIn) Change.Added else Change.Removed, title))
     }
 
     /** Puts it into "Watch later", or takes it out if that's what the menu has offered. */
@@ -90,7 +127,7 @@ class VideoMenuViewModel(private val service: MarkService, private val marks: Ma
         // The menu couldn't tell yet whether it's there, so it has only offered to put it in.
         viewModelScope.launch {
             val isThere = _playlists.first { it !is PlaylistsForVideo.Loading }.hasIn(Playlist.WATCH_LATER)
-            if (isThere) _messages.tryEmit(Message(Change.AlreadyThere, null)) else set(Playlist.WATCH_LATER, null, video, isIn = true)
+            if (isThere) _messages.tryEmit(Message.InPlaylist(Change.AlreadyThere, null)) else set(Playlist.WATCH_LATER, null, video, isIn = true)
         }
     }
 
@@ -98,8 +135,8 @@ class VideoMenuViewModel(private val service: MarkService, private val marks: Ma
         if (!checkAccount()) return
         viewModelScope.launch {
             try {
-                service.createPlaylist(title, video)
-                _messages.tryEmit(Message(Change.Added, title))
+                youTube.createPlaylist(title, video)
+                _messages.tryEmit(Message.InPlaylist(Change.Added, title))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,6 +145,28 @@ class VideoMenuViewModel(private val service: MarkService, private val marks: Ma
             }
         }
     }
+
+    fun loadDownloadOptions(video: Video) = optionsLoader.load(video.id)
+
+    fun startDownload(video: Video, option: DownloadOption) {
+        viewModelScope.launch {
+            val voice = settings.player.first().voice
+            downloads.start(video, option.quality, voice) { youTube.details(video.id) }
+            _messages.tryEmit(Message.DownloadStarted)
+        }
+    }
+
+    fun retryDownload(download: VideoDownload) = downloads.retry(download)
+
+    fun removeDownload(download: VideoDownload) = downloads.remove(download.video.id)
+
+    fun dismiss(video: Video) {
+        if (!checkAccount()) return
+        dismissed.dismiss(video)
+        _messages.tryEmit(Message.Dismissed(video.id))
+    }
+
+    fun undoDismissal(videoId: String) = dismissed.undo(videoId)
 
     private companion object {
         const val TAG = "Playlists"

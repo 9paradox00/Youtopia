@@ -162,4 +162,9 @@
     <string name="link_not_supported">Это не ссылка на видео, канал или плейлист YouTube</string>
     <string name="channel_not_found">Не удалось открыть канал. Возможно, его больше нет или на нём нет видео.</string>
     <string name="playlist">Плейлист</string>
+
+    <string name="not_interested">Не интересует</string>
+    <string name="dismissed">Видео скрыто, похожих станет меньше</string>
+    <string name="download_started">Скачивается, видео появится в «Загрузках»</string>
+    <string name="download_with_status">Загрузка: %1$s</string>
 </resources>
