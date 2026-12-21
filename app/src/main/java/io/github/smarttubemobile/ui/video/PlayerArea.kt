@@ -1,0 +1,373 @@
+package io.github.smarttubemobile.ui.video
+
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import io.github.smarttubemobile.R
+import io.github.smarttubemobile.data.AppError
+import io.github.smarttubemobile.data.Chapter
+import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.ui.glass.GlassIconButton
+import io.github.smarttubemobile.ui.glass.GlassStyles
+import io.github.smarttubemobile.ui.glass.glassContent
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/** What the player shows over the picture for a moment after a gesture. */
+@Stable
+class PlayerHints {
+    class Seek(val forward: Boolean, val seconds: Int)
+
+    var seek by mutableStateOf<Seek?>(null)
+
+    /** A short note at the top, null for none. */
+    var note by mutableStateOf<String?>(null)
+        private set
+    private var isLasting by mutableStateOf(false)
+    private var count by mutableIntStateOf(0)
+
+    fun seek(forward: Boolean) {
+        val before = seek?.takeIf { it.forward == forward }?.seconds ?: 0
+        seek = Seek(forward, before + 10)
+    }
+
+    /** @param isLasting shown until the next one or [clearNote] */
+    fun note(text: String, isLasting: Boolean = false) {
+        note = text
+        this.isLasting = isLasting
+        count++
+    }
+
+    fun clearNote() {
+        note = null
+    }
+
+    @Composable
+    fun ClearInTime() {
+        LaunchedEffect(seek) {
+            if (seek != null) {
+                delay(700)
+                seek = null
+            }
+        }
+        LaunchedEffect(count) {
+            if (note != null && !isLasting) {
+                delay(1_200)
+                clearNote()
+            }
+        }
+    }
+}
+
+/** Only the picture: it goes to the small window and back. */
+@OptIn(UnstableApi::class)
+@Composable
+fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifier: Modifier = Modifier) {
+    Box(
+        modifier.background(Color.Black).glassContent().onSizeChanged { zoom.fit(it.toSize(), videoRatio) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (player != null) {
+            // A texture, unlike a surface of its own, can be refracted by the glass over it.
+            ContentFrame(
+                player,
+                Modifier.graphicsLayer {
+                    scaleX = zoom.scale
+                    scaleY = zoom.scale
+                    translationX = zoom.offset.x
+                    translationY = zoom.offset.y
+                },
+                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+            )
+        }
+    }
+}
+
+/** Everything over the picture on the video's own screen: the gestures, the controls that come and go, the messages. */
+@OptIn(UnstableApi::class)
+@Composable
+fun PlayerOverlay(
+    player: Player?,
+    state: PlayerUiState?,
+    error: AppError?,
+    segments: List<SkipSegment>,
+    chapters: List<Chapter>,
+    place: VideoPlace,
+    zoom: PictureZoom,
+    isFullscreen: Boolean,
+    areControlsVisible: Boolean,
+    canHideControls: Boolean,
+    onControlsVisible: (Boolean) -> Unit,
+    onSettings: () -> Unit,
+    onFullscreen: (Boolean) -> Unit,
+    onMinimize: () -> Unit,
+    onRelated: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val hints = remember { PlayerHints() }
+    hints.ClearInTime()
+    var isSeeking by remember { mutableStateOf(false) }
+    LaunchedEffect(areControlsVisible, state?.isPlaying, isSeeking, canHideControls) {
+        if (areControlsVisible && state?.isPlaying == true && !isSeeking && canHideControls) {
+            delay(CONTROLS_TIMEOUT_MS)
+            onControlsVisible(false)
+        }
+    }
+
+    val gestures = rememberGestures(
+        player, chapters, place, zoom, hints, isFullscreen,
+        onTap = { onControlsVisible(!areControlsVisible) },
+        onControlsHidden = { onControlsVisible(false) },
+        onFullscreen = onFullscreen,
+        onMinimize = onMinimize,
+        onRelated = onRelated,
+    )
+    val edge = with(LocalDensity.current) { if (isFullscreen) 24.dp.toPx() else 0f }
+    Box(Modifier.fillMaxSize().playerGestures(gestures, edge)) {
+        if (player == null || state == null) {
+            if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
+        } else {
+            AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
+                PlayerControls(
+                    player = player,
+                    state = state,
+                    segments = segments,
+                    chapters = chapters,
+                    isFullscreen = isFullscreen,
+                    onSeeking = { isSeeking = it },
+                    onSettings = onSettings,
+                    onFullscreen = { onFullscreen(!isFullscreen) },
+                    modifier = Modifier.cutoutPadding(isFullscreen),
+                )
+            }
+            if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
+        }
+        error?.let { PlayerError(it, onRetry) }
+        Hints(hints)
+        if ((areControlsVisible && !isSeeking) || player == null || error != null) {
+            GlassIconButton(
+                icon = Icons.Default.KeyboardArrowDown,
+                contentDescription = stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.minimize),
+                onClick = { if (isFullscreen) onFullscreen(false) else onMinimize() },
+                modifier = Modifier.align(Alignment.TopStart).cutoutPadding(isFullscreen).padding(ControlsPadding),
+                size = 44.dp,
+                style = GlassStyles.Clear,
+                tint = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberGestures(
+    player: Player?,
+    chapters: List<Chapter>,
+    place: VideoPlace,
+    zoom: PictureZoom,
+    hints: PlayerHints,
+    isFullscreen: Boolean,
+    onTap: () -> Unit,
+    onControlsHidden: () -> Unit,
+    onFullscreen: (Boolean) -> Unit,
+    onMinimize: () -> Unit,
+    onRelated: () -> Unit,
+): PlayerGestures {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val doubleSpeed = stringResource(R.string.double_speed)
+    val filled = stringResource(R.string.zoom_filled)
+    /** What the speed was before it was doubled, and the video it was for. */
+    val held = remember { mutableStateOf<Pair<String?, Float>?>(null) }
+    val currentChapters by rememberUpdatedState(chapters)
+
+    return object : PlayerGestures {
+        override val isZoomable get() = isFullscreen && player != null
+        override val isZoomed get() = isFullscreen && zoom.isZoomed
+
+        override fun onTap() = onTap()
+
+        override fun onSeek(forward: Boolean) {
+            if (player == null) return
+            if (forward) player.seekForward() else player.seekBack()
+            hints.seek(forward)
+        }
+
+        override fun onChapter(forward: Boolean) {
+            val chapter = currentChapters.from(player?.currentPosition ?: return, forward) ?: return
+            player.seekTo(chapter.startMs)
+            hints.note(chapter.title)
+        }
+
+        override fun onHold(): Boolean {
+            if (player == null || !player.isPlaying || player.isCurrentMediaItemLive) return false
+            held.value = player.currentMediaItem?.mediaId to player.playbackParameters.speed
+            player.setPlaybackSpeed(2f)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            hints.note(doubleSpeed, isLasting = true)
+            onControlsHidden()
+            return true
+        }
+
+        override fun onHoldEnd() {
+            val (videoId, speed) = held.value ?: return
+            held.value = null
+            // Another video has begun at its usual speed.
+            if (player?.currentMediaItem?.mediaId == videoId) player?.setPlaybackSpeed(speed)
+            hints.clearNote()
+        }
+
+        override fun onDrag(by: Float) {
+            if (isFullscreen || place.pull < 0 || place.minimized == 0f && by < 0) {
+                place.pullBy(by)
+                // Further than up from the video's screen there's only the way to the small window.
+                if (!isFullscreen && place.pull > 0) place.endPull()
+            } else {
+                place.minimizeBy(by, wholeWay = maxOf(place.mini.rect.top - place.full.top, place.full.height * 1.5f))
+            }
+        }
+
+        override fun onDragEnd(velocity: Float) = with(density) {
+            val far = 56.dp.toPx()
+            val fast = 700.dp.toPx()
+            val pull = place.pull
+            when {
+                isFullscreen -> {
+                    if (pull > far || pull > 0 && velocity > fast) {
+                        place.endPull()
+                        onFullscreen(false)
+                    } else {
+                        if (pull < -far || pull < 0 && velocity < -fast) onRelated()
+                        place.settle(isMinimized = false)
+                    }
+                }
+                pull < -far || pull < 0 && velocity < -fast -> {
+                    place.endPull()
+                    onFullscreen(true)
+                }
+                place.minimized > 0.25f && velocity > -fast || place.minimized > 0 && velocity > fast -> onMinimize()
+                else -> place.settle(isMinimized = false)
+            }
+        }
+
+        override fun onZoom(center: Offset, pan: Offset, by: Float) {
+            zoom.change(center, pan, by)
+            if (by != 1f) hints.note(zoomText(), isLasting = true)
+        }
+
+        override fun onZoomEnd() {
+            val before = zoom.scale
+            zoom.settle()
+            if (hints.note != null || zoom.scale != before) hints.note(zoomText())
+        }
+
+        private fun zoomText() = if (zoom.isFilling) filled else "${(zoom.scale * 10).roundToInt() / 10f}×"
+    }
+}
+
+@Composable
+private fun BoxScope.Hints(hints: PlayerHints) {
+    val seek = hints.seek
+    if (seek != null) {
+        Box(
+            Modifier.align(if (seek.forward) Alignment.CenterEnd else Alignment.CenterStart)
+                .fillMaxHeight().fillMaxWidth(0.38f)
+                .clip(if (seek.forward) RightBulge else LeftBulge)
+                .background(Color.White.copy(alpha = 0.18f)),
+            Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row {
+                    repeat(3) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            Modifier.size(20.dp).graphicsLayer { rotationZ = if (seek.forward) 0f else 180f },
+                            tint = Color.White,
+                        )
+                    }
+                }
+                Text(stringResource(R.string.seconds, seek.seconds), color = Color.White, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+    hints.note?.let {
+        Text(
+            it,
+            Modifier.align(Alignment.TopCenter).padding(top = 14.dp, start = 60.dp, end = 60.dp)
+                .background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A side of the picture bulging towards the middle. */
+private val RightBulge = GenericShape { size, _ ->
+    moveTo(size.width, 0f)
+    lineTo(size.width * 0.25f, 0f)
+    quadraticTo(-size.width * 0.1f, size.height / 2, size.width * 0.25f, size.height)
+    lineTo(size.width, size.height)
+    close()
+}
+private val LeftBulge = GenericShape { size, _ ->
+    moveTo(0f, 0f)
+    lineTo(size.width * 0.75f, 0f)
+    quadraticTo(size.width * 1.1f, size.height / 2, size.width * 0.75f, size.height)
+    lineTo(0f, size.height)
+    close()
+}
+
+/** In full screen the picture goes under the camera cutout, the buttons don't. */
+@Composable
+private fun Modifier.cutoutPadding(isFullscreen: Boolean) = if (isFullscreen) displayCutoutPadding() else this
+
+private const val CONTROLS_TIMEOUT_MS = 3_000L

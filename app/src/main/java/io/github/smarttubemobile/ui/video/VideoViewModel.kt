@@ -4,18 +4,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.data.safeDescription
 import io.github.smarttubemobile.playback.PlaybackCommands
@@ -25,6 +30,7 @@ import io.github.smarttubemobile.playback.VideoItems
 import io.github.smarttubemobile.settings.PlayerSettings
 import io.github.smarttubemobile.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,21 +39,32 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 
 /**
- * Plays [video] in the playback service for as long as its screen is there, through rotations and other screens on
- * top, and stops it once the screen is closed.
+ * The open video, on its own screen or minimized over the others. The playback service plays it until it's closed, along
+ * with the app at the latest.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class VideoViewModel(
-    context: Context,
-    private val video: Video,
+    private val context: Context,
     private val youTube: YouTubeRepository,
     private val settingsRepository: SettingsRepository,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
+    private val _video = MutableStateFlow(saved.get<Bundle>(VIDEO)?.let { decodeFromSavedState<Video>(it) })
+
+    /** Null if there's none. Changes by itself when the next one is asked for, also out of the app. */
+    val video: StateFlow<Video?> = _video.asStateFlow()
+
+    val isMinimized: StateFlow<Boolean> = saved.getStateFlow(MINIMIZED, false)
+
     private val _player = MutableStateFlow<Player?>(null)
 
     /** Null until connected to the service. */
@@ -61,8 +78,13 @@ class VideoViewModel(
     /** Segments as they're skipped. */
     val skipped: SharedFlow<SkipSegment> = _skipped.asSharedFlow()
 
-    private val _description = MutableStateFlow<String?>(null)
-    val description: StateFlow<String?> = _description.asStateFlow()
+    /** Null until loaded. */
+    val details: StateFlow<VideoDetails?> = _video.map { it?.id }.distinctUntilChanged()
+        .transformLatest { id ->
+            emit(null)
+            if (id != null) emit(loadDetails(id))
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val settings: StateFlow<PlayerSettings> =
         settingsRepository.player.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerSettings())
@@ -84,18 +106,43 @@ class VideoViewModel(
         }
     }
 
-    private val connection = MediaController.Builder(
-        context,
-        SessionToken(context, ComponentName(context, PlaybackService::class.java)),
-    ).setListener(listener).buildAsync()
+    private val itemListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // The one from the feed has more told about it than the player has.
+            if (mediaItem != null && _video.value != null && mediaItem.mediaId != _video.value?.id) {
+                setVideo(VideoItems.video(mediaItem))
+            }
+        }
+    }
+
+    private var connection: ListenableFuture<MediaController>? = null
 
     init {
-        viewModelScope.launch { connect() }
-        viewModelScope.launch { loadDescription() }
+        if (_video.value != null) connect()
+    }
+
+    fun open(video: Video) {
+        setVideo(video)
+        setMinimized(false)
+        val controller = _player.value
+        if (controller != null) play(controller) else connect()
+    }
+
+    fun setMinimized(minimized: Boolean) {
+        saved[MINIMIZED] = minimized
+    }
+
+    /** Stops the video. */
+    fun close() {
+        setVideo(null)
+        _player.value?.run {
+            stop()
+            clearMediaItems()
+        }
     }
 
     fun retry() {
-        val controller = _player.value as? MediaController ?: return
+        val controller = _player.value as? MediaController ?: return connect()
         controller.sendCustomCommand(PlaybackCommands.RETRY, Bundle.EMPTY)
     }
 
@@ -119,49 +166,60 @@ class VideoViewModel(
         return true
     }
 
-    private suspend fun connect() {
-        val controller = try {
-            connection.await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "No playback service: ${e.safeDescription}")
-            _status.value = PlaybackStatus(AppError.Unknown)
-            return
-        }
-        // Coming back from the notification, the video is playing already.
-        if (controller.currentMediaItem?.mediaId == video.id) {
-            _status.value = PlaybackStatus.from(controller.sessionExtras)
-        } else {
-            controller.setMediaItem(VideoItems.create(video))
-            controller.prepare()
-            controller.play()
-        }
-        _player.value = controller
+    private fun setVideo(video: Video?) {
+        _video.value = video
+        saved[VIDEO] = video?.let { encodeToSavedState(it) }
     }
 
-    private suspend fun loadDescription() {
-        _description.value = try {
-            youTube.details(video.id).description
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "No description: ${e.safeDescription}")
-            null
+    private fun connect() {
+        if (connection != null) return
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val connection = MediaController.Builder(context, token).setListener(listener).buildAsync()
+        this.connection = connection
+        viewModelScope.launch {
+            val controller = try {
+                connection.await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "No playback service: ${e.safeDescription}")
+                this@VideoViewModel.connection = null
+                _status.value = PlaybackStatus(AppError.Unknown)
+                return@launch
+            }
+            _status.value = PlaybackStatus.from(controller.sessionExtras)
+            controller.addListener(itemListener)
+            play(controller)
+            _player.value = controller
         }
+    }
+
+    /** Plays the open video, unless it's playing already. */
+    private fun play(controller: Player) {
+        val video = _video.value ?: return
+        if (controller.currentMediaItem?.mediaId == video.id) return
+        controller.setMediaItem(VideoItems.create(video))
+        controller.prepare()
+        controller.play()
+    }
+
+    private suspend fun loadDetails(videoId: String): VideoDetails = try {
+        youTube.details(videoId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "No details: ${e.safeDescription}")
+        VideoDetails()
     }
 
     override fun onCleared() {
-        val controller = runCatching { connection.takeIf { it.isDone }?.get() }.getOrNull()
-        // Another screen may have opened another video by now.
-        if (controller?.currentMediaItem?.mediaId == video.id) {
-            controller.stop()
-            controller.clearMediaItems()
-        }
-        MediaController.releaseFuture(connection)
+        close()
+        connection?.let(MediaController::releaseFuture)
     }
 
     private companion object {
         const val TAG = "Video"
+        const val VIDEO = "video"
+        const val MINIMIZED = "minimized"
     }
 }

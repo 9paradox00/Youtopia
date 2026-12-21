@@ -66,6 +66,15 @@
     <string name="get_new_code">Get a new code</string>
     <string name="sign_in_failed_hint">The code may have expired. Get a new one.</string>
     <string name="no_browser">No browser found. Open youtube.com/activate on another device.</string>
-    <string name="seek_back">10 seconds back</string>
-    <string name="seek_forward">10 seconds forward</string>
+    <string name="previous_video">Previous video</string>
+    <string name="next_video">Next video</string>
+    <string name="minimize">Minimize</string>
+    <string name="mini_player">Miniplayer</string>
+    <string name="close">Close</string>
+    <string name="more_videos">More videos</string>
+    <string name="precise_seeking">Precise seeking</string>
+    <string name="precise_seeking_hint">Slide up to seek more precisely</string>
+    <string name="seconds">%1$d seconds</string>
+    <string name="double_speed">2× speed</string>
+    <string name="zoom_filled">Zoomed to fill</string>
 </resources>

@@ -205,6 +205,7 @@ fun GlassButtonSurface(
     style: GlassStyle = GlassStyles.Regular,
     role: Role = Role.Button,
     contentAlignment: Alignment = Alignment.Center,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactions = remember { MutableInteractionSource() }
@@ -214,7 +215,7 @@ fun GlassButtonSurface(
         modifier = modifier
             .glass(shape, style, interactions)
             .clip(shape)
-            .clickable(interactionSource = interactions, indication = indication, role = role, onClick = onClick),
+            .clickable(interactions, indication, enabled, role = role, onClick = onClick),
         contentAlignment = contentAlignment,
         content = content,
     )
@@ -279,9 +280,10 @@ fun GlassIconButton(
     iconSize: Dp = 24.dp,
     style: GlassStyle = GlassStyles.Regular,
     tint: Color = LocalContentColor.current,
+    enabled: Boolean = true,
 ) {
-    GlassButtonSurface(onClick, modifier.size(size), style = style) {
-        Icon(icon, contentDescription, Modifier.size(iconSize), tint = tint)
+    GlassButtonSurface(onClick, modifier.size(size), style = style, enabled = enabled) {
+        Icon(icon, contentDescription, Modifier.size(iconSize), tint = if (enabled) tint else tint.copy(alpha = 0.35f))
     }
 }
 

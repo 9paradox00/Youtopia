@@ -37,6 +37,10 @@ class PlayerUiState(player: Player) {
     val isPortrait: Boolean get() = videoHeight > videoWidth
     var speed by mutableFloatStateOf(1f)
         private set
+    var hasNext by mutableStateOf(false)
+        private set
+    var hasPrevious by mutableStateOf(false)
+        private set
 
     /** The device can play them, the best first. Empty until the streams are loaded. */
     var qualities by mutableStateOf(emptyList<Quality>())
@@ -50,6 +54,7 @@ class PlayerUiState(player: Player) {
         Player.EVENT_VIDEO_SIZE_CHANGED,
         Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
         Player.EVENT_TRACKS_CHANGED,
+        Player.EVENT_AVAILABLE_COMMANDS_CHANGED,
     ) {
         isBuffering = it.playbackState == Player.STATE_BUFFERING
         isPlaying = it.isPlaying
@@ -60,6 +65,8 @@ class PlayerUiState(player: Player) {
             videoHeight = it.videoSize.height
         }
         speed = it.playbackParameters.speed
+        hasNext = it.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)
+        hasPrevious = it.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)
         // Between two sources there are none: keep the old ones.
         it.currentTracks.qualities().takeIf(List<Quality>::isNotEmpty)?.let { found -> qualities = found }
     }

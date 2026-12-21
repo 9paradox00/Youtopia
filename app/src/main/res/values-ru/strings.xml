@@ -65,6 +65,15 @@
     <string name="get_new_code">Получить новый код</string>
     <string name="sign_in_failed_hint">Возможно, код устарел. Получите новый.</string>
     <string name="no_browser">Браузер не найден. Откройте youtube.com/activate на другом устройстве.</string>
-    <string name="seek_back">Назад на 10 секунд</string>
-    <string name="seek_forward">Вперёд на 10 секунд</string>
+    <string name="previous_video">Предыдущее видео</string>
+    <string name="next_video">Следующее видео</string>
+    <string name="minimize">Свернуть</string>
+    <string name="mini_player">Мини-плеер</string>
+    <string name="close">Закрыть</string>
+    <string name="more_videos">Ещё видео</string>
+    <string name="precise_seeking">Точная перемотка</string>
+    <string name="precise_seeking_hint">Ведите палец вверх, чтобы перематывать точнее</string>
+    <string name="seconds">%1$d секунд</string>
+    <string name="double_speed">Скорость 2×</string>
+    <string name="zoom_filled">Во весь экран</string>
 </resources>

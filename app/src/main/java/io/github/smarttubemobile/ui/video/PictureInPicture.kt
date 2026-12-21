@@ -18,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.PictureInPictureModeChangedInfo
@@ -45,7 +47,7 @@ fun rememberIsInPictureInPicture(): Boolean {
 /**
  * Lets the system turn the app into a small window with the video when the user leaves it, while [isEnabled].
  *
- * @param bounds of the player in the window
+ * @param bounds of the player in the window, null while it's moving
  */
 @Composable
 fun AutoPictureInPicture(
@@ -54,7 +56,7 @@ fun AutoPictureInPicture(
     isPlaying: Boolean,
     videoWidth: Int,
     videoHeight: Int,
-    bounds: Rect?,
+    bounds: () -> Rect?,
 ) {
     val activity = LocalActivity.current ?: return
     val isSupported = remember(activity) {
@@ -63,15 +65,18 @@ fun AutoPictureInPicture(
     if (!isSupported) return
 
     PlaybackActionReceiver(player)
-    LaunchedEffect(activity, isEnabled, isPlaying, videoWidth, videoHeight, bounds) {
-        val params = PictureInPictureParams.Builder()
-            .setAutoEnterEnabled(isEnabled)
-            .setActions(playbackActions(activity, isPlaying))
-        if (videoWidth > 0 && videoHeight > 0) {
-            params.setAspectRatio(aspectRatio(videoWidth, videoHeight))
-            if (isEnabled) bounds?.let { params.setSourceRectHint(pictureIn(it, videoWidth, videoHeight)) }
+    val currentBounds by rememberUpdatedState(bounds)
+    LaunchedEffect(activity, isEnabled, isPlaying, videoWidth, videoHeight) {
+        snapshotFlow { currentBounds() }.collect { bounds ->
+            val params = PictureInPictureParams.Builder()
+                .setAutoEnterEnabled(isEnabled)
+                .setActions(listOf(playbackAction(activity, isPlaying)))
+            if (videoWidth > 0 && videoHeight > 0) {
+                params.setAspectRatio(aspectRatio(videoWidth, videoHeight))
+                if (isEnabled) bounds?.let { params.setSourceRectHint(pictureIn(it, videoWidth, videoHeight)) }
+            }
+            activity.setPictureInPictureParams(params.build())
         }
-        activity.setPictureInPictureParams(params.build())
     }
     // Other screens have no video to show.
     DisposableEffect(activity) {
@@ -80,10 +85,9 @@ fun AutoPictureInPicture(
 }
 
 /**
- * Not every system shows the buttons of the media session in the small window, so it gets its own. They're sent back
- * to the app as broadcasts.
+ * The only button in the small window, which has no room for more. It's sent back to the app as a broadcast.
  */
-private fun playbackActions(context: Context, isPlaying: Boolean): List<RemoteAction> {
+private fun playbackAction(context: Context, isPlaying: Boolean): RemoteAction {
     fun action(control: Int, icon: Int, title: Int) = RemoteAction(
         Icon.createWithResource(context, icon),
         context.getString(title),
@@ -95,15 +99,11 @@ private fun playbackActions(context: Context, isPlaying: Boolean): List<RemoteAc
             PendingIntent.FLAG_IMMUTABLE,
         ),
     )
-    return listOf(
-        action(CONTROL_BACK, Media3R.drawable.media3_icon_skip_back_10, R.string.seek_back),
-        if (isPlaying) {
-            action(CONTROL_PAUSE, Media3R.drawable.media3_icon_pause, R.string.pause)
-        } else {
-            action(CONTROL_PLAY, Media3R.drawable.media3_icon_play, R.string.play)
-        },
-        action(CONTROL_FORWARD, Media3R.drawable.media3_icon_skip_forward_10, R.string.seek_forward),
-    )
+    return if (isPlaying) {
+        action(CONTROL_PAUSE, Media3R.drawable.media3_icon_pause, R.string.pause)
+    } else {
+        action(CONTROL_PLAY, Media3R.drawable.media3_icon_play, R.string.play)
+    }
 }
 
 @Composable
@@ -113,10 +113,8 @@ private fun PlaybackActionReceiver(player: Player) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getIntExtra(EXTRA_CONTROL, 0)) {
-                    CONTROL_BACK -> player.seekBack()
                     CONTROL_PLAY -> player.play()
                     CONTROL_PAUSE -> player.pause()
-                    CONTROL_FORWARD -> player.seekForward()
                 }
             }
         }
@@ -154,7 +152,5 @@ private const val MAX_RATIO = 2.39f
 
 private const val ACTION_CONTROL = "io.github.smarttubemobile.PICTURE_IN_PICTURE_CONTROL"
 private const val EXTRA_CONTROL = "control"
-private const val CONTROL_BACK = 1
-private const val CONTROL_PLAY = 2
-private const val CONTROL_PAUSE = 3
-private const val CONTROL_FORWARD = 4
+private const val CONTROL_PLAY = 1
+private const val CONTROL_PAUSE = 2

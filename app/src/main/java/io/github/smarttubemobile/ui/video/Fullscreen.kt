@@ -25,16 +25,17 @@ class FullscreenState(val isFullscreen: Boolean, val set: (Boolean) -> Unit)
  * leaving full screen can't rely on turning.
  *
  * @param isPortraitVideo such a video takes the whole screen without turning
+ * @param isMinimized such a video leaves the screen to others, however the window is
  */
 @Composable
-fun rememberFullscreen(isPortraitVideo: Boolean): FullscreenState {
+fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): FullscreenState {
     val activity = LocalActivity.current
     val isForVideoAlone = windowRoom().isForVideoAlone
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < LARGE_SCREEN_DP
     /** Null to go by the window. */
     var choice by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var orientation by rememberSaveable { mutableIntStateOf(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) }
-    val isFullscreen = choice ?: isForVideoAlone
+    val isFullscreen = !isMinimized && (choice ?: isForVideoAlone)
 
     // Next time such a window comes with full screen again.
     LaunchedEffect(isForVideoAlone) { if (!isForVideoAlone && choice == false) choice = null }

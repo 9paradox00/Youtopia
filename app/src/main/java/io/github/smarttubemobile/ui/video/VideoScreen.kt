@@ -6,29 +6,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.OptIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +40,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,19 +56,27 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -76,9 +84,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.ContentFrame
-import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
@@ -86,41 +91,59 @@ import io.github.smarttubemobile.data.SkipCategory
 import io.github.smarttubemobile.data.SkipSegment
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.playback.closestTo
-import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.RetryButton
-import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.message
 import io.github.smarttubemobile.ui.common.rememberDeviceFling
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassScreen
-import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import io.github.smarttubemobile.ui.glass.denseGlass
 import io.github.smarttubemobile.ui.glass.glassContent
 import io.github.smarttubemobile.ui.glass.sideInsets
 import io.github.smarttubemobile.ui.glass.smoothShape
+import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * The open video: on a screen of its own over the others, or minimized to a small window that floats over them. The
+ * same picture goes from one to the other.
+ *
+ * @param onCovering whether nothing can be seen of the screens under it
+ */
 @Composable
-fun VideoScreen(
-    video: Video,
-    onBack: () -> Unit,
-    viewModel: VideoViewModel = appViewModel { app, _ -> VideoViewModel(app.context, video, app.youTube, app.settings) },
-) {
+fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -> Unit, onCovering: (Boolean) -> Unit) {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val description by viewModel.description.collectAsStateWithLifecycle()
+    val details by viewModel.details.collectAsStateWithLifecycle()
+    val isMinimized by viewModel.isMinimized.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
-    val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true)
+    val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true, isMinimized = isMinimized)
     val isInPictureInPicture = rememberIsInPictureInPicture()
     val fillsWindow = fullscreen.isFullscreen || isInPictureInPicture
-    var playerBounds by remember { mutableStateOf<Rect?>(null) }
+    val place = rememberVideoPlace(isMinimized)
+    val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     var areControlsVisible by remember { mutableStateOf(true) }
     val snackbar = remember { SnackbarHostState() }
+
+    SideEffect { place.fillsWindow = fillsWindow }
+    FitMiniWindow(place.mini)
+    LaunchedEffect(isMinimized) {
+        place.settle(isMinimized)
+        if (!isMinimized) areControlsVisible = true
+    }
+    LaunchedEffect(video.id, fullscreen.isFullscreen) {
+        zoom.reset()
+        if (!fullscreen.isFullscreen) areRelatedOpen = false
+    }
+    val isCovering by remember(isMinimized, isInPictureInPicture) {
+        derivedStateOf { isInPictureInPicture || !isMinimized && place.minimized == 0f }
+    }
+    LaunchedEffect(isCovering) { onCovering(isCovering) }
+    DisposableEffect(Unit) { onDispose { onCovering(false) } }
 
     HideVideoWhenUnseen(player)
     player?.let {
@@ -131,7 +154,10 @@ fun VideoScreen(
             isPlaying = playerState.isPlaying,
             videoWidth = playerState.videoWidth,
             videoHeight = playerState.videoHeight,
-            bounds = playerBounds,
+            bounds = {
+                val isAtRest = !place.mini.isMoving && place.pull == 0f && (place.minimized == 0f || place.minimized == 1f)
+                place.rect.takeIf { isAtRest && !it.isEmpty }
+            },
         )
     }
     // The small window only has room for the picture.
@@ -139,64 +165,81 @@ fun VideoScreen(
         if (isInPictureInPicture) {
             areControlsVisible = false
             areSettingsOpen = false
+            areRelatedOpen = false
         }
     }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
-    BackHandler(enabled = fullscreen.isFullscreen) { fullscreen.set(false) }
+    // Comes anew each time, or else a screen opened since would be asked first.
+    if (!isMinimized) {
+        BackHandler(enabled = !areSettingsOpen && !areRelatedOpen) {
+            if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
+        }
+    }
 
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
+    val isOnlyWindow by remember(isMinimized) { derivedStateOf { isMinimized && place.minimized == 1f } }
     GlassScreen(
         modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
-        background = { if (fillsWindow) Box(Modifier.fillMaxSize().background(Color.Black)) else VideoGlow(video) },
+        background = {
+            when {
+                fillsWindow -> Box(Modifier.fillMaxSize().background(Color.Black).blockTouches())
+                !isOnlyWindow -> Box(
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { alpha = (1 - place.minimized * 1.4f).coerceIn(0f, 1f) }
+                        .then(if (isMinimized) Modifier else Modifier.blockTouches()),
+                ) { VideoGlow(video) }
+            }
+        },
     ) {
         VideoLayout(
-            modifier = if (fillsWindow) Modifier else Modifier.statusBarsPadding().windowInsetsPadding(sideInsets),
+            place = place,
             fillsWindow = fillsWindow,
-            player = {
-                Box(
-                    modifier = Modifier
-                        .then(if (fillsWindow) Modifier else Modifier.clip(PlayerShape))
-                        .background(Color.Black)
-                        .onGloballyPositioned { playerBounds = it.boundsInWindow() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val current = player
-                    if (current == null || playerState == null) {
-                        if (status.error == null) PlayerSpinner()
-                    } else {
-                        Player(
-                            player = current,
-                            state = playerState,
-                            segments = status.segments,
-                            isFullscreen = fullscreen.isFullscreen,
-                            areSettingsOpen = areSettingsOpen,
-                            areControlsVisible = areControlsVisible,
-                            onControlsVisible = { areControlsVisible = it },
-                            onSettings = { areSettingsOpen = true },
-                            onFullscreen = { fullscreen.set(!fullscreen.isFullscreen) },
-                        )
-                    }
-                    status.error?.let { PlayerError(it, viewModel::retry) }
-                    if (!isInPictureInPicture && (areControlsVisible || current == null || status.error != null)) {
-                        BackButton(
-                            onClick = { if (fullscreen.isFullscreen) fullscreen.set(false) else onBack() },
-                            modifier = Modifier.align(Alignment.TopStart).cutoutPadding(fullscreen.isFullscreen)
-                                .padding(ControlsPadding),
-                            tint = Color.White,
-                            style = GlassStyles.Clear,
-                            size = 44.dp,
-                        )
-                    }
-                }
+            picture = {
+                val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
+                PlayerPicture(player, ratio, zoom)
             },
-            heading = { Heading(video) },
-            description = { if (!description.isNullOrBlank()) Description(description.orEmpty()) },
+            heading = { if (!isOnlyWindow) Heading(video) },
+            description = { if (!isOnlyWindow) details?.description?.let { Description(it) } },
+            overlay = {
+                if (!isInPictureInPicture && !isMinimized) PlayerOverlay(
+                    player = player,
+                    state = playerState,
+                    error = status.error,
+                    segments = status.segments,
+                    chapters = details?.chapters.orEmpty(),
+                    place = place,
+                    zoom = zoom,
+                    isFullscreen = fullscreen.isFullscreen,
+                    areControlsVisible = areControlsVisible,
+                    canHideControls = !areSettingsOpen && !areRelatedOpen,
+                    onControlsVisible = { areControlsVisible = it },
+                    onSettings = { areSettingsOpen = true },
+                    onFullscreen = fullscreen.set,
+                    onMinimize = { viewModel.setMinimized(true) },
+                    onRelated = {
+                        if (!details?.related.isNullOrEmpty()) {
+                            areControlsVisible = false
+                            areRelatedOpen = true
+                        }
+                    },
+                    onRetry = viewModel::retry,
+                )
+            },
+            mini = {
+                if (isMinimized && !isInPictureInPicture) MiniPlayer(
+                    player = player,
+                    state = playerState,
+                    window = place.mini,
+                    onExpand = { viewModel.setMinimized(false) },
+                    onClose = viewModel::close,
+                )
+            },
         )
         if (!isInPictureInPicture) SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(bottom = if (fullscreen.isFullscreen) 72.dp else 8.dp),
+                .padding(bottom = if (fullscreen.isFullscreen || isMinimized) 88.dp else 8.dp),
         ) { GlassSnackbar(it) }
 
         if (playerState != null) PlaybackSettingsSheet(
@@ -212,10 +255,46 @@ fun VideoScreen(
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
         )
+        RelatedVideosSheet(
+            visible = areRelatedOpen && !isInPictureInPicture,
+            videos = details?.related.orEmpty(),
+            onVideoClick = {
+                areRelatedOpen = false
+                onVideoClick(it)
+            },
+            onDismiss = { areRelatedOpen = false },
+        )
     }
 }
 
 private val PlayerShape = smoothShape(24.dp)
+
+/** Keeps the touches from the screens under this one. */
+private fun Modifier.blockTouches() = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+}
+
+/** Tells the small window where it may rest: beside the system bars and the floating bars of any screen. */
+@Composable
+private fun FitMiniWindow(window: MiniWindow) {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val size = LocalWindowInfo.current.containerSize.toSize()
+    val room = windowRoom()
+    val sides = sideInsets.asPaddingValues()
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (room.isLow) 8.dp else 72.dp
+    // The keyboard as well: one may search with a video in the corner.
+    val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding() +
+        if (room.isWide) 16.dp else 92.dp
+    val left = sides.calculateLeftPadding(direction) + if (room.isWide) 104.dp else 12.dp
+    val right = sides.calculateRightPadding(direction) + 12.dp
+    with(density) {
+        val free = Rect(left.toPx(), top.toPx(), size.width - right.toPx(), size.height - bottom.toPx())
+        val small = (minOf(size.width, size.height) * 0.52f).coerceIn(180.dp.toPx(), 300.dp.toPx())
+        val large = minOf(free.width, free.height * 16 / 9, 480.dp.toPx())
+        SideEffect { window.fit(size, free, small, large, MiniEdge.toPx()) }
+    }
+}
 
 /** The video's own colours glow behind the screen, blurred beyond recognition and dimmed for the text over them. */
 @Composable
@@ -253,50 +332,8 @@ private fun GlassSnackbar(data: SnackbarData) {
     }
 }
 
-/** The picture, and the controls over it that come and go with a tap. */
-@OptIn(UnstableApi::class)
 @Composable
-private fun BoxScope.Player(
-    player: Player,
-    state: PlayerUiState,
-    segments: List<SkipSegment>,
-    isFullscreen: Boolean,
-    areSettingsOpen: Boolean,
-    areControlsVisible: Boolean,
-    onControlsVisible: (Boolean) -> Unit,
-    onSettings: () -> Unit,
-    onFullscreen: () -> Unit,
-) {
-    var isSeeking by remember { mutableStateOf(false) }
-    val toggleControls = { onControlsVisible(!areControlsVisible) }
-
-    LaunchedEffect(areControlsVisible, state.isPlaying, isSeeking, areSettingsOpen) {
-        if (areControlsVisible && state.isPlaying && !isSeeking && !areSettingsOpen) {
-            delay(CONTROLS_TIMEOUT_MS)
-            onControlsVisible(false)
-        }
-    }
-
-    // A texture, unlike a surface of its own, can be refracted by the glass over it.
-    ContentFrame(player, Modifier.glassContent(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
-    Box(Modifier.matchParentSize().playerGestures(player, toggleControls))
-    AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
-        PlayerControls(
-            player = player,
-            state = state,
-            segments = segments,
-            isFullscreen = isFullscreen,
-            onSeeking = { isSeeking = it },
-            onSettings = onSettings,
-            onFullscreen = onFullscreen,
-            modifier = Modifier.playerGestures(player, toggleControls).cutoutPadding(isFullscreen),
-        )
-    }
-    if (state.isBuffering && !areControlsVisible) PlayerSpinner()
-}
-
-@Composable
-private fun PlayerError(error: AppError, onRetry: () -> Unit) {
+fun PlayerError(error: AppError, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,21 +351,24 @@ private fun PlayerError(error: AppError, onRetry: () -> Unit) {
 }
 
 /**
- * The player over what's told about the video, or beside it if there's room for two panes. The player stays at the same
- * place in the tree whatever the layout, or else its surface would be made anew.
+ * The player over what's told about the video, or beside it if there's room for two panes. The picture stays at the same
+ * place in the tree whatever the layout, or else its surface would be made anew. On the way to the small window it's
+ * only drawn smaller, since measuring it anew in every frame would be slow.
  */
 @Composable
 private fun VideoLayout(
+    place: VideoPlace,
     fillsWindow: Boolean,
-    player: @Composable () -> Unit,
+    picture: @Composable () -> Unit,
     heading: @Composable () -> Unit,
     description: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
+    overlay: @Composable () -> Unit,
+    mini: @Composable () -> Unit,
 ) {
     val hasTwoPanes = windowRoom().hasTwoPanes
+    val insets = sideInsets.union(WindowInsets.statusBars)
     Layout(
         contents = listOf(
-            player,
             {
                 if (!fillsWindow) Pane {
                     heading()
@@ -336,35 +376,71 @@ private fun VideoLayout(
                 }
             },
             { if (!fillsWindow && hasTwoPanes) Pane { description() } },
+            { Box { picture() } },
+            { Box { overlay() } },
+            { Box { mini() } },
         ),
-        modifier = modifier.fillMaxSize(),
-    ) { (players, panes, sidePanes), constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        if (fillsWindow) {
-            val placeable = players.single().measure(Constraints.fixed(width, height))
-            return@Layout layout(width, height) { placeable.place(0, 0) }
-        }
+        modifier = Modifier.fillMaxSize(),
+    ) { (panes, sidePanes, pictures, overlays, minis), constraints ->
+        val window = IntSize(constraints.maxWidth, constraints.maxHeight)
+        val left = if (fillsWindow) 0 else insets.getLeft(this, layoutDirection)
+        val top = if (fillsWindow) 0 else insets.getTop(this)
+        val width = window.width - left - if (fillsWindow) 0 else insets.getRight(this, layoutDirection)
+        val height = window.height - top
         val gap = 8.dp.roundToPx()
-        // The text under the player always gets some room as well.
-        val playerWidth = if (hasTwoPanes) {
-            minOf(width * 0.62f, (height - 120.dp.toPx()) * 16 / 9)
-        } else {
-            minOf(width - gap * 2f, height * 0.55f * 16 / 9)
-        }.roundToInt().coerceAtLeast(0)
-        val playerHeight = playerWidth * 9 / 16
-        val top = gap / 2
-        val under = top + playerHeight + gap / 2
-        val paneWidth = if (hasTwoPanes) playerWidth + gap * 2 else minOf(width, MaxPaneWidth.roundToPx())
 
-        val placeable = players.single().measure(Constraints.fixed(playerWidth, playerHeight))
-        val pane = panes.single().measure(Constraints.fixed(paneWidth, (height - under).coerceAtLeast(0)))
+        // The text under the player always gets some room as well.
+        val playerWidth = when {
+            fillsWindow -> width.toFloat()
+            hasTwoPanes -> minOf(width * 0.62f, (height - 120.dp.toPx()) * 16 / 9)
+            else -> minOf(width - gap * 2f, height * 0.55f * 16 / 9)
+        }.roundToInt().coerceAtLeast(0)
+        val playerSize = IntSize(playerWidth, if (fillsWindow) height else playerWidth * 9 / 16)
+        val playerPlace = when {
+            fillsWindow -> IntOffset.Zero
+            hasTwoPanes -> IntOffset(left + gap, top + gap / 2)
+            else -> IntOffset(left + (width - playerWidth) / 2, top + gap / 2)
+        }
+        place.full = Rect(playerPlace.toOffset(), playerSize.toSize())
+
+        val under = playerPlace.y + playerSize.height + gap / 2
+        val paneWidth = if (hasTwoPanes) playerWidth + gap * 2 else minOf(width, MaxPaneWidth.roundToPx())
+        val pane = panes.singleOrNull()?.measure(Constraints.fixed(paneWidth, (window.height - under).coerceAtLeast(0)))
         val sideX = playerWidth + gap
         val sidePane = sidePanes.singleOrNull()?.measure(Constraints.fixed((width - sideX).coerceAtLeast(0), height))
-        layout(width, height) {
-            placeable.placeRelative(if (hasTwoPanes) gap else (width - playerWidth) / 2, top)
-            pane.placeRelative(if (hasTwoPanes) 0 else (width - paneWidth) / 2, under)
-            sidePane?.placeRelative(sideX, 0)
+        val pictureOnly = pictures.single().measure(Constraints.fixed(playerSize.width, playerSize.height))
+        val over = overlays.single().measure(Constraints.fixed(playerSize.width, playerSize.height))
+        val miniRect = place.mini.rect
+        val small = minis.single().measure(Constraints.fixed(miniRect.width.roundToInt().coerceAtLeast(0), miniRect.height.roundToInt().coerceAtLeast(0)))
+
+        layout(window.width, window.height) {
+            val leaving: GraphicsLayerScope.() -> Unit = {
+                alpha = (1 - place.minimized * 2f).coerceIn(0f, 1f)
+                translationY = place.minimized * window.height / 2
+            }
+            pane?.placeWithLayer(if (hasTwoPanes) left else left + (width - paneWidth) / 2, under, layerBlock = leaving)
+            sidePane?.placeWithLayer(left + sideX, top, layerBlock = leaving)
+            pictureOnly.placeWithLayer(0, 0) {
+                val rect = place.rect
+                val scale = if (playerSize.width > 0) rect.width / playerSize.width else 1f
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+                translationX = rect.left
+                translationY = rect.top
+                clip = !fillsWindow || place.pull != 0f
+                // Its corners are drawn smaller along with it.
+                shape = if (place.minimized == 0f) PlayerShape else RoundedCornerShape(lerp(24.dp, 16.dp, place.minimized) / scale)
+                shadowElevation = if (place.minimized > 0f) 8.dp.toPx() / scale else 0f
+            }
+            over.placeWithLayer(playerPlace) {
+                alpha = (1 - place.minimized * 5f - abs(place.pull) / 200.dp.toPx()).coerceIn(0f, 1f)
+                clip = !fillsWindow
+                shape = PlayerShape
+            }
+            small.placeWithLayer(miniRect.left.roundToInt(), miniRect.top.roundToInt()) {
+                alpha = ((place.minimized - 0.8f) * 5).coerceIn(0f, 1f)
+            }
         }
     }
 }
@@ -470,22 +546,3 @@ private fun AskForNotifications(shouldAsk: suspend () -> Boolean) {
         if (!granted && shouldAsk()) launcher.launch(permission)
     }
 }
-
-/** A tap shows or hides the controls, a double tap on a side seeks by 10 seconds. */
-private fun Modifier.playerGestures(player: Player, onTap: () -> Unit) = pointerInput(player) {
-    detectTapGestures(
-        onTap = { onTap() },
-        onDoubleTap = {
-            when {
-                it.x < size.width / 3 -> player.seekBack()
-                it.x > size.width * 2 / 3 -> player.seekForward()
-            }
-        },
-    )
-}
-
-/** In full screen the picture goes under the camera cutout, the buttons don't. */
-private fun Modifier.cutoutPadding(isFullscreen: Boolean) =
-    if (isFullscreen) displayCutoutPadding() else this
-
-private const val CONTROLS_TIMEOUT_MS = 3_000L

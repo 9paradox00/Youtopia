@@ -17,17 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.glass.GlassStyle
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.ui.glass.GlassIconButton
-import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
 
 @Composable
@@ -76,20 +71,9 @@ fun RetryButton(onClick: () -> Unit) = Button(onClick) { Text(stringResource(R.s
 
 /** Round glass, as the other buttons of the floating bars. */
 @Composable
-fun BackButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = Color.Unspecified,
-    style: GlassStyle = GlassStyles.Regular,
-    size: Dp = 48.dp,
-) {
-    GlassIconButton(
-        icon = Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = stringResource(R.string.back),
-        onClick = onClick,
-        modifier = modifier,
-        size = size,
-        style = style,
-        tint = tint.takeOrElse { MaterialTheme.colorScheme.onSurface },
-    )
-}
+fun BackButton(onClick: () -> Unit) = GlassIconButton(
+    icon = Icons.AutoMirrored.Filled.ArrowBack,
+    contentDescription = stringResource(R.string.back),
+    onClick = onClick,
+    tint = MaterialTheme.colorScheme.onSurface,
+)

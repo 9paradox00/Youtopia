@@ -1,6 +1,16 @@
 package io.github.smarttubemobile.ui.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -11,9 +21,11 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
+import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
 import io.github.smarttubemobile.ui.video.VideoScreen
+import io.github.smarttubemobile.ui.video.VideoViewModel
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,10 +33,6 @@ data object HomeKey : NavKey
 
 @Serializable
 data object SearchKey : NavKey
-
-/** The video as it was in the feed: enough to show it before anything else is loaded. */
-@Serializable
-data class VideoKey(val video: Video) : NavKey
 
 @Serializable
 data object AccountKey : NavKey
@@ -35,10 +43,30 @@ data object SignInKey : NavKey
 @Composable
 fun AppNavigation() {
     val backStack = rememberNavBackStack(HomeKey)
-    val openVideo = { video: Video -> backStack.open(VideoKey(video)) }
+    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, saved) }
+    val openedVideo by videos.video.collectAsStateWithLifecycle()
+    var isCovered by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val openVideo = { video: Video ->
+        focus.clearFocus()
+        videos.open(video)
+    }
 
+    Box {
+        Screens(backStack, openVideo, if (isCovered) Modifier.unseen() else Modifier)
+        openedVideo?.let { VideoScreen(it, videos, onVideoClick = openVideo, onCovering = { isCovered = it }) }
+    }
+}
+
+/** Under the video that covers it all, nothing is drawn or read out in vain. */
+private fun Modifier.unseen() = drawWithContent {}.clearAndSetSemantics {}
+
+/** All but the video, which is over them. */
+@Composable
+private fun Screens(backStack: NavBackStack<NavKey>, openVideo: (Video) -> Unit, modifier: Modifier) {
     NavDisplay(
         backStack = backStack,
+        modifier = modifier,
         onBack = { backStack.pop() },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
@@ -55,9 +83,6 @@ fun AppNavigation() {
             }
             entry<SearchKey> {
                 SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
-            }
-            entry<VideoKey> { key ->
-                VideoScreen(key.video, onBack = { backStack.close(key) })
             }
             entry<AccountKey> {
                 AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })
