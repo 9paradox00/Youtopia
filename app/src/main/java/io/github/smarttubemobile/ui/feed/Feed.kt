@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,12 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -87,11 +91,22 @@ fun Feed(
         }.distinctUntilChanged().filter { it }.collect { onLoadMore() }
     }
 
+    val room = windowRoom()
+    // Cards beside each other are as far apart as those one under another.
+    val inset = if (room.isWide) 6.dp else 12.dp
+    val direction = LocalLayoutDirection.current
+    val padding = if (!room.isWide) contentPadding else PaddingValues(
+        start = contentPadding.calculateStartPadding(direction) + 6.dp,
+        top = contentPadding.calculateTopPadding(),
+        end = contentPadding.calculateEndPadding(direction) + 6.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 320.dp),
+        // In a low window a wide card wouldn't fit into the height.
+        columns = GridCells.Adaptive(minSize = if (room.isLow && room.isWide) 240.dp else 320.dp),
         modifier = modifier.fillMaxSize(),
         state = gridState,
-        contentPadding = contentPadding,
+        contentPadding = padding,
     ) {
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
@@ -100,7 +115,7 @@ fun Feed(
                 fullWidthItem("title $index") {
                     Text(
                         text = section.title,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(start = inset + 12.dp, end = inset + 12.dp, top = 16.dp, bottom = 6.dp),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 }
@@ -108,7 +123,7 @@ fun Feed(
             if (section.isShorts) {
                 fullWidthItem("shorts $index") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = inset, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(section.videos, key = { it.id }) { ShortsCard(it, onClick = { onVideoClick(it) }) }
@@ -116,7 +131,7 @@ fun Feed(
                 }
             } else {
                 items(section.videos, key = { "video ${it.id}" }, contentType = { "video" }) {
-                    VideoCard(it, onClick = { onVideoClick(it) })
+                    VideoCard(it, onClick = { onVideoClick(it) }, isInRow = room.isWide)
                 }
             }
         }

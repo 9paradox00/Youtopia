@@ -39,6 +39,7 @@ import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.CenteredMessage
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
+import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.feed.FeedStatus
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
@@ -48,6 +49,7 @@ import io.github.smarttubemobile.ui.glass.GlassNavigationBar
 import io.github.smarttubemobile.ui.glass.GlassNavigationItem
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassTopBar
+import io.github.smarttubemobile.ui.glass.NavigationPlace
 import io.github.smarttubemobile.ui.glass.StatusBarBlur
 import io.github.smarttubemobile.ui.glass.glassBarsPadding
 import io.github.smarttubemobile.ui.glass.glassContent
@@ -75,7 +77,8 @@ fun HomeScreen(
     val onGuestSignIn = if (accounts?.accounts.isNullOrEmpty()) onSignInClick else onAccountClick
 
     val topBar = rememberHidingBarState()
-    val padding = glassBarsPadding()
+    val navigation = if (windowRoom().isWide) NavigationPlace.Side else NavigationPlace.Bottom
+    val padding = glassBarsPadding(navigation)
 
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
 
@@ -120,7 +123,10 @@ fun HomeScreen(
                 },
             ),
             selected = tab.ordinal,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            place = navigation,
+            modifier = Modifier.align(
+                if (navigation == NavigationPlace.Side) Alignment.CenterStart else Alignment.BottomCenter,
+            ),
         )
     }
 }

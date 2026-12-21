@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -55,7 +57,9 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.CenteredMessage
+import io.github.smarttubemobile.ui.common.MaxTextWidth
 import io.github.smarttubemobile.ui.common.appViewModel
+import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.feed.Feed
 import io.github.smarttubemobile.ui.glass.GlassBar
 import io.github.smarttubemobile.ui.glass.GlassBarHeight
@@ -94,7 +98,7 @@ fun SearchScreen(
     BackHandler(enabled = isEditing && query != null) { submit(query.orEmpty()) }
 
     val bar = rememberHidingBarState()
-    val padding = glassBarsPadding(bottom = false)
+    val padding = glassBarsPadding()
     // The field has to be in sight to type into it.
     LaunchedEffect(isEditing, query) { bar.show() }
 
@@ -120,7 +124,7 @@ fun SearchScreen(
         GlassBar(Modifier.align(Alignment.TopCenter), bar) {
             BackButton(onBack)
             GlassSurface(
-                modifier = Modifier.weight(1f).height(GlassBarHeight),
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = MaxTextWidth).height(GlassBarHeight),
                 shape = CircleShape,
                 style = denseGlass(),
                 contentAlignment = Alignment.CenterStart,
@@ -153,7 +157,10 @@ private fun Suggestions(
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(horizontal = 12.dp),
+            // In a wide window right under the field.
+            .padding(start = if (windowRoom().isWide) 12.dp + GlassBarHeight + 8.dp else 12.dp, end = 12.dp)
+            .wrapContentWidth(Alignment.Start)
+            .widthIn(max = MaxTextWidth),
     ) {
         if (suggestions.isEmpty()) return@Column
         GlassSurface(Modifier.fillMaxWidth()) {

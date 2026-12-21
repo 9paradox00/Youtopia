@@ -69,7 +69,7 @@ fun SignInScreen(
                 .glassContent()
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(glassBarsPadding(bottom = false))
+                .padding(glassBarsPadding())
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {

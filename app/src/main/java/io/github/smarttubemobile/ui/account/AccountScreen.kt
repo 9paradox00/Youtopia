@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +42,7 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.UserAccount
 import io.github.smarttubemobile.ui.common.Avatar
 import io.github.smarttubemobile.ui.common.BackButton
+import io.github.smarttubemobile.ui.common.MaxTextWidth
 import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.glass.GlassScreen
@@ -68,8 +71,10 @@ fun AccountScreen(
                 .glassContent()
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(glassBarsPadding(bottom = false))
-                .padding(horizontal = 12.dp),
+                .padding(glassBarsPadding())
+                .padding(horizontal = 12.dp)
+                .wrapContentWidth()
+                .widthIn(max = MaxTextWidth),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val current = state ?: return@Column

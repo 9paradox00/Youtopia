@@ -31,12 +31,16 @@ import io.github.smarttubemobile.ui.glass.smoothShape
 private val CardShape = smoothShape(28.dp)
 private val ThumbnailShape = smoothShape(20.dp)
 
-/** The video on glass: its picture inset in the glass, the title and the channel under it. */
+/**
+ * The video on glass: its picture inset in the glass, the title and the channel under it.
+ *
+ * @param isInRow whether there are cards beside this one, which then all get the same height
+ */
 @Composable
-fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isInRow: Boolean = false) {
     GlassButtonSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) 6.dp else 12.dp, vertical = 6.dp),
         shape = CardShape,
         contentAlignment = Alignment.TopStart,
     ) {
@@ -46,16 +50,17 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) 
                 Text(
                     text = video.title,
                     style = MaterialTheme.typography.titleMedium,
+                    minLines = if (isInRow) 2 else 1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (video.subtitle != null) {
+                if (video.subtitle != null || isInRow) {
                     Text(
-                        text = video.subtitle,
+                        text = video.subtitle.orEmpty(),
                         modifier = Modifier.padding(top = 4.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
+                        maxLines = if (isInRow) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

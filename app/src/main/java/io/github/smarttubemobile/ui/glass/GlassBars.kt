@@ -12,17 +12,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,13 +52,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -59,16 +70,34 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** Height of a bar's glass, without the system bars. */
 val GlassBarHeight = 48.dp
 private val BarPadding = 8.dp
-private val NavigationBarHeight = 64.dp
+private val ItemPadding = 6.dp
+private val BottomItemSize = DpSize(104.dp, 52.dp)
+private val SideItemSize = DpSize(76.dp, 60.dp)
 
-/** Room the content leaves at its top and bottom for the floating bars, so nothing ends up under them for good. */
+/** Where the floating navigation is. */
+enum class NavigationPlace { None, Bottom, Side }
+
+/** The system bars and the camera cutout at the sides, when the phone is held sideways. */
+val sideInsets: WindowInsets
+    @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+
+/** Room the content leaves around for the floating bars, so nothing ends up under them for good. */
 @Composable
-fun glassBarsPadding(top: Boolean = true, bottom: Boolean = true): PaddingValues {
-    val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+fun glassBarsPadding(navigation: NavigationPlace = NavigationPlace.None): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val sides = sideInsets.asPaddingValues()
     return PaddingValues(
-        top = if (top) status + GlassBarHeight + BarPadding * 2 else status,
-        bottom = if (bottom) navigation + NavigationBarHeight + BarPadding * 3 else navigation + BarPadding,
+        start = sides.calculateStartPadding(direction) +
+            if (navigation == NavigationPlace.Side) SideItemSize.width + ItemPadding * 2 + BarPadding else 0.dp,
+        top = top + GlassBarHeight + BarPadding * 2,
+        end = sides.calculateEndPadding(direction),
+        bottom = bottom + if (navigation == NavigationPlace.Bottom) {
+            BottomItemSize.height + ItemPadding * 2 + BarPadding * 3
+        } else {
+            BarPadding
+        },
     )
 }
 
@@ -116,6 +145,7 @@ fun GlassBar(modifier: Modifier = Modifier, state: HidingBarState? = null, conte
                 alpha = if (size.height > 0) 1f + offset / size.height else 1f
             }
             .statusBarsPadding()
+            .windowInsetsPadding(sideInsets)
             .padding(horizontal = 12.dp, vertical = BarPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -179,16 +209,19 @@ fun StatusBarBlur(modifier: Modifier = Modifier) {
 class GlassNavigationItem(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /**
- * A capsule of glass floating over the bottom of the content. The selected item sits on a tinted capsule of its
- * own, which slides from one item to another.
+ * A capsule of glass floating over the bottom of the content, or over its side in a wide window. The selected item sits
+ * on a tinted capsule of its own, which slides from one item to another.
  */
 @Composable
 fun GlassNavigationBar(
     items: List<GlassNavigationItem>,
     selected: Int,
+    place: NavigationPlace,
     modifier: Modifier = Modifier,
-    itemWidth: Dp = 104.dp,
 ) {
+    val isAtSide = place == NavigationPlace.Side
+    val itemSize = if (isAtSide) SideItemSize else BottomItemSize
+    val itemShape = if (isAtSide) smoothShape(24.dp) else CircleShape
     val indicator by animateFloatAsState(
         targetValue = selected.toFloat(),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -196,43 +229,50 @@ fun GlassNavigationBar(
     )
     GlassSurface(
         modifier = modifier
+            .windowInsetsPadding(sideInsets)
             .navigationBarsPadding()
-            .padding(bottom = BarPadding * 2)
-            .height(NavigationBarHeight),
-        shape = CircleShape,
+            .padding(if (isAtSide) PaddingValues(start = BarPadding) else PaddingValues(bottom = BarPadding * 2)),
+        shape = if (isAtSide) smoothShape(30.dp) else CircleShape,
         style = denseGlass(),
     ) {
         Box(
             Modifier
-                .padding(6.dp)
-                .width(itemWidth)
-                .height(NavigationBarHeight - 12.dp)
-                .graphicsLayer { translationX = indicator * itemWidth.toPx() }
-                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), CircleShape),
+                .padding(ItemPadding)
+                .size(itemSize)
+                .graphicsLayer {
+                    if (isAtSide) translationY = indicator * size.height else translationX = indicator * size.width
+                }
+                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), itemShape),
         )
-        Row(Modifier.padding(6.dp)) {
+        val content = @Composable {
             items.forEachIndexed { index, item ->
-                val isSelected = index == selected
-                val color = if (isSelected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Box(
-                    modifier = Modifier
-                        .width(itemWidth)
-                        .height(NavigationBarHeight - 12.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Tab, onClick = item.onClick)
-                        .semantics { this.selected = isSelected },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(item.icon, contentDescription = null, Modifier.size(24.dp), tint = color)
-                        Text(item.label, color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
-                }
+                NavigationItem(item, index == selected, Modifier.size(itemSize).clip(itemShape))
             }
         }
+        if (isAtSide) Column(Modifier.padding(ItemPadding)) { content() } else Row(Modifier.padding(ItemPadding)) { content() }
+    }
+}
+
+@Composable
+private fun NavigationItem(item: GlassNavigationItem, isSelected: Boolean, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val color = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
+    Column(
+        modifier = modifier
+            .clickable(role = Role.Tab, onClick = item.onClick)
+            .semantics { selected = isSelected },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(item.icon, contentDescription = null, Modifier.size(24.dp), tint = color)
+        val style = MaterialTheme.typography.labelMedium
+        Text(
+            text = item.label,
+            color = color,
+            // The capsule doesn't grow with the font size.
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize),
+            maxLines = 1,
+            style = style,
+        )
     }
 }
