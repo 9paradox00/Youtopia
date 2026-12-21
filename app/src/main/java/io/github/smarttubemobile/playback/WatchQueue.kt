@@ -8,6 +8,9 @@ class WatchQueue {
     private val after = ArrayDeque<Video>()
     private var suggested: Video? = null
 
+    /** Whether the videos came as a list, which has an end of its own. */
+    private var isList = false
+
     var current: Video? = null
         private set
     val previous: Video? get() = before.lastOrNull()
@@ -17,12 +20,22 @@ class WatchQueue {
     fun open(video: Video) {
         if (video.id == current?.id) return
         after.clear()
+        isList = false
         leaveFor(video)
+    }
+
+    /** The user has chosen a video from a list to go through, in the list's own order. */
+    fun open(videos: List<Video>, index: Int) {
+        clear()
+        before += videos.take(index)
+        after += videos.drop(index + 1).asReversed()
+        current = videos[index]
+        isList = true
     }
 
     /** What to watch after the current video, the best first. Those just watched are left out, or it'd go in circles. */
     fun suggest(videoId: String, videos: List<Video>) {
-        if (videoId != current?.id) return
+        if (videoId != current?.id || isList) return
         suggested = videos.firstOrNull { video -> video.id != videoId && before.none { it.id == video.id } }
     }
 
@@ -46,6 +59,7 @@ class WatchQueue {
         after.clear()
         suggested = null
         current = null
+        isList = false
     }
 
     private fun leaveFor(video: Video) {

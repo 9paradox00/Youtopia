@@ -15,6 +15,7 @@ object VideoItems {
     private const val SCHEME = "smarttube"
     private const val HOST = "video"
     private const val SUBTITLE = "subtitle"
+    private const val SHORTS = "shorts"
 
     fun create(video: Video): MediaItem = forId(
         video.id,
@@ -25,7 +26,7 @@ object VideoItems {
             .setMediaType(MediaMetadata.MEDIA_TYPE_VIDEO)
             .setIsPlayable(true)
             .setIsBrowsable(false)
-            .setExtras(bundleOf(SUBTITLE to video.subtitle))
+            .setExtras(bundleOf(SUBTITLE to video.subtitle, SHORTS to video.isShorts))
             .build(),
     )
 
@@ -36,6 +37,7 @@ object VideoItems {
         author = item.mediaMetadata.artist?.toString(),
         subtitle = item.mediaMetadata.extras?.getString(SUBTITLE),
         thumbnailUrl = item.mediaMetadata.artworkUri?.toString(),
+        isShorts = item.mediaMetadata.extras?.getBoolean(SHORTS) == true,
     )
 
     /** The same item with its address: one that comes from a controller may have lost it on the way. */

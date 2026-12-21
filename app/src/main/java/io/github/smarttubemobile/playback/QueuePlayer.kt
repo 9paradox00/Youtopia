@@ -43,8 +43,13 @@ class QueuePlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
         }
 
     override fun handleSetMediaItems(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<*> {
-        mediaItems.firstOrNull()?.let { queue.open(VideoItems.video(it)) } ?: queue.clear()
-        return super.handleSetMediaItems(mediaItems, startIndex, startPositionMs)
+        val index = startIndex.coerceIn(0, maxOf(0, mediaItems.lastIndex))
+        when (mediaItems.size) {
+            0 -> queue.clear()
+            1 -> queue.open(VideoItems.video(mediaItems[0]))
+            else -> queue.open(mediaItems.map(VideoItems::video), index)
+        }
+        return super.handleSetMediaItems(listOfNotNull(mediaItems.getOrNull(index)), 0, startPositionMs)
     }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
