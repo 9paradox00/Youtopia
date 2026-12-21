@@ -23,6 +23,13 @@ android {
         ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
     }
 
+    buildTypes {
+        release {
+            // R8. What it has to keep is in src/main/keepRules, what to compile ahead of time in baseline-prof.txt.
+            optimization { enable = true }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

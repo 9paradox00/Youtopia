@@ -1,0 +1,6 @@
+HSPLio/github/smarttubemobile/**->**(**)**
+Lio/github/smarttubemobile/**;
+HSPLdev/chrisbanes/haze/**->**(**)**
+Ldev/chrisbanes/haze/**;
+HSPLcoil3/**->**(**)**
+Lcoil3/**;

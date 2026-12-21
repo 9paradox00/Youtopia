@@ -1,0 +1,28 @@
+# The core finds its classes, fields and annotations by reflection all over: Retrofit services, JsonPath and Gson
+# models, J2V8 called from native code. It's kept whole, so that its updates can't break unnoticed.
+-keep class com.liskovsoft.** { *; }
+-keep class com.eclipsesource.v8.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions,*Annotation*
+
+# The same goes for the libraries under it. Those are of versions from before R8, so their own rules, if any, miss what
+# it removes now, such as the generic types of Retrofit's calls.
+-keep class retrofit2.** { *; }
+-keep class okhttp3.** { *; }
+-keep class okio.** { *; }
+-keep class com.google.gson.** { *; }
+-keep class com.jayway.jsonpath.** { *; }
+-keep class net.minidev.** { *; }
+-keep class com.florianingerl.** { *; }
+-keep class com.grack.nanojson.** { *; }
+-keep class io.reactivex.** { *; }
+
+# Readable stack traces.
+-dontobfuscate
+
+# Optional backends of JsonPath and SLF4J that aren't on the classpath, in any build.
+-dontwarn com.fasterxml.jackson.**
+-dontwarn org.apache.tapestry5.json.**
+-dontwarn org.codehaus.jettison.json.**
+-dontwarn org.slf4j.impl.StaticLoggerBinder
+# The core brings OkHttp's Brotli of version 4 next to OkHttp 3.
+-dontwarn okhttp3.ResponseBody$Companion
