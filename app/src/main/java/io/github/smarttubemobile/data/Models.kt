@@ -45,6 +45,23 @@ class VideoDetails(
 /** A part of a video with a title, up to the start of the next one. */
 data class Chapter(val title: String, val startMs: Long)
 
+/**
+ * Small frames of a video, one for every [frameMs] of it. They come many on a picture, called a sheet, in rows from left
+ * to right.
+ *
+ * @property frameWidth of a frame on a sheet, in pixels
+ */
+class Storyboard(
+    val frameMs: Long,
+    val columns: Int,
+    val rows: Int,
+    val frameWidth: Int,
+    val frameHeight: Int,
+    val sheetUrl: (sheet: Int) -> String,
+) {
+    val framesOnSheet: Int get() = columns * rows
+}
+
 /** Where the player gets a video from. */
 sealed interface StreamSource {
     /** A manifest the core has put together from the formats YouTube listed. */

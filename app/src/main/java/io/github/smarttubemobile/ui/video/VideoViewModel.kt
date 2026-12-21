@@ -19,6 +19,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
 import io.github.smarttubemobile.data.YouTubeRepository
@@ -86,6 +87,17 @@ class VideoViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** The one that has begun to play. */
+    private val loadedId = MutableStateFlow<String?>(null)
+
+    /** Small frames to seek by, null if there are none or not yet. */
+    val storyboard: StateFlow<Storyboard?> = loadedId
+        .transformLatest { id ->
+            emit(null)
+            if (id != null) emit(loadStoryboard(id))
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val settings: StateFlow<PlayerSettings> =
         settingsRepository.player.stateIn(viewModelScope, SharingStarted.Eagerly, PlayerSettings())
 
@@ -113,6 +125,8 @@ class VideoViewModel(
                 setVideo(VideoItems.video(mediaItem))
             }
         }
+
+        override fun onEvents(player: Player, events: Player.Events) = updateLoaded(player)
     }
 
     private var connection: ListenableFuture<MediaController>? = null
@@ -189,6 +203,7 @@ class VideoViewModel(
             }
             _status.value = PlaybackStatus.from(controller.sessionExtras)
             controller.addListener(itemListener)
+            updateLoaded(controller)
             play(controller)
             _player.value = controller
         }
@@ -201,6 +216,21 @@ class VideoViewModel(
         controller.setMediaItem(VideoItems.create(video))
         controller.prepare()
         controller.play()
+    }
+
+    private fun updateLoaded(player: Player) {
+        val id = player.currentMediaItem?.mediaId
+        // Not before it can play: until then the core is still looking for its streams.
+        if (id != loadedId.value) loadedId.value = id.takeIf { player.playbackState == Player.STATE_READY }
+    }
+
+    private suspend fun loadStoryboard(videoId: String): Storyboard? = try {
+        youTube.storyboard(videoId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "No storyboard: ${e.safeDescription}")
+        null
     }
 
     private suspend fun loadDetails(videoId: String): VideoDetails = try {

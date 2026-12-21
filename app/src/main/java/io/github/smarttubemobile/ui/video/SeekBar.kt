@@ -28,10 +28,11 @@ import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
 
 /**
- * Shows what's buffered, where the chapters begin and what SponsorBlock skips. The higher above the bar the finger goes,
- * the finer it seeks.
+ * Shows what's buffered, where the chapters begin and what SponsorBlock skips. The finger seeks finer above the bar: as
+ * fine as the row of frames that opens then, or the finer the higher if there are no frames.
  *
- * @param onSeeking where the finger is, and whether it seeks finer than usual
+ * @param frameRowMsPerPx how far a pixel goes on the row of frames, null if there are none
+ * @param onSeeking where the finger is, and whether it has gone up to seek finer
  * @param onSeek the finger is lifted
  */
 @Composable
@@ -41,6 +42,7 @@ fun SeekBar(
     durationMs: Long,
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
+    frameRowMsPerPx: Float?,
     onSeeking: (positionMs: Long, isPrecise: Boolean) -> Unit,
     onSeek: () -> Unit,
     modifier: Modifier = Modifier,
@@ -50,6 +52,7 @@ fun SeekBar(
         return
     }
     val currentOnSeeking by rememberUpdatedState(onSeeking)
+    val currentFrameRow by rememberUpdatedState(frameRowMsPerPx)
     val currentOnSeek by rememberUpdatedState(onSeek)
     val description = stringResource(R.string.playback_position)
     Canvas(
@@ -70,14 +73,23 @@ fun SeekBar(
                     val down = awaitFirstDown()
                     down.consume()
                     var position = (down.position.x / size.width).coerceIn(0f, 1f)
+                    // Once open it stays, and moves the bar up under the finger.
+                    var isRowOpen = false
                     currentOnSeeking((position * durationMs).toLong(), false)
                     try {
                         while (true) {
                             val change = awaitPointerEvent().changes.find { it.id == down.id }?.takeIf { it.pressed } ?: break
-                            val precision = seekPrecision((down.position.y - change.position.y).toDp().value)
+                            val byHeight = seekPrecision((down.position.y - change.position.y).toDp().value)
+                            val frameRow = currentFrameRow
+                            if (frameRow != null && byHeight < 1f) isRowOpen = true
+                            val precision = when {
+                                frameRow == null -> byHeight
+                                isRowOpen -> (frameRow * size.width / durationMs).coerceAtMost(1f)
+                                else -> 1f
+                            }
                             position = (position + change.positionChange().x / size.width * precision).coerceIn(0f, 1f)
                             change.consume()
-                            currentOnSeeking((position * durationMs).toLong(), precision < 1f)
+                            currentOnSeeking((position * durationMs).toLong(), isRowOpen || precision < 1f)
                         }
                     } finally {
                         currentOnSeek()

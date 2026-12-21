@@ -54,6 +54,7 @@ import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.glassContent
@@ -139,6 +140,7 @@ fun PlayerOverlay(
     error: AppError?,
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
+    storyboard: Storyboard?,
     place: VideoPlace,
     zoom: PictureZoom,
     isFullscreen: Boolean,
@@ -170,7 +172,7 @@ fun PlayerOverlay(
         onRelated = onRelated,
     )
     val edge = with(LocalDensity.current) { if (isFullscreen) 24.dp.toPx() else 0f }
-    Box(Modifier.fillMaxSize().playerGestures(gestures, edge)) {
+    Box(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
         if (player == null || state == null) {
             if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
         } else {
@@ -180,8 +182,13 @@ fun PlayerOverlay(
                     state = state,
                     segments = segments,
                     chapters = chapters,
+                    storyboard = storyboard,
                     isFullscreen = isFullscreen,
-                    onSeeking = { isSeeking = it },
+                    onSeeking = {
+                        isSeeking = it
+                        // The finger may have caught the seek bar as it was fading out.
+                        if (it) onControlsVisible(true)
+                    },
                     onSettings = onSettings,
                     onFullscreen = { onFullscreen(!isFullscreen) },
                     modifier = Modifier.cutoutPadding(isFullscreen),

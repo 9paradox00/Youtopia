@@ -1,17 +1,30 @@
 package io.github.smarttubemobile.ui.video
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -21,15 +34,25 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
@@ -45,10 +68,12 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.data.Storyboard
 import io.github.smarttubemobile.ui.glass.GlassIconButton
 import io.github.smarttubemobile.ui.glass.GlassStyles
 import io.github.smarttubemobile.ui.glass.GlassSurface
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * Laid over the picture: clear glass that lets the video show, over a dimming layer that keeps it readable on any
@@ -61,85 +86,151 @@ fun PlayerControls(
     state: PlayerUiState,
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
+    storyboard: Storyboard?,
     isFullscreen: Boolean,
     onSeeking: (Boolean) -> Unit,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    /** Where the finger is on the seek bar, until the player gets there. */
-    var seekPosition by remember { mutableStateOf<Long?>(null) }
-    var isPrecise by remember { mutableStateOf(false) }
+    val seeking = remember(player) { Seeking(player) }
+    seeking.ShowPicture()
+    val currentOnSeeking by rememberUpdatedState(onSeeking)
+    LaunchedEffect(seeking.isActive) { currentOnSeeking(seeking.isActive) }
+    DisposableEffect(Unit) { onDispose { currentOnSeeking(false) } }
+    BackHandler(enabled = seeking.isRowOpen, onBack = seeking::cancel)
 
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))) {
-        val seekingTo = seekPosition
-        if (seekingTo != null) {
-            SeekingTo(seekingTo, isPrecise, chapters, Modifier.align(Alignment.Center))
-        } else {
-            GlassIconButton(
-                icon = Icons.Default.Settings,
-                contentDescription = stringResource(R.string.playback_settings),
-                onClick = onSettings,
-                modifier = Modifier.align(Alignment.TopEnd).padding(ControlsPadding),
-                size = 44.dp,
-                style = GlassStyles.Clear,
-                tint = Color.White,
-            )
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, player::seekToPrevious)
-                if (state.isBuffering) {
-                    Box(Modifier.size(PlayButtonSize), Alignment.Center) { PlayerSpinner() }
-                } else {
-                    PlayPauseButton(player, state.isEnded)
+    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
+    val duration = progress.durationMs.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
+    val position = if (seeking.isActive) seeking.positionMs else progress.currentPositionMs
+    // The core has something for a stream that is on now as well, but there are no pictures behind it.
+    val frames = remember(storyboard, duration, state.isLive) {
+        storyboard?.takeIf { duration > 0 && !state.isLive }?.let { Frames(it, duration) }
+    }
+    if (frames != null && seeking.isActive) {
+        val context = LocalContext.current
+        LaunchedEffect(frames) { frames.load(context) }
+        SideEffect { frames.lookAt(position) }
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black.copy(alpha = if (seeking.isActive) 0.5f else 0.3f))) {
+        val rowHeight = (maxHeight * 0.24f).coerceIn(44.dp, 96.dp)
+        val rowMsPerPx = frames?.let { it.storyboard.frameMs / with(LocalDensity.current) { (rowHeight * it.ratio).toPx() } }
+        /** From the left of the controls to that of the seek bar, and its width. */
+        var bar by remember { mutableStateOf(0f to 0f) }
+        var left by remember { mutableFloatStateOf(0f) }
+
+        Column(Modifier.fillMaxSize().onGloballyPositioned { left = it.positionInRoot().x }) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                when {
+                    seeking.isRowOpen -> RowControls(seeking, chapters)
+                    !seeking.isActive -> UsualControls(player, state, onSettings)
+                    frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center))
+                    else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
                 }
-                AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, player::seekToNext)
             }
-        }
-
-        GlassSurface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(ControlsPadding),
-            shape = CircleShape,
-            style = GlassStyles.Clear,
-        ) {
-            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
-                val duration = progress.durationMs.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
-                val position = seekPosition ?: progress.currentPositionMs
-
-                TimeText(formatTime(position))
-                SeekBar(
-                    positionMs = position,
-                    bufferedMs = progress.bufferedPositionMs,
-                    durationMs = duration,
-                    segments = segments,
-                    chapters = chapters,
-                    onSeeking = { position, precise ->
-                        onSeeking(true)
-                        seekPosition = position
-                        isPrecise = precise
-                    },
-                    onSeek = {
-                        seekPosition?.let(player::seekTo)
-                        seekPosition = null
-                        onSeeking(false)
-                    },
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                )
-                TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
-                IconButton(onFullscreen) {
-                    Icon(
-                        ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
-                        stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
-                        tint = Color.White,
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth().padding(ControlsPadding),
+                shape = CircleShape,
+                style = GlassStyles.Clear,
+            ) {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TimeText(formatTime(position))
+                    SeekBar(
+                        positionMs = position,
+                        bufferedMs = progress.bufferedPositionMs,
+                        durationMs = duration,
+                        segments = segments,
+                        chapters = chapters,
+                        frameRowMsPerPx = rowMsPerPx,
+                        onSeeking = { to, isPrecise -> seeking.onBar(to, isPrecise, hasFrames = frames != null) },
+                        onSeek = seeking::onBarEnd,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                            .onGloballyPositioned { bar = it.positionInRoot().x - left to it.size.width.toFloat() },
                     )
+                    TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
+                    IconButton(onFullscreen) {
+                        Icon(
+                            ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
+                            stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
+                            tint = Color.White,
+                        )
+                    }
                 }
+            }
+            AnimatedVisibility(
+                visible = seeking.isRowOpen,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            ) {
+                if (frames != null && rowMsPerPx != null) FrameRow(
+                    frames = frames,
+                    positionMs = position,
+                    msPerPx = rowMsPerPx,
+                    onScroll = seeking::scrollBy,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(start = ControlsPadding, end = ControlsPadding, bottom = ControlsPadding).height(rowHeight),
+                )
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.UsualControls(player: Player, state: PlayerUiState, onSettings: () -> Unit) {
+    GlassIconButton(
+        icon = Icons.Default.Settings,
+        contentDescription = stringResource(R.string.playback_settings),
+        onClick = onSettings,
+        modifier = Modifier.align(Alignment.TopEnd).padding(ControlsPadding),
+        size = 44.dp,
+        style = GlassStyles.Clear,
+        tint = Color.White,
+    )
+    Row(
+        modifier = Modifier.align(Alignment.Center).offset(y = BarHeight / 2),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, player::seekToPrevious)
+        if (state.isBuffering) {
+            Box(Modifier.size(PlayButtonSize), Alignment.Center) { PlayerSpinner() }
+        } else {
+            PlayPauseButton(player, state.isEnded)
+        }
+        AnotherVideoButton(Media3R.drawable.media3_icon_next, R.string.next_video, state.hasNext, player::seekToNext)
+    }
+}
+
+/** Over the open row of frames. As in YouTube, a tap anywhere above it plays from the chosen place. */
+@Composable
+private fun BoxScope.RowControls(seeking: Seeking, chapters: List<Chapter>) {
+    Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = seeking::play))
+    Column(Modifier.matchParentSize().padding(top = 8.dp, start = 60.dp, end = 60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ChapterAt(seeking.positionMs, chapters)
+        // Whatever is left of a small player.
+        BoxWithConstraints(Modifier.weight(1f), Alignment.Center) {
+            val size = minOf(maxHeight, 56.dp)
+            GlassIconButton(
+                icon = Icons.Default.PlayArrow,
+                contentDescription = stringResource(R.string.play),
+                onClick = seeking::play,
+                size = size,
+                iconSize = size * 0.6f,
+                style = GlassStyles.Clear,
+                tint = Color.White,
+            )
+        }
+    }
+    GlassIconButton(
+        icon = Icons.Default.Close,
+        contentDescription = stringResource(R.string.cancel),
+        onClick = seeking::cancel,
+        modifier = Modifier.align(Alignment.TopStart).padding(ControlsPadding),
+        size = 44.dp,
+        style = GlassStyles.Clear,
+        tint = Color.White,
+    )
 }
 
 @Composable
@@ -154,21 +245,58 @@ private fun AnotherVideoButton(icon: Int, text: Int, isEnabled: Boolean, onClick
     enabled = isEnabled,
 )
 
-/** Large, since the finger covers the seek bar. */
+/** The frame the [finger] is at goes along over it. */
+@Composable
+private fun BoxScope.SeekingTo(positionMs: Long, frames: Frames, chapters: List<Chapter>, finger: Float) {
+    Text(
+        stringResource(R.string.precise_seeking_hint),
+        Modifier.align(Alignment.TopCenter).padding(12.dp),
+        style = MaterialTheme.typography.labelLarge.merge(OverPicture),
+    )
+    Column(Modifier.align(Alignment.BottomStart).padding(top = 36.dp)) {
+        FramePreview(frames, positionMs, Modifier.weight(1f, fill = false).centeredAt(finger).heightIn(max = 140.dp))
+        Text(formatTime(positionMs), Modifier.centeredAt(finger), style = MaterialTheme.typography.labelLarge.merge(OverPicture))
+        ChapterAt(positionMs, chapters, Modifier.centeredAt(finger))
+    }
+}
+
+/** Takes the whole width, with the content as close to [x] as it fits. */
+private fun Modifier.centeredAt(x: Float) = layout { measurable, constraints ->
+    val space = ControlsPadding.roundToPx()
+    val width = constraints.maxWidth
+    val content = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (width - 2 * space).coerceAtLeast(0)))
+    layout(width, content.height) {
+        content.place((x - content.width / 2f).roundToInt().coerceIn(space, maxOf(space, width - content.width - space)), 0)
+    }
+}
+
+/** For a video without frames. Large, since the finger covers the seek bar. */
 @Composable
 private fun SeekingTo(positionMs: Long, isPrecise: Boolean, chapters: List<Chapter>, modifier: Modifier) {
-    val style = TextStyle(color = Color.White, textAlign = TextAlign.Center, shadow = Shadow(Color.Black, blurRadius = 12f))
-    Column(modifier.padding(bottom = 36.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(formatTime(positionMs), style = MaterialTheme.typography.displaySmall.merge(style))
-        chapters.lastOrNull { it.startMs <= positionMs }?.title?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium.merge(style), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        TimeAndChapter(positionMs, chapters, MaterialTheme.typography.displaySmall)
         Text(
             stringResource(if (isPrecise) R.string.precise_seeking else R.string.precise_seeking_hint),
-            style = MaterialTheme.typography.labelLarge.merge(style),
+            style = MaterialTheme.typography.labelLarge.merge(OverPicture),
         )
     }
 }
+
+@Composable
+private fun TimeAndChapter(positionMs: Long, chapters: List<Chapter>, timeStyle: TextStyle, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(formatTime(positionMs), style = timeStyle.merge(OverPicture))
+        ChapterAt(positionMs, chapters)
+    }
+}
+
+@Composable
+private fun ChapterAt(positionMs: Long, chapters: List<Chapter>, modifier: Modifier = Modifier) {
+    val title = chapters.lastOrNull { it.startMs <= positionMs }?.title ?: return
+    Text(title, modifier, style = MaterialTheme.typography.bodyMedium.merge(OverPicture), maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+private val OverPicture = TextStyle(color = Color.White, textAlign = TextAlign.Center, shadow = Shadow(Color.Black, blurRadius = 12f))
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -194,6 +322,9 @@ private fun PlayPauseButton(player: Player, isEnded: Boolean) {
 /** Room around the controls, so that the glass doesn't touch the edges of the picture. */
 val ControlsPadding = 8.dp
 private val PlayButtonSize = 76.dp
+
+/** With the room around it. */
+private val BarHeight = 64.dp
 
 @Composable
 fun PlayerSpinner(modifier: Modifier = Modifier) =

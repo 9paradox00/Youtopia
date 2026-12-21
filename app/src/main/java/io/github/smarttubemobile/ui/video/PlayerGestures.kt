@@ -53,12 +53,14 @@ interface PlayerGestures {
  * buttons leave alone is a tap or a long press.
  *
  * @param edge a swipe that starts this close to the top or the bottom, in pixels, is meant for the system
+ * @param isEnabled whether to follow the next touch. Taking the modifier away instead would also end what goes on inside
  */
 @Composable
-fun Modifier.playerGestures(gestures: PlayerGestures, edge: Float): Modifier {
+fun Modifier.playerGestures(gestures: PlayerGestures, edge: Float, isEnabled: Boolean): Modifier {
     val current = rememberUpdatedState(gestures)
     val currentEdge = rememberUpdatedState(edge)
-    return pointerInput(Unit) { detectPlayerGestures({ current.value }, { currentEdge.value }) }
+    val currentIsEnabled = rememberUpdatedState(isEnabled)
+    return pointerInput(Unit) { detectPlayerGestures({ current.value }, { currentEdge.value }, { currentIsEnabled.value }) }
 }
 
 private enum class Gesture { Unknown, Hold, Drag, Zoom, None }
@@ -70,6 +72,7 @@ private class Tap(val time: Long, val side: Side, val fingers: Int, val isSeries
 private suspend fun PointerInputScope.detectPlayerGestures(
     gestures: () -> PlayerGestures,
     edge: () -> Float,
+    isEnabled: () -> Boolean,
 ) = coroutineScope {
     var lastTap: Tap? = null
     var singleTap: Job? = null
@@ -101,6 +104,7 @@ private suspend fun PointerInputScope.detectPlayerGestures(
 
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        if (!isEnabled()) return@awaitEachGesture
         val isOnButton = down.isConsumed
         val tracker = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
         var gesture = Gesture.Unknown

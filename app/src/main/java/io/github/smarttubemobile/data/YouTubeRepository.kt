@@ -76,6 +76,25 @@ class YouTubeRepository(
         )
     }
 
+    /**
+     * Null if there's none. The core takes it from what it has got to play the video, so this is quick for the one that's
+     * playing.
+     */
+    suspend fun storyboard(videoId: String): Storyboard? {
+        val storyboard = mediaItems.getStoryboardObserve(videoId).awaitCore() ?: return null
+        // To be asked for before any URL: the core needs it for them.
+        val size = storyboard.groupSize
+        if (minOf(size.durationEachMS, size.colCount, size.rowCount, size.width, size.height) <= 0) return null
+        return Storyboard(
+            frameMs = size.durationEachMS.toLong(),
+            columns = size.colCount,
+            rows = size.rowCount,
+            frameWidth = size.width,
+            frameHeight = size.height,
+            sheetUrl = storyboard::getGroupUrl,
+        )
+    }
+
     /** The parts to skip, in order, empty if nobody has marked any. */
     suspend fun skipSegments(videoId: String): List<SkipSegment> =
         mediaItems.getSponsorSegmentsObserve(videoId, SkipCategory.entries.map { it.id }.toSet())

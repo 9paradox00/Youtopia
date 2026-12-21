@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -117,6 +118,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
     val status by viewModel.status.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
+    val storyboard by viewModel.storyboard.collectAsStateWithLifecycle()
     val isMinimized by viewModel.isMinimized.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
     val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true, isMinimized = isMinimized)
@@ -202,12 +204,13 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
             heading = { if (!isOnlyWindow) Heading(video) },
             description = { if (!isOnlyWindow) details?.description?.let { Description(it) } },
             overlay = {
-                if (!isInPictureInPicture && !isMinimized) PlayerOverlay(
+                if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
                     player = player,
                     state = playerState,
                     error = status.error,
                     segments = status.segments,
                     chapters = details?.chapters.orEmpty(),
+                    storyboard = storyboard,
                     place = place,
                     zoom = zoom,
                     isFullscreen = fullscreen.isFullscreen,
@@ -224,7 +227,7 @@ fun VideoScreen(video: Video, viewModel: VideoViewModel, onVideoClick: (Video) -
                         }
                     },
                     onRetry = viewModel::retry,
-                )
+                ) }
             },
             mini = {
                 if (isMinimized && !isInPictureInPicture) MiniPlayer(
