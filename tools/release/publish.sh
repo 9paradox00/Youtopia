@@ -40,8 +40,12 @@ PY
 # It's a draft until both files are there.
 gh release create "v$name" "$work/Youtopia.apk" "$work/version.json" --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
 
-# As the app asks for them.
+# As the app asks for them. GitHub takes a little while to show the new one as the latest.
 address="https://github.com/$repo/releases"
-curl -sfL "$address/latest/download/version.json" | cmp - "$work/version.json"
+for i in $(seq 12); do
+    if curl -sfL "$address/latest/download/version.json" | cmp -s - "$work/version.json"; then break; fi
+    [ "$i" = 12 ] && { echo "The latest release isn't $name yet, check it in a while" >&2; exit 1; }
+    sleep 5
+done
 curl -sfL "$address/download/v$name/Youtopia.apk" | cmp - "$work/Youtopia.apk"
 echo "$name ($code) is out"
