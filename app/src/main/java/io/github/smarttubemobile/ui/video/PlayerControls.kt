@@ -3,6 +3,7 @@ package io.github.smarttubemobile.ui.video
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,16 +46,20 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.R as Media3R
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.hazeGlass
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.SkipSegment
+import io.github.smarttubemobile.ui.glass.GlassIconButton
+import io.github.smarttubemobile.ui.glass.GlassStyles
+import io.github.smarttubemobile.ui.glass.GlassSurface
 import java.util.Locale
 
-/** Laid over the picture. */
+/**
+ * Laid over the picture: clear glass that lets the video show, over a dimming layer that keeps it readable on any
+ * picture.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun PlayerControls(
@@ -67,44 +72,81 @@ fun PlayerControls(
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
-        IconButton(onSettings, Modifier.align(Alignment.TopEnd)) {
-            Icon(Icons.Default.Settings, stringResource(R.string.playback_settings), tint = Color.White)
-        }
-
-        if (!state.isBuffering) PlayPauseButton(player, state.isEnded, Modifier.align(Alignment.Center))
+    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))) {
+        GlassIconButton(
+            icon = Icons.Default.Settings,
+            contentDescription = stringResource(R.string.playback_settings),
+            onClick = onSettings,
+            modifier = Modifier.align(Alignment.TopEnd).padding(ControlsPadding),
+            size = 44.dp,
+            style = GlassStyles.Clear,
+            tint = Color.White,
+        )
 
         Row(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp),
+            modifier = Modifier.align(Alignment.Center),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
-            val duration = progress.durationMs.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
-            /** Where the finger is, until the player gets there. */
-            var seekPosition by remember { mutableStateOf<Long?>(null) }
-            val position = seekPosition ?: progress.currentPositionMs
-
-            TimeText(formatTime(position))
-            SeekBar(
-                positionMs = position,
-                bufferedMs = progress.bufferedPositionMs,
-                durationMs = duration,
-                segments = segments,
-                onSeeking = { onSeeking(true); seekPosition = it },
-                onSeek = {
-                    seekPosition?.let(player::seekTo)
-                    seekPosition = null
-                    onSeeking(false)
-                },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            GlassIconButton(
+                icon = ImageVector.vectorResource(Media3R.drawable.media3_icon_skip_back_10),
+                contentDescription = stringResource(R.string.seek_back),
+                onClick = player::seekBack,
+                size = 52.dp,
+                iconSize = 28.dp,
+                style = GlassStyles.Clear,
+                tint = Color.White,
             )
-            TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
-            IconButton(onFullscreen) {
-                Icon(
-                    ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
-                    stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
-                    tint = Color.White,
+            if (state.isBuffering) {
+                Box(Modifier.size(PlayButtonSize), Alignment.Center) { PlayerSpinner() }
+            } else {
+                PlayPauseButton(player, state.isEnded)
+            }
+            GlassIconButton(
+                icon = ImageVector.vectorResource(Media3R.drawable.media3_icon_skip_forward_10),
+                contentDescription = stringResource(R.string.seek_forward),
+                onClick = player::seekForward,
+                size = 52.dp,
+                iconSize = 28.dp,
+                style = GlassStyles.Clear,
+                tint = Color.White,
+            )
+        }
+
+        GlassSurface(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(ControlsPadding),
+            shape = CircleShape,
+            style = GlassStyles.Clear,
+        ) {
+            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
+                val duration = progress.durationMs.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
+                /** Where the finger is, until the player gets there. */
+                var seekPosition by remember { mutableStateOf<Long?>(null) }
+                val position = seekPosition ?: progress.currentPositionMs
+
+                TimeText(formatTime(position))
+                SeekBar(
+                    positionMs = position,
+                    bufferedMs = progress.bufferedPositionMs,
+                    durationMs = duration,
+                    segments = segments,
+                    onSeeking = { onSeeking(true); seekPosition = it },
+                    onSeek = {
+                        seekPosition?.let(player::seekTo)
+                        seekPosition = null
+                        onSeeking(false)
+                    },
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                 )
+                TimeText(if (state.isLive) stringResource(R.string.live) else formatTime(duration))
+                IconButton(onFullscreen) {
+                    Icon(
+                        ImageVector.vectorResource(if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen),
+                        stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen),
+                        tint = Color.White,
+                    )
+                }
             }
         }
     }
@@ -112,21 +154,32 @@ fun PlayerControls(
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun PlayPauseButton(player: Player, isEnded: Boolean, modifier: Modifier) {
+private fun PlayPauseButton(player: Player, isEnded: Boolean) {
     // Also starts over once the video has ended.
     val button = rememberPlayPauseButtonState(player)
-    IconButton(button::onClick, modifier.size(72.dp).hazeGlass(HazeInput.Sources(SpikeHaze), GlassStyle.clear.then { shape(CircleShape) }), enabled = button.isEnabled) {
-        val (icon, text) = when {
-            !button.showPlay -> ImageVector.vectorResource(R.drawable.ic_pause) to R.string.pause
-            isEnded -> Icons.Default.Refresh to R.string.play
-            else -> Icons.Default.PlayArrow to R.string.play
-        }
-        Icon(icon, stringResource(text), Modifier.size(56.dp), tint = Color.White)
+    val (icon, text) = when {
+        !button.showPlay -> ImageVector.vectorResource(R.drawable.ic_pause) to R.string.pause
+        isEnded -> Icons.Default.Refresh to R.string.play
+        else -> Icons.Default.PlayArrow to R.string.play
     }
+    GlassIconButton(
+        icon = icon,
+        contentDescription = stringResource(text),
+        onClick = button::onClick,
+        size = PlayButtonSize,
+        iconSize = 44.dp,
+        style = GlassStyles.Clear,
+        tint = Color.White,
+    )
 }
 
+/** Room around the controls, so that the glass doesn't touch the edges of the picture. */
+val ControlsPadding = 8.dp
+private val PlayButtonSize = 76.dp
+
 @Composable
-fun PlayerSpinner(modifier: Modifier = Modifier) = CircularProgressIndicator(modifier, color = Color.White)
+fun PlayerSpinner(modifier: Modifier = Modifier) =
+    CircularWavyProgressIndicator(modifier, color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))
 
 @Composable
 private fun TimeText(text: String) =

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.glass.GlassStyle
 import io.github.smarttubemobile.R
@@ -74,12 +75,14 @@ fun BackButton(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
     style: GlassStyle = GlassStyles.Regular,
+    size: Dp = 48.dp,
 ) {
     GlassIconButton(
         icon = Icons.AutoMirrored.Filled.ArrowBack,
         contentDescription = stringResource(R.string.back),
         onClick = onClick,
         modifier = modifier,
+        size = size,
         style = style,
         tint = tint.takeOrElse { MaterialTheme.colorScheme.onSurface },
     )

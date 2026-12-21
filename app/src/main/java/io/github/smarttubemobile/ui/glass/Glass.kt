@@ -107,7 +107,10 @@ fun GlassScreen(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberHazeState()
-    CompositionLocalProvider(LocalHazeState provides state) {
+    CompositionLocalProvider(
+        LocalHazeState provides state,
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+    ) {
         Box(modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().hazeSource(state, BACKGROUND_LAYER)) { background() }
             content()

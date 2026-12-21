@@ -1,6 +1,7 @@
 package io.github.smarttubemobile.ui.video
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -8,28 +9,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.ui.glass.GlassGroup
+import io.github.smarttubemobile.ui.glass.GlassSheet
+import io.github.smarttubemobile.ui.glass.smoothShape
 
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Settings of the playing video, on a sheet of glass over it. */
 @Composable
-fun PlaybackSettingsSheet(
+fun BoxScope.PlaybackSettingsSheet(
+    visible: Boolean,
     qualities: List<Quality>,
     selectedQuality: Quality?,
     speed: Float,
@@ -41,41 +48,53 @@ fun PlaybackSettingsSheet(
     onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    GlassSheet(visible, onDismiss) {
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Text(
+                text = stringResource(R.string.playback_settings),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
             if (qualities.isNotEmpty()) {
+                GlassGroup {
+                    Choice(
+                        title = stringResource(R.string.quality),
+                        options = listOf(null) + qualities,
+                        selected = selectedQuality,
+                        label = { it?.label ?: stringResource(R.string.quality_auto) },
+                        onSelect = onQuality,
+                    )
+                }
+            }
+            GlassGroup {
                 Choice(
-                    title = stringResource(R.string.quality),
-                    options = listOf(null) + qualities,
-                    selected = selectedQuality,
-                    label = { it?.label ?: stringResource(R.string.quality_auto) },
-                    onSelect = onQuality,
+                    title = stringResource(R.string.speed),
+                    options = SPEEDS,
+                    selected = speed,
+                    label = { "${it.toString().removeSuffix(".0")}×" },
+                    onSelect = onSpeed,
                 )
             }
-            Choice(
-                title = stringResource(R.string.speed),
-                options = SPEEDS,
-                selected = speed,
-                label = { "${it.toString().removeSuffix(".0")}×" },
-                onSelect = onSpeed,
-            )
-            SwitchRow(
-                title = stringResource(R.string.skip_sponsors),
-                hint = stringResource(R.string.skip_sponsors_hint),
-                checked = skipSponsors,
-                onChange = onSkipSponsors,
-            )
-            SwitchRow(
-                title = stringResource(R.string.picture_in_picture),
-                hint = stringResource(R.string.picture_in_picture_hint),
-                checked = pictureInPicture,
-                onChange = onPictureInPicture,
-            )
+            GlassGroup {
+                SwitchRow(
+                    title = stringResource(R.string.skip_sponsors),
+                    hint = stringResource(R.string.skip_sponsors_hint),
+                    checked = skipSponsors,
+                    onChange = onSkipSponsors,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    title = stringResource(R.string.picture_in_picture),
+                    hint = stringResource(R.string.picture_in_picture_hint),
+                    checked = pictureInPicture,
+                    onChange = onPictureInPicture,
+                )
+            }
         }
     }
 }
@@ -85,8 +104,9 @@ private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(smoothShape(24.dp))
             .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 8.dp),
+            .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -106,10 +126,16 @@ private fun <T> Choice(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = MaterialTheme.typography.titleMedium)
+    FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach {
-            FilterChip(selected = it == selected, onClick = { onSelect(it) }, label = { Text(label(it)) })
+            FilterChip(
+                selected = it == selected,
+                onClick = { onSelect(it) },
+                label = { Text(label(it)) },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(containerColor = Color.Transparent),
+            )
         }
     }
 }

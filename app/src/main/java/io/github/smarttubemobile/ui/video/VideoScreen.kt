@@ -16,23 +16,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,10 +49,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -65,8 +76,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.AppError
 import io.github.smarttubemobile.data.SkipCategory
@@ -77,6 +87,11 @@ import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.glass.GlassScreen
+import io.github.smarttubemobile.ui.glass.GlassStyles
+import io.github.smarttubemobile.ui.glass.GlassSurface
+import io.github.smarttubemobile.ui.glass.glassContent
+import io.github.smarttubemobile.ui.glass.smoothShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 
@@ -123,57 +138,64 @@ fun VideoScreen(
     BackHandler(enabled = fullscreen.isFullscreen) { fullscreen.set(false) }
 
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
-    Surface(
-        modifier = Modifier.fillMaxSize().then(if (isActive) Modifier.keepScreenOn() else Modifier),
-        color = if (fillsWindow) Color.Black else MaterialTheme.colorScheme.surface,
+    GlassScreen(
+        modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
+        background = { if (fillsWindow) Box(Modifier.fillMaxSize().background(Color.Black)) else VideoGlow(video) },
     ) {
-        Box {
-            // The player stays at the same place in the tree, or else its surface would be made anew.
-            Column(if (fillsWindow) Modifier else Modifier.statusBarsPadding()) {
-                Box(
-                    modifier = Modifier
-                        .then(if (fillsWindow) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(16f / 9))
-                        .background(Color.Black)
-                        .onGloballyPositioned { playerBounds = it.boundsInWindow() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val current = player
-                    if (current == null || playerState == null) {
-                        if (status.error == null) PlayerSpinner()
-                    } else {
-                        Player(
-                            player = current,
-                            state = playerState,
-                            segments = status.segments,
-                            isFullscreen = fullscreen.isFullscreen,
-                            areSettingsOpen = areSettingsOpen,
-                            areControlsVisible = areControlsVisible,
-                            onControlsVisible = { areControlsVisible = it },
-                            onSettings = { areSettingsOpen = true },
-                            onFullscreen = { fullscreen.set(!fullscreen.isFullscreen) },
-                        )
-                    }
-                    status.error?.let { PlayerError(it, viewModel::retry) }
-                    if (!isInPictureInPicture && (areControlsVisible || current == null || status.error != null)) {
-                        BackButton(
-                            onClick = { if (fullscreen.isFullscreen) fullscreen.set(false) else onBack() },
-                            modifier = Modifier.align(Alignment.TopStart).cutoutPadding(fullscreen.isFullscreen),
-                            tint = Color.White,
-                        )
-                    }
+        // The player stays at the same place in the tree, or else its surface would be made anew.
+        Column(if (fillsWindow) Modifier else Modifier.statusBarsPadding()) {
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (fillsWindow) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.padding(horizontal = 8.dp, vertical = 4.dp).fillMaxWidth().aspectRatio(16f / 9)
+                                .clip(PlayerShape)
+                        },
+                    )
+                    .background(Color.Black)
+                    .onGloballyPositioned { playerBounds = it.boundsInWindow() },
+                contentAlignment = Alignment.Center,
+            ) {
+                val current = player
+                if (current == null || playerState == null) {
+                    if (status.error == null) PlayerSpinner()
+                } else {
+                    Player(
+                        player = current,
+                        state = playerState,
+                        segments = status.segments,
+                        isFullscreen = fullscreen.isFullscreen,
+                        areSettingsOpen = areSettingsOpen,
+                        areControlsVisible = areControlsVisible,
+                        onControlsVisible = { areControlsVisible = it },
+                        onSettings = { areSettingsOpen = true },
+                        onFullscreen = { fullscreen.set(!fullscreen.isFullscreen) },
+                    )
                 }
-                if (!fillsWindow) Details(video, description)
+                status.error?.let { PlayerError(it, viewModel::retry) }
+                if (!isInPictureInPicture && (areControlsVisible || current == null || status.error != null)) {
+                    BackButton(
+                        onClick = { if (fullscreen.isFullscreen) fullscreen.set(false) else onBack() },
+                        modifier = Modifier.align(Alignment.TopStart).cutoutPadding(fullscreen.isFullscreen)
+                            .padding(ControlsPadding),
+                        tint = Color.White,
+                        style = GlassStyles.Clear,
+                        size = 44.dp,
+                    )
+                }
             }
-            if (!isInPictureInPicture) SnackbarHost(
-                snackbar,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(bottom = if (fullscreen.isFullscreen) 56.dp else 0.dp),
-            )
+            if (!fillsWindow) Details(video, description, Modifier.glassContent())
         }
-    }
+        if (!isInPictureInPicture) SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(bottom = if (fullscreen.isFullscreen) 72.dp else 8.dp),
+        ) { GlassSnackbar(it) }
 
-    if (areSettingsOpen && player != null && playerState != null) {
-        PlaybackSettingsSheet(
+        if (playerState != null) PlaybackSettingsSheet(
+            visible = areSettingsOpen && !isInPictureInPicture,
             qualities = playerState.qualities,
             selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
             speed = playerState.speed,
@@ -185,6 +207,43 @@ fun VideoScreen(
             onPictureInPicture = viewModel::setPictureInPicture,
             onDismiss = { areSettingsOpen = false },
         )
+    }
+}
+
+private val PlayerShape = smoothShape(24.dp)
+
+/** The video's own colours glow behind the screen, blurred beyond recognition and dimmed for the text over them. */
+@Composable
+private fun VideoGlow(video: Video) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxSize().background(surface)) {
+        AsyncImage(
+            model = video.thumbnailUrl,
+            contentDescription = null,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(72.dp, BlurredEdgeTreatment.Unbounded)
+                .graphicsLayer { alpha = 0.75f },
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to surface.copy(alpha = 0.25f), 0.65f to surface.copy(alpha = 0.85f)),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun GlassSnackbar(data: SnackbarData) {
+    GlassSurface(
+        Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        shape = CircleShape,
+    ) {
+        Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+            data.visuals.actionLabel?.let { label ->
+                TextButton(data::performAction) { Text(label, style = MaterialTheme.typography.labelLarge) }
+            }
+        }
     }
 }
 
@@ -212,7 +271,8 @@ private fun BoxScope.Player(
         }
     }
 
-    ContentFrame(player, Modifier.hazeSource(SpikeHaze), surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
+    // A texture, unlike a surface of its own, can be refracted by the glass over it.
+    ContentFrame(player, Modifier.glassContent(), surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
     Box(Modifier.matchParentSize().playerGestures(player, toggleControls))
     AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         PlayerControls(
@@ -226,7 +286,7 @@ private fun BoxScope.Player(
             modifier = Modifier.playerGestures(player, toggleControls).cutoutPadding(isFullscreen),
         )
     }
-    if (state.isBuffering) PlayerSpinner()
+    if (state.isBuffering && !areControlsVisible) PlayerSpinner()
 }
 
 @Composable
@@ -234,34 +294,42 @@ private fun PlayerError(error: AppError, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Text(
             text = if (error == AppError.Unknown) stringResource(R.string.playback_error) else error.message(),
             color = Color.White,
             textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge,
             maxLines = 5,
         )
         RetryButton(onRetry)
     }
 }
 
+/** The title, and the description on glass under it. */
 @Composable
-private fun Details(video: Video, description: String?) {
-    SelectionContainer {
+private fun Details(video: Video, description: String?, modifier: Modifier = Modifier) {
+    SelectionContainer(modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .navigationBarsPadding()
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(video.title, style = MaterialTheme.typography.titleLarge)
-            video.subtitle?.let {
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(video.title, style = MaterialTheme.typography.headlineSmall)
+                video.subtitle?.let {
+                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
             }
-            description?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium) }
+            if (!description.isNullOrBlank()) {
+                GlassSurface(Modifier.fillMaxWidth()) {
+                    Text(description, Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }
@@ -351,5 +419,3 @@ private fun Modifier.cutoutPadding(isFullscreen: Boolean) =
     if (isFullscreen) displayCutoutPadding() else this
 
 private const val CONTROLS_TIMEOUT_MS = 3_000L
-
-val SpikeHaze = HazeState()
