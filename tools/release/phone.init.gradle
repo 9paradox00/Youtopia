@@ -1,0 +1,10 @@
+// One ABI and compressed libraries make the APK several times smaller.
+gradle.beforeProject { p ->
+  if (p.path == ":app") p.plugins.withId("com.android.application") {
+    p.extensions.getByName("androidComponents").finalizeDsl { ext ->
+      ext.defaultConfig.ndk.abiFilters.clear()
+      ext.defaultConfig.ndk.abiFilters.add("arm64-v8a")
+      ext.packaging.jniLibs.useLegacyPackaging = true
+    }
+  }
+}
