@@ -9,6 +9,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Feeds, search and what else there is to know about a video, from the core.
@@ -128,7 +130,7 @@ class YouTubeRepository(
     }
 
     private suspend fun loadDetails(videoId: String): VideoDetails {
-        val metadata = mediaItems.getMetadataObserve(videoId).awaitCore() ?: return VideoDetails()
+        val metadata = metadata(videoId) ?: throw AppException(AppError.Unknown)
         val suggested = metadata.suggestions.orEmpty().filterNotNull()
             .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo() }
         // The one YouTube itself would play next has less told about it than the same one among the suggestions.
@@ -156,6 +158,15 @@ class YouTubeRepository(
             likes = metadata.likeCount?.takeIf { it.isNotBlank() && it != "0" },
             isLiked = metadata.isLiked,
         )
+    }
+
+    /** At times YouTube refuses for a few seconds, for which the core has nothing to return, and then answers again. */
+    private suspend fun metadata(videoId: String): MediaItemMetadata? {
+        for (pause in DETAILS_RETRY_PAUSES) {
+            mediaItems.getMetadataObserve(videoId).awaitCore()?.let { return it }
+            delay(pause)
+        }
+        return mediaItems.getMetadataObserve(videoId).awaitCore()
     }
 
     private val MediaItemMetadata.isLiked get() = likeStatus == MediaItemMetadata.LIKE_STATUS_LIKE
@@ -295,6 +306,7 @@ class YouTubeRepository(
         const val HOME_VIDEOS = 60
         const val CHANNEL_PAGES = 3
         const val PLAYLIST_PAGES = 10
+        val DETAILS_RETRY_PAUSES = listOf(1.seconds, 3.seconds, 6.seconds)
 
         /** The core puts it between the parts of a subtitle on some feeds. */
         val WIDE_GAP = Regex(" +\u00A0 +")
