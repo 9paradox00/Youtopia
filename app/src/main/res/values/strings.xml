@@ -41,8 +41,6 @@
     <string name="subtitles_are_off">Subtitles are off</string>
     <string name="translated_subtitles">Translation</string>
     <string name="subtitles_refused">YouTube hasn’t given these subtitles. Try later, or choose others</string>
-    <string name="skip_sponsors">Skip sponsors</string>
-    <string name="skip_sponsors_hint">Parts marked by SponsorBlock users: ads, intros, calls to subscribe</string>
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="picture_in_picture_hint">On leaving the app the video goes on in a small window over other apps. When off, only the sound goes on</string>
     <string name="skipped">Skipped: %1$s</string>
@@ -211,4 +209,17 @@
     <string name="update_check_failed">Couldn\'t check for updates. Tap to try again</string>
     <string name="updated_to">Youtopia has been updated to %1$s</string>
     <string name="tap_to_open">Tap to open it</string>
+    <string name="playback">Playback</string>
+    <string name="skip_title">Skipping parts</string>
+    <string name="skip_explained">Parts of the video SponsorBlock users have marked. Those turned on are skipped by themselves, a skip can be undone.</string>
+    <string name="skip_nothing">Nothing is skipped</string>
+    <string name="skip_filler">tangent</string>
+    <string name="skip_sponsor_hint">Paid ads inside the video</string>
+    <string name="skip_selfpromo_hint">The author\'s own goods, merch, donations and other channels</string>
+    <string name="skip_interaction_hint">Asking to like, subscribe or comment</string>
+    <string name="skip_intro_hint">An opening without the content itself</string>
+    <string name="skip_outro_hint">The ending, credits, other videos suggested</string>
+    <string name="skip_preview_hint">What comes next, or what was in earlier videos</string>
+    <string name="skip_nonmusic_hint">In music videos and concerts: talk and scenes without music</string>
+    <string name="skip_filler_hint">Jokes and stories off the topic. Marked unevenly, something wanted may be skipped</string>
 </resources>

@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
+import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.playback.Quality
 import io.github.youtopia.playback.Sleep
@@ -57,7 +58,7 @@ fun BoxScope.PlaybackSettingsSheet(
     shownSubtitles: Subtitles?,
     sleep: Sleep?,
     autoplay: Boolean,
-    skipSponsors: Boolean,
+    skipped: Set<SkipCategory>,
     pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
@@ -65,7 +66,7 @@ fun BoxScope.PlaybackSettingsSheet(
     onSubtitles: () -> Unit,
     onSleep: () -> Unit,
     onAutoplay: (Boolean) -> Unit,
-    onSkipSponsors: (Boolean) -> Unit,
+    onSkip: () -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -109,6 +110,7 @@ fun BoxScope.PlaybackSettingsSheet(
                     onSubtitles,
                 )
                 SheetRow(stringResource(R.string.sleep_timer), sleepText(sleep), onSleep)
+                SheetRow(stringResource(R.string.skip_title), skipText(skipped), onSkip)
             }
             GlassGroup {
                 SwitchRow(
@@ -116,13 +118,6 @@ fun BoxScope.PlaybackSettingsSheet(
                     hint = stringResource(R.string.autoplay_hint, UpNext.COUNTDOWN_MS / 1000),
                     checked = autoplay,
                     onChange = onAutoplay,
-                )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SwitchRow(
-                    title = stringResource(R.string.skip_sponsors),
-                    hint = stringResource(R.string.skip_sponsors_hint),
-                    checked = skipSponsors,
-                    onChange = onSkipSponsors,
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(

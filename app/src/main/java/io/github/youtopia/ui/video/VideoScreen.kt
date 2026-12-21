@@ -87,7 +87,6 @@ import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Mark
-import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
 import io.github.youtopia.playback.closestTo
@@ -138,6 +137,7 @@ fun VideoScreen(
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var areVoicesOpen by rememberSaveable { mutableStateOf(false) }
     var isSleepOpen by rememberSaveable { mutableStateOf(false) }
+    var isSkipOpen by rememberSaveable { mutableStateOf(false) }
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     val download by viewModel.download.collectAsStateWithLifecycle()
@@ -367,7 +367,7 @@ fun VideoScreen(
                 shownSubtitles = playerState.shownSubtitles,
                 sleep = status.sleep,
                 autoplay = settings.autoplay,
-                skipSponsors = settings.skipSponsors,
+                skipped = settings.skipCategories,
                 pictureInPicture = settings.pictureInPicture,
                 onQuality = { viewModel.setQuality(it?.lines) },
                 onSpeed = { player?.setPlaybackSpeed(it) },
@@ -384,9 +384,18 @@ fun VideoScreen(
                     isSleepOpen = true
                 },
                 onAutoplay = viewModel::setAutoplay,
-                onSkipSponsors = viewModel::setSkipSponsors,
+                onSkip = {
+                    areSettingsOpen = false
+                    isSkipOpen = true
+                },
                 onPictureInPicture = viewModel::setPictureInPicture,
                 onDismiss = { areSettingsOpen = false },
+            )
+            if (playerState != null) SkipSheet(
+                visible = isSkipOpen && !isInPictureInPicture,
+                skipped = settings.skipCategories,
+                onChange = viewModel::setSkip,
+                onDismiss = { isSkipOpen = false },
             )
             if (playerState != null) VoicesSheet(
                 visible = areVoicesOpen && !isInPictureInPicture,
@@ -639,17 +648,6 @@ fun SkipMessages(snackbar: SnackbarHostState, skipped: Flow<SkipSegment>, onUndo
         }
     }
 }
-
-private val SkipCategory.title: Int
-    get() = when (this) {
-        SkipCategory.Sponsor -> R.string.skip_sponsor
-        SkipCategory.SelfPromotion -> R.string.skip_selfpromo
-        SkipCategory.Interaction -> R.string.skip_interaction
-        SkipCategory.Intro -> R.string.skip_intro
-        SkipCategory.Outro -> R.string.skip_outro
-        SkipCategory.Preview -> R.string.skip_preview
-        SkipCategory.NonMusic -> R.string.skip_nonmusic
-    }
 
 /**
  * Out of sight only the sound goes on: the picture would only waste traffic. Closing the small window stops the video,

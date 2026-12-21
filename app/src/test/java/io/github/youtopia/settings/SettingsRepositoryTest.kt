@@ -3,6 +3,7 @@ package io.github.youtopia.settings
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
+import io.github.youtopia.data.SkipCategory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -29,16 +30,34 @@ class SettingsRepositoryTest {
             putBoolean("skip_sponsors", false)
             putBoolean("asked_for_notifications", true)
         }
-        assertEquals(PlayerSettings(720, skipSponsors = false, askedForNotifications = true), SettingsRepository(context).player.first())
+        assertEquals(PlayerSettings(720, skipCategories = emptySet(), askedForNotifications = true), SettingsRepository(context).player.first())
+    }
+
+    @Test
+    fun onlyPaidAdsAreSkippedAtFirst() = runTest {
+        assertEquals(setOf(SkipCategory.Sponsor), SettingsRepository(context).player.first().skipCategories)
+    }
+
+    @Test
+    fun skippingTurnedOnBeforeMeansPaidAdsOnly() = runTest {
+        context.getSharedPreferences("player", Context.MODE_PRIVATE).edit { putBoolean("skip_sponsors", true) }
+        assertEquals(setOf(SkipCategory.Sponsor), SettingsRepository(context).player.first().skipCategories)
+    }
+
+    @Test
+    fun skippingNothingIsKept() = runTest {
+        val settings = SettingsRepository(context)
+        settings.setSkip(emptySet())
+        assertEquals(emptySet<SkipCategory>(), settings.player.first().skipCategories)
     }
 
     @Test
     fun changesAreKept() = runTest {
         val settings = SettingsRepository(context)
         settings.setQuality(1080)
-        settings.setSkipSponsors(false)
+        settings.setSkip(setOf(SkipCategory.Intro, SkipCategory.Filler))
         settings.setAutoplay(false)
-        assertEquals(PlayerSettings(1080, skipSponsors = false, autoplay = false), settings.player.first())
+        assertEquals(PlayerSettings(1080, skipCategories = setOf(SkipCategory.Intro, SkipCategory.Filler), autoplay = false), settings.player.first())
         settings.setQuality(null)
         assertEquals(null, settings.player.first().quality)
     }

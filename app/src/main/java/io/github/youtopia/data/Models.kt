@@ -178,8 +178,8 @@ class VideoStreams(val source: StreamSource, val isLive: Boolean)
 data class SkipSegment(val startMs: Long, val endMs: Long, val category: SkipCategory)
 
 /**
- * What to skip: what SmartTube skips by default. Left out are "filler" (it's the author's content after all) and
- * "poi_highlight" (a point, not a part).
+ * What may be skipped: all SponsorBlock marks but "poi_highlight", which is a point, not a part. Which are skipped is
+ * the user's choice, see [io.github.youtopia.settings.PlayerSettings.skipCategories].
  */
 enum class SkipCategory(val id: String) {
     Sponsor("sponsor"),
@@ -189,4 +189,5 @@ enum class SkipCategory(val id: String) {
     Outro("outro"),
     Preview("preview"),
     NonMusic("music_offtopic"),
+    Filler("filler"),
 }

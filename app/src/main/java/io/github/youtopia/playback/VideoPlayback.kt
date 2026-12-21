@@ -63,6 +63,8 @@ class VideoPlayback(
     private val skipper = SponsorSkipper(player, onSkipped)
     private var videoId: String? = null
     private var segmentsJob: Job? = null
+    /** All that SponsorBlock users have marked in the current video, null until it's known. */
+    private var marked: List<SkipSegment>? = null
     private var relatedJob: Job? = null
     private var recoveryJob: Job? = null
     private var failures = 0
@@ -159,7 +161,7 @@ class VideoPlayback(
         settings = new
         if (new.quality != old.quality) applyQuality(player.currentTracks)
         if (new.voice != old.voice) applyVoice()
-        if (new.skipSponsors != old.skipSponsors) loadSegments()
+        if (new.skipCategories != old.skipCategories) if (marked != null) applySegments() else loadSegments()
         if (new.showSubtitles != old.showSubtitles || new.subtitleLanguage != old.subtitleLanguage ||
             new.automaticSubtitles != old.automaticSubtitles
         ) {
@@ -217,10 +219,10 @@ class VideoPlayback(
 
     private fun loadSegments() {
         segmentsJob?.cancel()
-        skipper.clear()
-        _status.update { it.copy(segments = emptyList()) }
+        marked = null
+        applySegments()
         val id = videoId ?: return
-        if (!settings.skipSponsors) return
+        if (settings.skipCategories.isEmpty()) return
 
         segmentsJob = scope.launch {
             val segments = try {
@@ -232,10 +234,17 @@ class VideoPlayback(
                 // A downloaded video has its own, any other plays without them.
                 downloads.streams(id)?.segments ?: return@launch
             }
-            Log.d(TAG, "Segments to skip: ${segments.size}")
-            _status.update { it.copy(segments = segments) }
-            skipper.setSegments(segments)
+            Log.d(TAG, "Segments marked: ${segments.size}")
+            marked = segments
+            applySegments()
         }
+    }
+
+    /** Of those marked, the kinds the user skips. */
+    private fun applySegments() {
+        val skipped = marked.orEmpty().filter { it.category in settings.skipCategories }
+        _status.update { it.copy(segments = skipped) }
+        skipper.setSegments(skipped)
     }
 
     private fun handleError(error: PlaybackException) {

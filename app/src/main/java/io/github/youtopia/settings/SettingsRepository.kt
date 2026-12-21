@@ -11,7 +11,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import io.github.youtopia.data.SkipCategory
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -22,7 +24,8 @@ import kotlinx.coroutines.flow.map
 data class PlayerSettings(
     /** Like 1080, null to let the player decide. */
     val quality: Int? = null,
-    val skipSponsors: Boolean = true,
+    /** What SponsorBlock users have marked to skip. Only paid ads at first, the rest may be what one wants to see. */
+    val skipCategories: Set<SkipCategory> = setOf(SkipCategory.Sponsor),
     /** Whether a suggested video begins by itself after the current one. */
     val autoplay: Boolean = true,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
@@ -57,7 +60,9 @@ class SettingsRepository(context: Context) {
         .map {
             PlayerSettings(
                 quality = it[QUALITY]?.takeIf { lines -> lines > 0 },
-                skipSponsors = it[SKIP_SPONSORS] ?: true,
+                skipCategories = it[SKIP_CATEGORIES]?.let { ids -> SkipCategory.entries.filter { c -> c.id in ids }.toSet() }
+                    // Before, there was one switch for them all.
+                    ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
                 autoplay = it[AUTOPLAY] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
@@ -106,7 +111,10 @@ class SettingsRepository(context: Context) {
     /** @param lines null to let the player decide */
     suspend fun setQuality(lines: Int?) = store.edit { it[QUALITY] = lines ?: 0 }
 
-    suspend fun setSkipSponsors(skip: Boolean) = store.edit { it[SKIP_SPONSORS] = skip }
+    suspend fun setSkip(categories: Set<SkipCategory>) = store.edit {
+        it[SKIP_CATEGORIES] = categories.mapTo(HashSet()) { category -> category.id }
+        it -= SKIP_SPONSORS
+    }
 
     suspend fun setAutoplay(enabled: Boolean) = store.edit { it[AUTOPLAY] = enabled }
 
@@ -133,6 +141,7 @@ class SettingsRepository(context: Context) {
         val QUALITY = intPreferencesKey("quality")
         val AUTOPLAY = booleanPreferencesKey("autoplay")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
+        val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")

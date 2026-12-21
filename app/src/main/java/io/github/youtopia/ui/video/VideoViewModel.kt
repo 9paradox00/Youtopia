@@ -27,6 +27,7 @@ import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.Playlist
+import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Subtitles
@@ -471,8 +472,8 @@ class VideoViewModel(
         viewModelScope.launch { settingsRepository.setSubtitles(subtitles.language, isAutomatic = subtitles.kind == Subtitles.Kind.Automatic) }
     }
 
-    fun setSkipSponsors(skip: Boolean) {
-        viewModelScope.launch { settingsRepository.setSkipSponsors(skip) }
+    fun setSkip(categories: Set<SkipCategory>) {
+        viewModelScope.launch { settingsRepository.setSkip(categories) }
     }
 
     fun setAutoplay(enabled: Boolean) {

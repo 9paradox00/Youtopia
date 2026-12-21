@@ -63,6 +63,8 @@ import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
 import io.github.youtopia.ui.updates.VersionRow
+import io.github.youtopia.ui.video.SkipSheet
+import io.github.youtopia.ui.video.skipText
 
 
 @Composable
@@ -78,6 +80,8 @@ fun AccountScreen(
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
     val touchFeedback by viewModel.touchFeedback.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
+    val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
+    var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
     val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
@@ -155,6 +159,16 @@ fun AccountScreen(
                     }
                 }
             }
+            SectionTitle(stringResource(R.string.playback))
+            GlassSurface(Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.skip_title)) },
+                    modifier = Modifier.clickable(onClick = { isChoosingSkip = true }.felt()),
+                    supportingContent = { Text(skipText(skipped)) },
+                    leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_fast_forward), contentDescription = null) },
+                    colors = onGlass(),
+                )
+            }
             SectionTitle(stringResource(R.string.links))
             GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
             SectionTitle(stringResource(R.string.appearance))
@@ -184,6 +198,7 @@ fun AccountScreen(
             navigation = { BackButton(onBack) },
         )
         GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
+        SkipSheet(isChoosingSkip, skipped, viewModel::setSkip, onDismiss = { isChoosingSkip = false })
         UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         GlassSheet(isRemoving, onDismiss = { isRemoving = false }) {
             toRemove?.let { account ->

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.AccountState
+import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.UserAccount
 import io.github.youtopia.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,6 +39,13 @@ class AccountViewModel(
 
     fun setKeepHistory(keep: Boolean) {
         viewModelScope.launch { settings.setKeepHistory(keep) }
+    }
+
+    val skipCategories: StateFlow<Set<SkipCategory>> =
+        settings.player.map { it.skipCategories }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun setSkip(categories: Set<SkipCategory>) {
+        viewModelScope.launch { settings.setSkip(categories) }
     }
 
     /** @param account null to go on without an account */

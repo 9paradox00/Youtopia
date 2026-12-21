@@ -39,13 +39,11 @@
     <string name="subtitles_are_off">Субтитры выключены</string>
     <string name="translated_subtitles">Перевод</string>
     <string name="subtitles_refused">YouTube не отдал эти субтитры. Попробуйте позже или выберите другие</string>
-    <string name="skip_sponsors">Пропускать рекламу в видео</string>
-    <string name="skip_sponsors_hint">Фрагменты, отмеченные пользователями SponsorBlock: реклама, заставки, просьбы подписаться</string>
     <string name="picture_in_picture">Окно поверх других приложений</string>
     <string name="picture_in_picture_hint">При выходе из приложения видео продолжится в маленьком окне. Если выключено, продолжится только звук</string>
     <string name="skipped">Пропущено: %1$s</string>
     <string name="undo">Вернуть</string>
-    <string name="skip_sponsor">реклама</string>
+    <string name="skip_sponsor">реклама от спонсора</string>
     <string name="skip_selfpromo">самореклама</string>
     <string name="skip_interaction">просьба подписаться</string>
     <string name="skip_intro">заставка</string>
@@ -209,4 +207,17 @@
     <string name="update_check_failed">Не удалось проверить обновления. Коснитесь, чтобы повторить</string>
     <string name="updated_to">Youtopia обновлена до версии %1$s</string>
     <string name="tap_to_open">Коснитесь, чтобы открыть</string>
+    <string name="playback">Воспроизведение</string>
+    <string name="skip_title">Пропуск вставок</string>
+    <string name="skip_explained">Части видео, которые отметили пользователи SponsorBlock. Включённые пропускаются сами, пропуск можно отменить.</string>
+    <string name="skip_nothing">Ничего не пропускается</string>
+    <string name="skip_filler">отступление</string>
+    <string name="skip_sponsor_hint">Оплаченная реклама внутри видео</string>
+    <string name="skip_selfpromo_hint">Товары, мерч, донаты и другие каналы самого автора</string>
+    <string name="skip_interaction_hint">Просьбы поставить лайк, подписаться, написать комментарий</string>
+    <string name="skip_intro_hint">Вступление без самого содержания</string>
+    <string name="skip_outro_hint">Концовка, титры, подсказки других видео</string>
+    <string name="skip_preview_hint">Что будет дальше или что было в прошлых видео</string>
+    <string name="skip_nonmusic_hint">В клипах и концертах: разговоры и сцены без музыки</string>
+    <string name="skip_filler_hint">Шутки и рассказы не по теме. Отмечают по-разному, может пропасть нужное</string>
 </resources>
