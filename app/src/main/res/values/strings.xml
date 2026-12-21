@@ -176,4 +176,12 @@
 
     <string name="search_in_channel">Search in this channel</string>
     <string name="search_channel_hint">Search in %1$s</string>
+
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_off">Off</string>
+    <string name="sleep_at_end">At the end of the video</string>
+    <string name="minutes">%1$d min</string>
+    <string name="sleep_left">%1$d min left</string>
+    <string name="slept">The sleep timer has stopped the video</string>
+    <string name="sleep_more">%1$d more min</string>
 </resources>

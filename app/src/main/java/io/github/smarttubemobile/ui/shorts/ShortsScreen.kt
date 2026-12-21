@@ -116,6 +116,7 @@ import io.github.smarttubemobile.ui.video.PlayerUiState
 import io.github.smarttubemobile.ui.video.SeekBar
 import io.github.smarttubemobile.ui.video.Seeking
 import io.github.smarttubemobile.ui.video.SkipMessages
+import io.github.smarttubemobile.ui.video.SleepMessages
 import io.github.smarttubemobile.ui.video.VideoViewModel
 import io.github.smarttubemobile.ui.video.rememberIsInPictureInPicture
 import io.github.smarttubemobile.ui.video.rememberPlayerUiState
@@ -174,6 +175,7 @@ fun ShortsScreen(
     HideVideoWhenUnseen(player)
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
+    SleepMessages(snackbar, viewModel.slept, viewModel::sleepLater)
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = true, onSignIn)
     player?.let {
         if (playerState != null) AutoPictureInPicture(

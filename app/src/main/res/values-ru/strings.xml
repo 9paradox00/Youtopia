@@ -174,4 +174,12 @@
 
     <string name="search_in_channel">Поиск на канале</string>
     <string name="search_channel_hint">Поиск на канале «%1$s»</string>
+
+    <string name="sleep_timer">Таймер сна</string>
+    <string name="sleep_off">Выключен</string>
+    <string name="sleep_at_end">В конце видео</string>
+    <string name="minutes">%1$d мин</string>
+    <string name="sleep_left">Осталось %1$d мин</string>
+    <string name="slept">Таймер сна остановил видео</string>
+    <string name="sleep_more">Ещё %1$d мин</string>
 </resources>

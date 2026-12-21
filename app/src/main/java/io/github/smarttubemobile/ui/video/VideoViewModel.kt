@@ -40,6 +40,7 @@ import io.github.smarttubemobile.downloads.VideoDownload
 import io.github.smarttubemobile.playback.PlaybackCommands
 import io.github.smarttubemobile.playback.PlaybackService
 import io.github.smarttubemobile.playback.PlaybackStatus
+import io.github.smarttubemobile.playback.Sleep
 import io.github.smarttubemobile.playback.VideoItems
 import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.settings.PlayerSettings
@@ -72,7 +73,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
-
 
 /**
  * The open video, on its own screen or minimized over the others. The playback service plays it until it's closed, along
@@ -127,6 +127,11 @@ class VideoViewModel(
 
     /** Whenever YouTube doesn't give the subtitles. */
     val subtitlesRefused: SharedFlow<Unit> = _subtitlesRefused.asSharedFlow()
+
+    private val _slept = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Whenever the sleep timer has stopped the video. */
+    val slept: SharedFlow<Unit> = _slept.asSharedFlow()
 
     /** Null until loaded. Another account has its own likes and subscriptions, so they're loaded anew for it. */
     val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull()) { video, state -> video?.id to state.selected?.id }
@@ -192,6 +197,7 @@ class VideoViewModel(
             when (command.customAction) {
                 PlaybackCommands.SKIPPED.customAction -> PlaybackCommands.skippedSegment(args)?.let(_skipped::tryEmit)
                 PlaybackCommands.SUBTITLES_REFUSED.customAction -> _subtitlesRefused.tryEmit(Unit)
+                PlaybackCommands.SLEPT.customAction -> _slept.tryEmit(Unit)
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -420,6 +426,17 @@ class VideoViewModel(
     fun retry() {
         val controller = _player.value as? MediaController ?: return connect()
         controller.sendCustomCommand(PlaybackCommands.RETRY, Bundle.EMPTY)
+    }
+
+    /** @param sleep null not to stop by itself */
+    fun setSleep(sleep: Sleep?) {
+        (_player.value as? MediaController)?.sendCustomCommand(PlaybackCommands.SLEEP, PlaybackCommands.sleepArgs(sleep))
+    }
+
+    /** The sleep timer has stopped the video too early. */
+    fun sleepLater(minutes: Int) {
+        setSleep(Sleep.After(minutes))
+        _player.value?.play()
     }
 
     /** @param lines null to let the player decide */

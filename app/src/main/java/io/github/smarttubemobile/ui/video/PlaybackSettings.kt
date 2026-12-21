@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Subtitles
 import io.github.smarttubemobile.playback.Quality
+import io.github.smarttubemobile.playback.Sleep
 import io.github.smarttubemobile.playback.Voice
 import io.github.smarttubemobile.ui.common.SwitchRow
 import io.github.smarttubemobile.ui.glass.GlassGroup
@@ -49,12 +50,14 @@ fun BoxScope.PlaybackSettingsSheet(
     voice: Voice?,
     subtitles: List<Subtitles>,
     shownSubtitles: Subtitles?,
+    sleep: Sleep?,
     skipSponsors: Boolean,
     pictureInPicture: Boolean,
     onQuality: (Quality?) -> Unit,
     onSpeed: (Float) -> Unit,
     onVoice: () -> Unit,
     onSubtitles: () -> Unit,
+    onSleep: () -> Unit,
     onSkipSponsors: (Boolean) -> Unit,
     onPictureInPicture: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -91,15 +94,14 @@ fun BoxScope.PlaybackSettingsSheet(
                     onSelect = onSpeed,
                 )
             }
-            if (voices.size > 1 || subtitles.isNotEmpty()) {
-                GlassGroup {
-                    if (voices.size > 1) SheetRow(stringResource(R.string.voice), voice?.let { voiceText(it) }.orEmpty(), onVoice)
-                    if (subtitles.isNotEmpty()) SheetRow(
-                        stringResource(R.string.subtitles),
-                        shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
-                        onSubtitles,
-                    )
-                }
+            GlassGroup {
+                if (voices.size > 1) SheetRow(stringResource(R.string.voice), voice?.let { voiceText(it) }.orEmpty(), onVoice)
+                if (subtitles.isNotEmpty()) SheetRow(
+                    stringResource(R.string.subtitles),
+                    shownSubtitles?.name ?: stringResource(R.string.subtitles_off),
+                    onSubtitles,
+                )
+                SheetRow(stringResource(R.string.sleep_timer), sleepText(sleep), onSleep)
             }
             GlassGroup {
                 SwitchRow(

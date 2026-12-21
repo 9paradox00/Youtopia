@@ -136,6 +136,7 @@ fun VideoScreen(
     val zoom = remember { PictureZoom() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var areVoicesOpen by rememberSaveable { mutableStateOf(false) }
+    var isSleepOpen by rememberSaveable { mutableStateOf(false) }
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     val download by viewModel.download.collectAsStateWithLifecycle()
@@ -192,6 +193,7 @@ fun VideoScreen(
             areControlsVisible = false
             areSettingsOpen = false
             areVoicesOpen = false
+            isSleepOpen = false
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
@@ -201,10 +203,11 @@ fun VideoScreen(
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
     SubtitleMessages(snackbar, viewModel.subtitlesRefused)
+    SleepMessages(snackbar, viewModel.slept, viewModel::sleepLater)
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown || fillsWindow)) {
+        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -294,7 +297,7 @@ fun VideoScreen(
                         zoom = zoom,
                         isFullscreen = fullscreen.isFullscreen,
                         areControlsVisible = areControlsVisible,
-                        canHideControls = !areSettingsOpen && !areVoicesOpen && !areSubtitlesOpen && !areRelatedOpen,
+                        canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
                         onControlsVisible = { areControlsVisible = it },
                         onSubtitles = viewModel::setShowSubtitles,
                         onSettings = { areSettingsOpen = true },
@@ -334,6 +337,7 @@ fun VideoScreen(
                 voice = playerState.voice,
                 subtitles = playerState.subtitles,
                 shownSubtitles = playerState.shownSubtitles,
+                sleep = status.sleep,
                 skipSponsors = settings.skipSponsors,
                 pictureInPicture = settings.pictureInPicture,
                 onQuality = { viewModel.setQuality(it?.lines) },
@@ -345,6 +349,10 @@ fun VideoScreen(
                 onSubtitles = {
                     areSettingsOpen = false
                     areSubtitlesOpen = true
+                },
+                onSleep = {
+                    areSettingsOpen = false
+                    isSleepOpen = true
                 },
                 onSkipSponsors = viewModel::setSkipSponsors,
                 onPictureInPicture = viewModel::setPictureInPicture,
@@ -369,6 +377,16 @@ fun VideoScreen(
                     if (it != null) viewModel.setSubtitles(it) else viewModel.setShowSubtitles(false)
                 },
                 onDismiss = { areSubtitlesOpen = false },
+            )
+            if (playerState != null) SleepSheet(
+                visible = isSleepOpen && !isInPictureInPicture,
+                sleep = status.sleep,
+                isLive = playerState.isLive,
+                onSelect = {
+                    isSleepOpen = false
+                    viewModel.setSleep(it)
+                },
+                onDismiss = { isSleepOpen = false },
             )
             DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
             RelatedVideosSheet(
