@@ -498,7 +498,7 @@ private fun ChapterAt(positionMs: Long, chapters: List<Chapter>, modifier: Modif
     Text(title, modifier, style = MaterialTheme.typography.bodyMedium.merge(OverPicture), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-private val OverPicture = TextStyle(color = Color.White, textAlign = TextAlign.Center, shadow = Shadow(Color.Black, blurRadius = 12f))
+val OverPicture = TextStyle(color = Color.White, textAlign = TextAlign.Center, shadow = Shadow(Color.Black, blurRadius = 12f))
 
 @OptIn(UnstableApi::class)
 @Composable

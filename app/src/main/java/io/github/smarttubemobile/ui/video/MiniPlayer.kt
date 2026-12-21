@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -145,12 +143,7 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
             val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 500)
             val duration = progress.durationMs
             if (duration != C.TIME_UNSET && duration > 0 && !state.isLive) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.3f))) {
-                    Box(
-                        Modifier.fillMaxHeight().fillMaxWidth((progress.currentPositionMs.toFloat() / duration).coerceIn(0f, 1f))
-                            .background(Color.Red),
-                    )
-                }
+                PlayedLine(progress.currentPositionMs, duration, Modifier.align(Alignment.BottomStart))
             }
         }
     }
