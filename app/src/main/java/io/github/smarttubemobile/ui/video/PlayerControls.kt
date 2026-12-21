@@ -211,13 +211,6 @@ private fun BoxScope.UsualControls(
     onSettings: () -> Unit,
 ) {
     Row(Modifier.align(Alignment.TopEnd).padding(ControlsPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (onLike != null) CornerButton(
-            if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-            R.string.like,
-            sizes,
-            onClick = { onLike(!isLiked) },
-            Modifier.semantics { toggleableState = ToggleableState(isLiked) },
-        )
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null
             CornerButton(
@@ -230,6 +223,14 @@ private fun BoxScope.UsualControls(
         if (onChat != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_comment), R.string.live_chat, sizes, onChat)
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
+    if (onLike != null) CornerButton(
+        if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+        R.string.like,
+        sizes,
+        onClick = { onLike(!isLiked) },
+        // The bar below has as much room around it.
+        Modifier.align(Alignment.BottomStart).padding(start = ControlsPadding).semantics { toggleableState = ToggleableState(isLiked) },
+    )
     Row(
         modifier = Modifier.align(Alignment.Center).offset(y = sizes.bar / 2 + ControlsPadding).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(sizes.between),
