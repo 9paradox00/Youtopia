@@ -111,14 +111,13 @@ fun Feed(
     val fling = rememberDeviceFling()
     val isShortsGrid = hasShortsInGrid && state.sections.all { it.isShorts }
     LazyVerticalGrid(
-        // In a low window a wide card wouldn't fit into the height.
-        columns = GridCells.Adaptive(
-            minSize = when {
-                isShortsGrid -> 160.dp
-                room.isLow && room.isWide -> 240.dp
-                else -> 320.dp
-            },
-        ),
+        columns = when {
+            isShortsGrid -> GridCells.Adaptive(160.dp)
+            !room.isWide -> GridCells.Fixed(1)
+            // In a low window a wide card wouldn't fit into the height.
+            room.isLow -> GridCells.Adaptive(240.dp)
+            else -> GridCells.Adaptive(320.dp)
+        },
         modifier = modifier.fillMaxSize(),
         state = gridState,
         contentPadding = padding,

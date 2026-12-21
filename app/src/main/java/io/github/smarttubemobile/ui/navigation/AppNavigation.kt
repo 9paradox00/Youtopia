@@ -23,6 +23,7 @@ import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.ui.account.AccountScreen
 import io.github.smarttubemobile.ui.account.SignInScreen
 import io.github.smarttubemobile.ui.channel.ChannelScreen
+import io.github.smarttubemobile.ui.common.Scaled
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
@@ -98,12 +99,14 @@ private fun Screens(
         ),
         entryProvider = entryProvider {
             entry<HomeKey> {
-                HomeScreen(
-                    onVideoClick = openVideo,
-                    onSearchClick = { backStack.open(SearchKey) },
-                    onAccountClick = { backStack.open(AccountKey) },
-                    onSignInClick = { backStack.open(SignInKey) },
-                )
+                Scaled(HOME_SCALE) {
+                    HomeScreen(
+                        onVideoClick = openVideo,
+                        onSearchClick = { backStack.open(SearchKey) },
+                        onAccountClick = { backStack.open(AccountKey) },
+                        onSignInClick = { backStack.open(SignInKey) },
+                    )
+                }
             }
             entry<SearchKey> {
                 SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
@@ -120,6 +123,9 @@ private fun Screens(
         },
     )
 }
+
+/** The first screen is denser than the others, to show more videos at once. */
+private const val HOME_SCALE = 0.8f
 
 /** Opens [key] unless it's on top already: a second tap shouldn't open the same screen twice. */
 fun NavBackStack<NavKey>.open(key: NavKey) {
