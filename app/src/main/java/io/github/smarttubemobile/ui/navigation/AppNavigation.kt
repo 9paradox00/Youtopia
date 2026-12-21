@@ -25,6 +25,7 @@ import io.github.smarttubemobile.ui.account.SignInScreen
 import io.github.smarttubemobile.ui.channel.ChannelScreen
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.feed.FeedPager
+import io.github.smarttubemobile.ui.history.HistoryScreen
 import io.github.smarttubemobile.ui.home.HomeScreen
 import io.github.smarttubemobile.ui.search.SearchScreen
 import io.github.smarttubemobile.ui.shorts.ShortsScreen
@@ -43,6 +44,9 @@ data object AccountKey : NavKey
 
 @Serializable
 data object SignInKey : NavKey
+
+@Serializable
+data object HistoryKey : NavKey
 
 /** @property videoId the video it was opened from */
 @Serializable
@@ -122,7 +126,14 @@ private fun Screens(
                 SearchScreen(onBack = { backStack.close(SearchKey) }, onVideoClick = openVideo)
             }
             entry<AccountKey> {
-                AccountScreen(onBack = { backStack.close(AccountKey) }, onAddAccount = { backStack.open(SignInKey) })
+                AccountScreen(
+                    onBack = { backStack.close(AccountKey) },
+                    onAddAccount = { backStack.open(SignInKey) },
+                    onHistoryClick = { backStack.open(HistoryKey) },
+                )
+            }
+            entry<HistoryKey> {
+                HistoryScreen(onBack = { backStack.close(HistoryKey) }, onVideoClick = openVideo)
             }
             entry<ChannelKey> {
                 ChannelScreen(it.channel, it.videoId, isInFront, onBack = { backStack.close(it) }, openVideo, openShorts, signIn)

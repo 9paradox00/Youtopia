@@ -34,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,10 +59,12 @@ import io.github.smarttubemobile.ui.glass.glassContent
 fun AccountScreen(
     onBack: () -> Unit,
     onAddAccount: () -> Unit,
+    onHistoryClick: () -> Unit,
     viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
+    val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     var isRemoving by remember { mutableStateOf(false) }
     /** Stays after the sheet is closed, for the sheet to show while it slides away. */
     var toRemove by remember { mutableStateOf<UserAccount?>(null) }
@@ -96,11 +100,27 @@ fun AccountScreen(
                     colors = onGlass(),
                 )
             }
-            Text(
-                text = stringResource(R.string.appearance),
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            // A guest has none on YouTube.
+            if (current.selected != null) {
+                SectionTitle(stringResource(R.string.history))
+                GlassSurface(Modifier.fillMaxWidth()) {
+                    Column {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.open_history)) },
+                            modifier = Modifier.clickable(onClick = onHistoryClick),
+                            leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_history), contentDescription = null) },
+                            colors = onGlass(),
+                        )
+                        SwitchRow(
+                            title = stringResource(R.string.keep_history),
+                            hint = stringResource(R.string.keep_history_hint),
+                            checked = keepHistory,
+                            onChange = viewModel::setKeepHistory,
+                        )
+                    }
+                }
+            }
+            SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
                 SwitchRow(
                     title = stringResource(R.string.reduce_transparency),
@@ -129,6 +149,11 @@ fun AccountScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(start = 16.dp, top = 12.dp), style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable

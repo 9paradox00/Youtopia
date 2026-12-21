@@ -8,6 +8,7 @@ import io.github.smarttubemobile.data.UserAccount
 import io.github.smarttubemobile.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -23,6 +24,13 @@ class AccountViewModel(
 
     fun setReduceTransparency(reduce: Boolean) {
         viewModelScope.launch { settings.setReduceTransparency(reduce) }
+    }
+
+    val keepHistory: StateFlow<Boolean> =
+        settings.player.map { it.keepHistory }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setKeepHistory(keep: Boolean) {
+        viewModelScope.launch { settings.setKeepHistory(keep) }
     }
 
     /** @param account null to go on without an account */
