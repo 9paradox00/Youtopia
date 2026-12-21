@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -125,7 +127,7 @@ fun PlayerControls(
     onChat: (() -> Unit)?,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
-    modifier: Modifier = Modifier,
+    insets: WindowInsets,
 ) {
     val seeking = remember(player) { Seeking(player) }
     seeking.ShowPicture()
@@ -148,13 +150,13 @@ fun PlayerControls(
         SideEffect { frames.lookAt(position) }
     }
 
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = if (seeking.isActive) 0.5f else 0.3f))) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (seeking.isActive) 0.5f else 0.3f))) {
         val rowMsPerPx = frames?.let { it.storyboard.frameMs / with(LocalDensity.current) { (sizes.frameRow * it.ratio).toPx() } }
         /** From the left of the controls to that of the seek bar, and its width. */
         var bar by remember { mutableStateOf(0f to 0f) }
         var left by remember { mutableFloatStateOf(0f) }
 
-        Column(Modifier.fillMaxSize().onGloballyPositioned { left = it.positionInRoot().x }) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(insets).onGloballyPositioned { left = it.positionInRoot().x }) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes)

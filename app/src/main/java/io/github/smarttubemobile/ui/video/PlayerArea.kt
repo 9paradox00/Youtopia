@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material.icons.Icons
@@ -211,13 +215,23 @@ fun PlayerOverlay(
     val edge = with(LocalDensity.current) { if (isFullscreen) 30.dp.toPx() else 0f }
     BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
         val sizes = remember(maxHeight) { ControlSizes(maxHeight) }
+        // In full screen the picture goes under the camera cutout and the corners of the screen, the buttons don't.
+        val insets = if (isFullscreen) {
+            WindowInsets.displayCutout.union(screenCornerInsets(sizes.corner, ControlsPadding))
+        } else {
+            WindowInsets(0)
+        }
         if (player == null || state == null) {
             if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
         } else {
             if (!isSeeking) SubtitlesOverPicture(
                 player,
                 Modifier.matchParentSize(),
-                bottom = if (areControlsVisible) sizes.bar + ControlsPadding * 2 else ControlsPadding,
+                bottom = if (areControlsVisible) {
+                    sizes.bar + ControlsPadding * 2 + insets.asPaddingValues().calculateBottomPadding()
+                } else {
+                    ControlsPadding
+                },
             )
             AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
                 PlayerControls(
@@ -246,7 +260,7 @@ fun PlayerOverlay(
                     onChat = onChat,
                     onSettings = onSettings,
                     onFullscreen = { onFullscreen(!isFullscreen) },
-                    modifier = Modifier.cutoutPadding(isFullscreen),
+                    insets = insets,
                 )
             }
             if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
@@ -258,7 +272,7 @@ fun PlayerOverlay(
                 icon = Icons.Default.KeyboardArrowDown,
                 contentDescription = stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.minimize),
                 onClick = { if (isFullscreen) onFullscreen(false) else onMinimize() },
-                modifier = Modifier.align(Alignment.TopStart).cutoutPadding(isFullscreen).padding(ControlsPadding),
+                modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(insets).padding(ControlsPadding),
                 size = sizes.corner,
                 iconSize = sizes.corner * 0.54f,
                 style = GlassStyles.Clear,
@@ -451,10 +465,6 @@ private val LeftBulge = GenericShape { size, _ ->
     lineTo(0f, size.height)
     close()
 }
-
-/** In full screen the picture goes under the camera cutout, the buttons don't. */
-@Composable
-private fun Modifier.cutoutPadding(isFullscreen: Boolean) = if (isFullscreen) displayCutoutPadding() else this
 
 /** How far the video is to be pulled for something to happen. */
 private val FarPull = 70.dp
