@@ -193,4 +193,20 @@
 
     <string name="touch_feedback">Тактильная отдача</string>
     <string name="touch_feedback_hint">Нажатия и жесты отзываются короткой вибрацией. Если она выключена в настройках телефона, её не будет и здесь</string>
+    <string name="about">О приложении</string>
+    <string name="updates">Обновления</string>
+    <string name="update">Обновить</string>
+    <string name="not_now">Позже</string>
+    <string name="update_to">Доступна версия %1$s</string>
+    <string name="update_hint">%1$s. Вход, загрузки и настройки сохранятся. Приложение закроется на несколько секунд.</string>
+    <string name="downloading_update">Скачивается: %1$s</string>
+    <string name="installing_update">Устанавливается. Если приложение не откроется само, откройте его снова.</string>
+    <string name="confirm_update">Подтвердите обновление в окне Android. Если окна уже нет, отмените и попробуйте ещё раз.</string>
+    <string name="update_failed">Не удалось обновить. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="check_for_updates">Проверить обновления</string>
+    <string name="checking_for_updates">Проверяю обновления…</string>
+    <string name="up_to_date">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления. Коснитесь, чтобы повторить</string>
+    <string name="updated_to">Youtopia обновлена до версии %1$s</string>
+    <string name="tap_to_open">Коснитесь, чтобы открыть</string>
 </resources>

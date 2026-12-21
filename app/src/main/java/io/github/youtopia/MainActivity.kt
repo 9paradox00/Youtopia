@@ -20,6 +20,7 @@ import io.github.youtopia.ui.feed.LocalWatchPositions
 import io.github.youtopia.ui.navigation.AppNavigation
 import io.github.youtopia.ui.theme.AppTheme
 import io.github.youtopia.ui.touch.TouchSettings
+import io.github.youtopia.updates.UpdatedReceiver
 import kotlinx.coroutines.launch
 
 
@@ -34,6 +35,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) takeLink(intent)
         val settings = appContainer.settings
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.downloads.resume() } }
+        // One built for debugging is signed with another key, no release goes over it.
+        if (!BuildConfig.DEBUG) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.updates.checkIfDue() }
+        }
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
             val touchFeedback by settings.touchFeedback.collectAsStateWithLifecycle(initialValue = true)
@@ -43,6 +48,11 @@ class MainActivity : ComponentActivity() {
                 }
             } }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        UpdatedReceiver.dismiss(this)
     }
 
     override fun onNewIntent(intent: Intent) {

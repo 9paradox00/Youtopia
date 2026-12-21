@@ -88,6 +88,17 @@ class SettingsRepository(context: Context) {
         .map { it[TOUCH_FEEDBACK] ?: true }
         .distinctUntilChanged()
 
+    /** The last version of the app the user has been told of, 0 if none. */
+    val offeredUpdate: Flow<Int> = store.data
+        .catch { e ->
+            if (e !is IOException) throw e
+            emit(emptyPreferences())
+        }
+        .map { it[OFFERED_UPDATE] ?: 0 }
+        .distinctUntilChanged()
+
+    suspend fun setOfferedUpdate(versionCode: Int) = store.edit { it[OFFERED_UPDATE] = versionCode }
+
     suspend fun setTouchFeedback(enabled: Boolean) = store.edit { it[TOUCH_FEEDBACK] = enabled }
 
     suspend fun setReduceTransparency(reduce: Boolean) = store.edit { it[REDUCE_TRANSPARENCY] = reduce }
@@ -126,6 +137,7 @@ class SettingsRepository(context: Context) {
         val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
+        val OFFERED_UPDATE = intPreferencesKey("offered_update")
         val KEEP_HISTORY = booleanPreferencesKey("keep_history")
         val VOICE = stringPreferencesKey("voice")
         val SHOW_SUBTITLES = booleanPreferencesKey("show_subtitles")

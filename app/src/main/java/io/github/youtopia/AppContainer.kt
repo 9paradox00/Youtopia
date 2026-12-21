@@ -17,11 +17,15 @@ import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.SettingsRepository
+import io.github.youtopia.updates.ReleaseSource
+import io.github.youtopia.updates.UpdateInstaller
+import io.github.youtopia.updates.UpdateRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
 class AppContainer(val context: Context) {
@@ -50,6 +54,16 @@ class AppContainer(val context: Context) {
     }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
+    val updates by lazy {
+        val releases = ReleaseSource()
+        val installer = UpdateInstaller(context)
+        UpdateRepository(
+            installed = BuildConfig.VERSION_CODE,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            latest = { withContext(Dispatchers.IO) { releases.latest() } },
+            installer = { update, onStep -> installer.install(releases, update, onStep) },
+        )
+    }
     val history by lazy {
         WatchHistory(
             file = context.filesDir.resolve("positions.json"),

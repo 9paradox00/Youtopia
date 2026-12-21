@@ -195,4 +195,20 @@
 
     <string name="touch_feedback">Touch feedback</string>
     <string name="touch_feedback_hint">Presses and gestures answer with a short vibration. If it\'s off in the phone\'s settings, it\'s off here too</string>
+    <string name="about">About</string>
+    <string name="updates">Updates</string>
+    <string name="update">Update</string>
+    <string name="not_now">Not now</string>
+    <string name="update_to">Version %1$s is available</string>
+    <string name="update_hint">%1$s. Your account, downloads and settings stay. The app closes for a few seconds.</string>
+    <string name="downloading_update">Downloading: %1$s</string>
+    <string name="installing_update">Installing. If the app doesn\'t open by itself, open it again.</string>
+    <string name="confirm_update">Confirm the update in the window Android has shown. If it\'s gone, cancel and try again.</string>
+    <string name="update_failed">Couldn\'t update. Check your internet and try again.</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="checking_for_updates">Checking for updates…</string>
+    <string name="up_to_date">The latest version is installed</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Tap to try again</string>
+    <string name="updated_to">Youtopia has been updated to %1$s</string>
+    <string name="tap_to_open">Tap to open it</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +58,12 @@ import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
+import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.playlists.VideoMenus
 import io.github.youtopia.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.youtopia.ui.subscriptions.SubscriptionsFeed
+import io.github.youtopia.ui.updates.UpdateSheet
+import io.github.youtopia.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.launch
 
 
@@ -93,6 +97,18 @@ fun HomeScreen(
     val downloaded by downloads.downloads.collectAsStateWithLifecycle()
     var managedId by rememberSaveable { mutableStateOf<String?>(null) }
     var isManaging by rememberSaveable { mutableStateOf(false) }
+
+    val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
+    val update by updates.state.collectAsStateWithLifecycle()
+    val isUpdateNew by updates.isNew.collectAsStateWithLifecycle()
+    var isUpdating by rememberSaveable { mutableStateOf(false) }
+    val isInFront = LocalIsInFront.current
+    LaunchedEffect(isUpdateNew, isInFront) {
+        if (isUpdateNew && isInFront) {
+            isUpdating = true
+            updates.setOffered()
+        }
+    }
 
     // Not to be loaded before they're needed.
     val channels =
@@ -184,6 +200,7 @@ fun HomeScreen(
                 onRemove = downloads::remove,
                 onDismiss = { isManaging = false },
             )
+            UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,9 @@ import io.github.youtopia.ui.links.LinksHelp
 import io.github.youtopia.ui.links.LinksRow
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
+import io.github.youtopia.ui.updates.UpdateSheet
+import io.github.youtopia.ui.updates.UpdatesViewModel
+import io.github.youtopia.ui.updates.VersionRow
 
 
 @Composable
@@ -76,6 +80,9 @@ fun AccountScreen(
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
+    val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
+    val update by updates.state.collectAsStateWithLifecycle()
+    var isUpdating by rememberSaveable { mutableStateOf(false) }
     /** Stays after the sheet is closed, for the sheet to show while it slides away. */
     var toRemove by remember { mutableStateOf<UserAccount?>(null) }
 
@@ -167,6 +174,8 @@ fun AccountScreen(
                     )
                 }
             }
+            SectionTitle(stringResource(R.string.about))
+            GlassSurface(Modifier.fillMaxWidth()) { VersionRow(update, updates::check, onUpdate = { isUpdating = true }) }
         }
         StatusBarBlur(Modifier.align(Alignment.TopCenter))
         GlassTopBar(
@@ -175,6 +184,7 @@ fun AccountScreen(
             navigation = { BackButton(onBack) },
         )
         GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
+        UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         GlassSheet(isRemoving, onDismiss = { isRemoving = false }) {
             toRemove?.let { account ->
                 RemoveAccount(
