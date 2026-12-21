@@ -2,6 +2,8 @@ package io.github.smarttubemobile
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.ui.AndroidComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,8 +18,11 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The speed a list goes on with after a swipe is then measured as in the system's own lists.
+        AndroidComposeUiFlags.isFrameworkVelocityTrackerEnabled = true
         // Otherwise an error the core doesn't handle on one of its threads takes the app down.
         RxHelper.setupGlobalErrorHandler()
         // Must come before any call to the core: gives it a context, its storage and the language.

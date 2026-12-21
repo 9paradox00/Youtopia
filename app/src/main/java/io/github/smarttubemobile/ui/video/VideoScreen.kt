@@ -90,6 +90,7 @@ import io.github.smarttubemobile.ui.common.BackButton
 import io.github.smarttubemobile.ui.common.RetryButton
 import io.github.smarttubemobile.ui.common.appViewModel
 import io.github.smarttubemobile.ui.common.message
+import io.github.smarttubemobile.ui.common.rememberSystemFling
 import io.github.smarttubemobile.ui.common.windowRoom
 import io.github.smarttubemobile.ui.glass.GlassScreen
 import io.github.smarttubemobile.ui.glass.GlassStyles
@@ -377,7 +378,7 @@ private fun Pane(content: @Composable ColumnScope.() -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberSystemFling())
                 .navigationBarsPadding()
                 .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
