@@ -14,9 +14,11 @@ import io.github.smarttubemobile.data.Video
  * What the screens, the notification and headphones control: [player] that can also go to the next and the previous
  * video. The player itself only ever has the current one. The others aren't in its playlist, or it'd go on to the next
  * by itself and ask YouTube for its streams in advance.
+ *
+ * @param resumeMs where to go on with a video, null to start from the beginning
  */
 @OptIn(UnstableApi::class)
-class QueuePlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
+class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : ForwardingSimpleBasePlayer(player) {
     private val queue = WatchQueue()
 
     /** See [WatchQueue.suggest]. */
@@ -49,7 +51,9 @@ class QueuePlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
             1 -> queue.open(VideoItems.video(mediaItems[0]))
             else -> queue.open(mediaItems.map(VideoItems::video), index)
         }
-        return super.handleSetMediaItems(listOfNotNull(mediaItems.getOrNull(index)), 0, startPositionMs)
+        val item = mediaItems.getOrNull(index)
+        val position = if (startPositionMs == C.TIME_UNSET && item != null) positionOf(VideoItems.video(item)) else startPositionMs
+        return super.handleSetMediaItems(listOfNotNull(item), 0, position)
     }
 
     override fun handleRemoveMediaItems(fromIndex: Int, toIndex: Int): ListenableFuture<*> {
@@ -59,12 +63,14 @@ class QueuePlayer(player: Player) : ForwardingSimpleBasePlayer(player) {
 
     private fun play(video: Video?): ListenableFuture<*> {
         if (video != null) {
-            player.setMediaItem(VideoItems.create(video), C.TIME_UNSET)
+            player.setMediaItem(VideoItems.create(video), positionOf(video))
             player.prepare()
             player.play()
         }
         return Futures.immediateVoidFuture()
     }
+
+    private fun positionOf(video: Video): Long = resumeMs(video) ?: C.TIME_UNSET
 
     private companion object {
         val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)

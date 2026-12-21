@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Video
+import io.github.smarttubemobile.data.laterPosition
 import io.github.smarttubemobile.ui.glass.GlassCardSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
 
@@ -116,7 +118,12 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
             video.isLive -> Badge(stringResource(R.string.live), LiveColor)
             video.badge != null -> Badge(video.badge, Color.Black.copy(alpha = 0.6f))
         }
-        if (video.progress != null) {
+        // Of all the cards only the one whose video goes on is drawn anew.
+        val positions = LocalWatchPositions.current
+        val watched by remember(video, positions) {
+            derivedStateOf { laterPosition(positions.value[video.id], video.watched)?.share?.takeIf { it > 0 } }
+        }
+        watched?.let { share ->
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -126,7 +133,7 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.4f)),
             ) {
-                Box(Modifier.fillMaxWidth(video.progress).height(4.dp).background(ProgressColor, CircleShape))
+                Box(Modifier.fillMaxWidth(share).height(4.dp).background(ProgressColor, CircleShape))
             }
         }
     }

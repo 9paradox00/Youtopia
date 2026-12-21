@@ -56,7 +56,7 @@ data class DownloadInfo(
 ) {
     constructor(video: Video, quality: Quality, details: VideoDetails?) : this(
         // How much of it has been watched will have changed by then.
-        video.copy(progress = null), quality.lines, quality.label,
+        video.copy(watched = null), quality.lines, quality.label,
         details?.description, details?.chapters.orEmpty(), details?.channel, details?.likes,
     )
 

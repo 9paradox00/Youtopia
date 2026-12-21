@@ -28,6 +28,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
     private var session: MediaSession? = null
     private lateinit var playback: VideoPlayback
+    private lateinit var tracker: WatchTracker
 
     override fun onCreate() {
         super.onCreate()
@@ -46,7 +47,8 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SEEK_MS)
             .build()
 
-        val queue = QueuePlayer(player)
+        val queue = QueuePlayer(player, app.history::resumeMs)
+        tracker = WatchTracker(player, scope, app.history::keep, app.history::tellYouTube).also(player::addListener)
         val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
             .setSessionActivity(openAppIntent())
@@ -64,6 +66,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        tracker.stopped()
         scope.cancel()
         session?.run {
             player.release()

@@ -59,6 +59,17 @@ class YouTubeRepository(
      */
     fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup()) }
 
+    /** What the account has watched, the last first. */
+    fun history(): Flow<List<FeedGroup>> = flow {
+        emit(listOfNotNull(content.historyObserve.awaitCore()?.toFeedGroup(title = null)))
+    }
+
+    /** Puts the video into the account's history, or changes how far it's been watched. */
+    suspend fun tellWatched(videoId: String, positionMs: Long) {
+        // For the core zero means watched to the end.
+        mediaItems.updateHistoryPositionObserve(videoId, maxOf(positionMs, 3000) / 1000f).awaitCore()
+    }
+
     fun search(query: String): Flow<List<FeedGroup>> = flow {
         val groups = content.getSearchObserve(query).awaitCore().orEmpty().filterNotNull()
         // The title of the first group only repeats the query.
@@ -205,8 +216,17 @@ class YouTubeRepository(
             badge = badgeText?.takeIf { it.isNotBlank() },
             isLive = isLive,
             isShorts = isShorts,
-            progress = percentWatched.takeIf { it > 0 }?.let { it.coerceAtMost(100) / 100f },
+            watched = toWatchPosition(),
         )
+    }
+
+    /** Of some feeds YouTube tells the second, of others just the percentage. */
+    private fun MediaItem.toWatchPosition(): WatchPosition? {
+        val durationMs = durationMs
+        if (percentWatched <= 0 || durationMs <= 0) return null
+        val positionMs = startTimeSeconds.takeIf { it > 0 && percentWatched < 100 }?.let { it * 1000L }
+            ?: (durationMs * percentWatched.coerceAtMost(100) / 100)
+        return WatchPosition(positionMs, durationMs, atMs = System.currentTimeMillis())
     }
 
     private companion object {

@@ -10,12 +10,14 @@ import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.smarttubemobile.data.AccountRepository
 import io.github.smarttubemobile.data.MarkRepository
 import io.github.smarttubemobile.data.StreamRepository
+import io.github.smarttubemobile.data.WatchHistory
 import io.github.smarttubemobile.data.YouTubeRepository
 import io.github.smarttubemobile.downloads.DownloadRepository
 import io.github.smarttubemobile.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 
 /** Everything that lives as long as the app, created on first use. */
 class AppContainer(val context: Context) {
@@ -37,4 +39,13 @@ class AppContainer(val context: Context) {
     }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
+    val history by lazy {
+        WatchHistory(
+            file = context.filesDir.resolve("positions.json"),
+            accounts = accounts.state,
+            isTold = settings.player.map { it.keepHistory },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            tell = youTube::tellWatched,
+        )
+    }
 }

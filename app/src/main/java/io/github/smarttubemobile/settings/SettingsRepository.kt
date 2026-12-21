@@ -26,6 +26,8 @@ data class PlayerSettings(
     val pictureInPicture: Boolean = true,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
     val askedForNotifications: Boolean = false,
+    /** Whether YouTube learns what's watched. */
+    val keepHistory: Boolean = true,
 )
 
 /** There must be one for the app: DataStore doesn't allow two on the same file. */
@@ -48,6 +50,7 @@ class SettingsRepository(context: Context) {
                 skipSponsors = it[SKIP_SPONSORS] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
+                keepHistory = it[KEEP_HISTORY] ?: true,
             )
         }
         .distinctUntilChanged()
@@ -72,6 +75,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setAskedForNotifications() = store.edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 
+    suspend fun setKeepHistory(keep: Boolean) = store.edit { it[KEEP_HISTORY] = keep }
+
     private companion object {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
@@ -79,5 +84,6 @@ class SettingsRepository(context: Context) {
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
+        val KEEP_HISTORY = booleanPreferencesKey("keep_history")
     }
 }

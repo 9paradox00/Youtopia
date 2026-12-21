@@ -15,8 +15,8 @@ data class Video(
     val badge: String? = null,
     val isLive: Boolean = false,
     val isShorts: Boolean = false,
-    /** How much of it has been watched, from 0 to 1, null if none. */
-    val progress: Float? = null,
+    /** Where it was left as YouTube tells, null if it hasn't been watched. See [WatchHistory] for the last word. */
+    val watched: WatchPosition? = null,
 )
 
 /**

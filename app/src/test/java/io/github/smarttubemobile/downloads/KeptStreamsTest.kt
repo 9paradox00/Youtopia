@@ -7,6 +7,7 @@ import androidx.media3.datasource.DataSpec
 import io.github.smarttubemobile.data.Chapter
 import io.github.smarttubemobile.data.Video
 import io.github.smarttubemobile.data.VideoDetails
+import io.github.smarttubemobile.data.WatchPosition
 import io.github.smarttubemobile.playback.Quality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -87,13 +88,13 @@ class KeptStreamsTest {
 
     @Test
     fun whatIsToldAboutVideoIsKept() {
-        val video = Video("id", "Название", badge = "1:00", progress = 0.5f)
+        val video = Video("id", "Название", badge = "1:00", watched = WatchPosition(1, 2, 3))
         val info = DownloadInfo(video, Quality(1080, 1920, 1080, 60), VideoDetails("text", listOf(Chapter("a", 1))))
         val read = DownloadInfo.from(info.toBytes())
 
         assertEquals(info, read)
         assertEquals("1080p60", read.quality)
-        assertNull(read.video.progress)
+        assertNull(read.video.watched)
         assertEquals("text", read.details.description)
     }
 
