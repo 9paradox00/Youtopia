@@ -2,6 +2,8 @@ package io.github.youtopia.playback
 
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
@@ -9,12 +11,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.openAppIntent
 import kotlinx.coroutines.MainScope
@@ -39,6 +43,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val app = appContainer
+        useOwnNotificationChannel()
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http) { item, video -> playback.onResolved(item, video) })
@@ -85,6 +90,28 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /**
+     * Media3's own channel is silent, and some phones, vivo's among them, hide silent notifications on the lock screen,
+     * and the controls with them. A channel's importance can't be raised once it's made, so it's another one, with no
+     * sound all the same.
+     */
+    private fun useOwnNotificationChannel() {
+        NotificationManagerCompat.from(this).run {
+            createNotificationChannel(
+                NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(getString(R.string.playback))
+                    .setSound(null, null)
+                    .setVibrationEnabled(false)
+                    .setShowBadge(false)
+                    .build(),
+            )
+            deleteNotificationChannel(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+        }
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).setChannelId(CHANNEL).setChannelName(R.string.playback).build(),
+        )
+    }
 
     override fun onDestroy() {
         tracker.stopped()
@@ -138,5 +165,6 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val SEEK_MS = 10_000L
+        const val CHANNEL = "playback"
     }
 }
