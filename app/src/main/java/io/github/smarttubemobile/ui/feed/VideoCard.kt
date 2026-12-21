@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.smarttubemobile.R
 import io.github.smarttubemobile.data.Video
-import io.github.smarttubemobile.ui.glass.GlassButtonSurface
+import io.github.smarttubemobile.ui.glass.GlassCardSurface
 import io.github.smarttubemobile.ui.glass.smoothShape
 
 private val CardShape = smoothShape(28.dp)
@@ -38,11 +38,10 @@ private val ThumbnailShape = smoothShape(20.dp)
  */
 @Composable
 fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isInRow: Boolean = false) {
-    GlassButtonSurface(
+    GlassCardSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) 6.dp else 12.dp, vertical = 6.dp),
         shape = CardShape,
-        contentAlignment = Alignment.TopStart,
     ) {
         Column(Modifier.padding(8.dp)) {
             Thumbnail(video, Modifier.fillMaxWidth().aspectRatio(16f / 9))
@@ -71,11 +70,10 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, 
 
 @Composable
 fun ShortsCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    GlassButtonSurface(
+    GlassCardSurface(
         onClick = onClick,
         modifier = modifier.width(148.dp),
         shape = smoothShape(24.dp),
-        contentAlignment = Alignment.TopStart,
     ) {
         Column(Modifier.padding(6.dp)) {
             Thumbnail(video, Modifier.fillMaxWidth().aspectRatio(9f / 16), shape = smoothShape(18.dp))

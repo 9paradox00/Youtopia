@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -215,6 +219,54 @@ fun GlassButtonSurface(
         content = content,
     )
 }
+
+/**
+ * What looks like [GlassButtonSurface] over the screen's background, for the many cards of a scrolling list. The
+ * background is too soft for refraction to show, while real glass is rendered anew for every card in every frame.
+ */
+@Composable
+fun GlassCardSurface(
+    onClick: () -> Unit,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val isPlain = LocalPlainPanels.current
+    val isPressed by interactions.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        targetValue = if (isPressed && !isPlain) 0.96f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "press",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .then(if (isPlain) Modifier.plainPanel(shape, overPicture = false) else Modifier.frostedPanel(shape))
+            .clip(shape)
+            .clickable(interactions, if (isPlain) LocalIndication.current else null, role = Role.Button, onClick = onClick),
+        content = content,
+    )
+}
+
+/** The colours that [GlassStyles.Regular] has over the background, with light on its rim. */
+@Composable
+private fun Modifier.frostedPanel(shape: Shape): Modifier {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDark) {
+        background(DarkFrost, shape).border(1.dp, DarkRim, shape)
+    } else {
+        background(LightFrost, shape).border(1.dp, LightRim, shape)
+    }
+}
+
+private val DarkFrost = Color(0x80525256)
+private val DarkRim = Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x14FFFFFF), Color(0x24FFFFFF)))
+private val LightFrost = Color(0x99FFFFFF)
+private val LightRim = Brush.verticalGradient(listOf(Color(0x33000020), Color(0x22000020), Color(0x3D000020)))
 
 /** A round glass button with an icon: 48 dp, as a finger needs. */
 @Composable
