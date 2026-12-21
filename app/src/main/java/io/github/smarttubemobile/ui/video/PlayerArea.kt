@@ -172,7 +172,7 @@ fun PlayerOverlay(
         onMinimize = onMinimize,
         onRelated = onRelated,
     )
-    val edge = with(LocalDensity.current) { if (isFullscreen) 24.dp.toPx() else 0f }
+    val edge = with(LocalDensity.current) { if (isFullscreen) 30.dp.toPx() else 0f }
     BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
         val sizes = remember(maxHeight) { ControlSizes(maxHeight) }
         if (player == null || state == null) {
@@ -285,8 +285,8 @@ private fun rememberGestures(
         }
 
         override fun onDragEnd(velocity: Float) = with(density) {
-            val far = 56.dp.toPx()
-            val fast = 700.dp.toPx()
+            val far = 70.dp.toPx()
+            val fast = 875.dp.toPx()
             val pull = place.pull
             when {
                 isFullscreen -> {

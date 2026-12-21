@@ -505,7 +505,7 @@ private fun VideoLayout(
     }
 }
 
-private val MaxPaneWidth = 840.dp
+private val MaxPaneWidth = 1050.dp
 
 /** Shows what has been skipped, with a way back to it. */
 @Composable

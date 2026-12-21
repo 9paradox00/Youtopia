@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.smarttubemobile.ui.common.Scaled
 import io.github.smarttubemobile.ui.navigation.AppNavigation
 import io.github.smarttubemobile.ui.theme.AppTheme
 import kotlinx.coroutines.launch
@@ -22,8 +23,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
             AppTheme(reduceTransparency) {
-                AppNavigation()
+                Scaled(APP_SCALE) { AppNavigation() }
             }
         }
     }
 }
+
+/** Denser than Material has it, to show more at once. */
+private const val APP_SCALE = 0.8f

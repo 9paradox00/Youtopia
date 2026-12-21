@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.lerp
  */
 @Immutable
 class ControlSizes(playerHeight: Dp) {
-    private val part = ((playerHeight - 200.dp) / 160.dp).coerceIn(0f, 1f)
+    private val part = ((playerHeight - 250.dp) / 200.dp).coerceIn(0f, 1f)
 
     val play = lerp(50.dp, 68.dp, part)
     val anotherVideo = lerp(38.dp, 50.dp, part)

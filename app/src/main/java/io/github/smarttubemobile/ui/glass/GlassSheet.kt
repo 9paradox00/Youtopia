@@ -174,6 +174,6 @@ fun Modifier.dragDown(drag: SheetDrag): Modifier = graphicsLayer { translationY 
 @Composable
 fun rememberSheetDrag(onDismiss: () -> Unit): SheetDrag {
     val dismiss = rememberUpdatedState(onDismiss)
-    val closeDistance = with(LocalDensity.current) { 96.dp.toPx() }
+    val closeDistance = with(LocalDensity.current) { 120.dp.toPx() }
     return remember(closeDistance) { SheetDrag(closeDistance, dismiss) }
 }
