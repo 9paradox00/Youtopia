@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -54,6 +55,7 @@ import io.github.youtopia.ui.common.BackButton
 import io.github.youtopia.ui.common.CenteredMessage
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.SubscribeButton
+import io.github.youtopia.ui.common.UnsubscribeQuestion
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.Feed
@@ -106,6 +108,7 @@ fun ChannelScreen(
     val tabs = rememberLazyListState()
     val bar = rememberHidingBarState()
     val snackbar = remember { SnackbarHostState() }
+    var isUnsubscribing by rememberSaveable { mutableStateOf(false) }
     MarkMessages(snackbar, viewModel.problems, isEnabled = isInFront, onSignIn)
 
     GlassScreen {
@@ -120,7 +123,7 @@ fun ChannelScreen(
                     contentPadding = glassBarsPadding(),
                     hasShortsInGrid = true,
                     header = {
-                        ChannelHeader(channel, isSubscribed, viewModel::setSubscribed)
+                        ChannelHeader(channel, isSubscribed, onSubscribe = { if (it) viewModel.setSubscribed(true) else isUnsubscribing = true })
                         if (state.sections.size > 1) Tabs(state.sections, selected, tabs, onClick = { selected = it })
                         if (isSorted) Orders(state.orders, order, onClick = { order = it })
                     },
@@ -137,6 +140,11 @@ fun ChannelScreen(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp),
             ) { GlassSnackbar(it) }
         }
+        UnsubscribeQuestion(
+            isUnsubscribing, channel.name,
+            onConfirm = { viewModel.setSubscribed(false) },
+            onDismiss = { isUnsubscribing = false },
+        )
     }
 }
 
@@ -153,7 +161,7 @@ private fun ChannelHeader(channel: Channel, isSubscribed: Boolean, onSubscribe: 
             channel.subscribers?.let {
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
-            SubscribeButton(channel.name, isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
+            SubscribeButton(isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
         }
     }
 }

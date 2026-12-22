@@ -86,7 +86,7 @@ fun BoxScope.GlassSheet(
 
     AnimatedVisibility(
         visible = visible,
-        modifier = modifier.align(Alignment.BottomCenter),
+        modifier = modifier.align(Alignment.BottomCenter).takesBottom(visible),
         // It rises by itself below, the way the finger moves it.
         enter = EnterTransition.None,
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },

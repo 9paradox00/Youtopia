@@ -2,7 +2,6 @@ package io.github.youtopia
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -69,7 +68,7 @@ class MainActivity : ComponentActivity() {
             else -> return
         }
         val found = YouTubeLink.find(text.orEmpty())
-        if (found != null) link = found else Toast.makeText(this, R.string.link_not_supported, Toast.LENGTH_LONG).show()
+        if (found != null) link = found else appContainer.notices.tell(R.string.link_not_supported)
     }
 }
 

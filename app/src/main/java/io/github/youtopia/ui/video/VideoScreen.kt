@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,6 +98,7 @@ import io.github.youtopia.playback.closestTo
 import io.github.youtopia.playback.setVideoHidden
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
+import io.github.youtopia.ui.common.UnsubscribeQuestion
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.rememberIsTouchExplored
 import io.github.youtopia.ui.common.windowRoom
@@ -104,6 +106,7 @@ import io.github.youtopia.ui.downloads.DownloadSheets
 import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSnackbar
+import io.github.youtopia.ui.glass.TakenBottom
 import io.github.youtopia.ui.glass.sideInsets
 import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.navigation.close
@@ -118,12 +121,14 @@ import kotlinx.coroutines.flow.Flow
  * The open video: on a screen of its own over the others, or minimized to a small window that floats over them. The
  * same picture goes from one to the other.
  *
+ * @param takenBottom what the small window makes way for
  * @param onCovering whether nothing can be seen of the screens under it
  */
 @Composable
 fun VideoScreen(
     video: Video,
     viewModel: VideoViewModel,
+    takenBottom: TakenBottom,
     onVideoClick: (Video) -> Unit,
     onChannelClick: (channel: Channel, videoId: String) -> Unit,
     onLink: (YouTubeLink) -> Unit,
@@ -149,6 +154,7 @@ fun VideoScreen(
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     val isSoundOnly = settings.soundOnly || video.isSoundOnly
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
+    var isUnsubscribing by rememberSaveable(video.id) { mutableStateOf(false) }
     val copies by viewModel.copies.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
@@ -180,7 +186,7 @@ fun VideoScreen(
     val snackbar = remember { SnackbarHostState() }
 
     SideEffect { place.fillsWindow = fillsWindow }
-    FitMiniWindow(place.mini)
+    FitMiniWindow(place.mini, takenBottom)
     LaunchedEffect(isMinimized) {
         place.settle(isMinimized)
         if (!isMinimized) areControlsVisible = true
@@ -221,12 +227,13 @@ fun VideoScreen(
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
+            isUnsubscribing = false
             menus.close()
         }
     }
     // Each sheet over the video belongs here: Back closes it first, and the controls and the next video wait for it.
     val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen ||
-        isDownloadOpen || menus.isOpen
+        isDownloadOpen || isUnsubscribing || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
         (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isDescriptionShown || isPlaylistShown || isQueueShown))
@@ -277,7 +284,7 @@ fun VideoScreen(
                         marks = marks,
                         onDescription = { isDescriptionOpen = true },
                         onChannelClick = { onChannelClick(it, video.id) },
-                        onSubscribe = viewModel::setSubscribed,
+                        onSubscribe = { if (it) viewModel.setSubscribed(true) else isUnsubscribing = true },
                         onLike = viewModel::setLiked,
                         download = copies.shown,
                         onDownload = {
@@ -482,6 +489,11 @@ fun VideoScreen(
                 onDismiss = { isSleepOpen = false },
             )
             DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
+            UnsubscribeQuestion(
+                isUnsubscribing, details?.channel?.name.orEmpty(),
+                onConfirm = { viewModel.setSubscribed(false) },
+                onDismiss = { isUnsubscribing = false },
+            )
             RelatedVideosSheet(
                 visible = areRelatedOpen && !isInPictureInPicture,
                 videos = details?.related.orEmpty(),
@@ -519,7 +531,7 @@ fun Modifier.blockTouches() = pointerInput(Unit) {
 
 /** Tells the small window where it may rest: beside the system bars and the floating bars of any screen. */
 @Composable
-private fun FitMiniWindow(window: MiniWindow) {
+private fun FitMiniWindow(window: MiniWindow, takenBottom: TakenBottom) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val size = LocalWindowInfo.current.containerSize.toSize()
@@ -529,11 +541,14 @@ private fun FitMiniWindow(window: MiniWindow) {
     // The keyboard as well: one may search with a video in the corner.
     val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding() +
         if (room.isWide) 16.dp else 92.dp
+    val taken by animateIntAsState(takenBottom.height, MaterialTheme.motionScheme.defaultSpatialSpec())
     val left = sides.calculateLeftPadding(direction) + if (room.isWide) 104.dp else 12.dp
     val right = sides.calculateRightPadding(direction) + 12.dp
     with(density) {
-        val free = Rect(left.toPx(), top.toPx(), size.width - right.toPx(), size.height - bottom.toPx())
         val small = (minOf(size.width, size.height) * 0.52f).coerceIn(180.dp.toPx(), 300.dp.toPx())
+        // Over a tall sheet there may be no room for it: it stays at the top then.
+        val lowest = maxOf(size.height - maxOf(bottom.toPx(), taken + 8.dp.toPx()), top.toPx() + small * 9 / 16)
+        val free = Rect(left.toPx(), top.toPx(), size.width - right.toPx(), lowest)
         val large = minOf(free.width, free.height * 16 / 9, 480.dp.toPx())
         SideEffect { window.fit(size, free, small, large, MiniEdge.toPx()) }
     }

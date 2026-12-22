@@ -3,7 +3,6 @@ package io.github.youtopia.ui.account
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,15 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,6 +51,7 @@ import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.GlassTopBar
+import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
@@ -212,18 +209,14 @@ fun AccountScreen(
         GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
         SkipSheet(isChoosingSkip, skipped, viewModel::setSkip, onDismiss = { isChoosingSkip = false })
         UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
-        GlassSheet(isRemoving, onDismiss = { isRemoving = false }) {
-            toRemove?.let { account ->
-                RemoveAccount(
-                    account = account,
-                    onRemove = {
-                        viewModel.remove(account)
-                        isRemoving = false
-                    },
-                    onCancel = { isRemoving = false },
-                )
-            }
-        }
+        QuestionSheet(
+            visible = isRemoving,
+            question = stringResource(R.string.remove_account_title, toRemove?.name.orEmpty()),
+            confirm = stringResource(R.string.remove),
+            onConfirm = { toRemove?.let(viewModel::remove) },
+            onDismiss = { isRemoving = false },
+            text = stringResource(R.string.remove_account_text),
+        )
     }
 }
 
@@ -261,27 +254,6 @@ private fun GuestRow(isSelected: Boolean, onSelect: () -> Unit) {
         } else null,
         colors = onGlass(),
     )
-}
-
-@Composable
-private fun RemoveAccount(account: UserAccount, onRemove: () -> Unit, onCancel: () -> Unit) {
-    Column(
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.remove_account_title, account.name), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.remove_account_text), style = MaterialTheme.typography.bodyLarge)
-        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onCancel.felt()) { Text(stringResource(R.string.cancel)) }
-            Button(
-                onClick = onRemove.felt(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text(stringResource(R.string.remove)) }
-        }
-    }
 }
 
 private val HomeCardLabels = listOf(R.string.home_cards_large, R.string.home_cards_medium, R.string.home_cards_small)

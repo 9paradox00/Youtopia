@@ -1,7 +1,6 @@
 package io.github.youtopia
 
 import android.content.Context
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
@@ -27,6 +26,7 @@ import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.FileExports
 import io.github.youtopia.settings.SettingsRepository
+import io.github.youtopia.ui.common.Notices
 import io.github.youtopia.updates.ReleaseSource
 import io.github.youtopia.updates.UpdateInstaller
 import io.github.youtopia.updates.UpdateRepository
@@ -74,10 +74,12 @@ class AppContainer(val context: Context) {
     val downloads by lazy {
         DownloadRepository(context, database, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
+    /** For what there's to say whatever screen is open. */
+    val notices = Notices(context)
     val exports by lazy {
         FileExports(context, downloads, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
             val text = if (it is ExportState.Done) context.getString(R.string.file_saved, it.folder) else context.getString(R.string.file_not_saved)
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            notices.tell(text)
         }
     }
     val accounts by lazy { AccountRepository(core.signInService, scope) }

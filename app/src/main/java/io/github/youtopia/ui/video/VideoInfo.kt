@@ -212,7 +212,7 @@ fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onS
                 }
             }
         }
-        SubscribeButton(channel.name, isSubscribed, onSubscribe)
+        SubscribeButton(isSubscribed, onSubscribe)
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +23,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
@@ -29,8 +31,11 @@ import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.ui.account.AccountScreen
 import io.github.youtopia.ui.account.SignInScreen
 import io.github.youtopia.ui.channel.ChannelScreen
+import io.github.youtopia.ui.common.NoticesHost
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.feed.FeedPager
+import io.github.youtopia.ui.glass.LocalTakenBottom
+import io.github.youtopia.ui.glass.TakenBottom
 import io.github.youtopia.ui.history.HistoryScreen
 import io.github.youtopia.ui.home.HomeScreen
 import io.github.youtopia.ui.links.LinkScreen
@@ -146,9 +151,10 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         }
     }
 
+    val takenBottom = remember { TakenBottom() }
     Box {
         val isInFront = openedVideo == null || isMinimized
-        CompositionLocalProvider(LocalIsInFront provides isInFront, LocalEnqueue provides videos::enqueue) {
+        CompositionLocalProvider(LocalIsInFront provides isInFront, LocalEnqueue provides videos::enqueue, LocalTakenBottom provides takenBottom) {
             Screens(
                 backStack, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
                 if (isCovered) Modifier.unseen() else Modifier,
@@ -157,11 +163,12 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         openedVideo?.let {
             when (val list = shorts) {
                 null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue) {
-                    VideoScreen(it, videos, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                    VideoScreen(it, videos, takenBottom, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
                 }
                 else -> if (!isMinimized) ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
             }
         }
+        CompositionLocalProvider(LocalTakenBottom provides takenBottom) { NoticesHost(LocalContext.current.appContainer.notices) }
     }
 }
 

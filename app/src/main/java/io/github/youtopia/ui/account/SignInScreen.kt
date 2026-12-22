@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.ui.common.BackButton
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.common.message
@@ -157,6 +157,6 @@ private fun openActivationPage(context: Context) {
     try {
         tab.launchUrl(context, ACTIVATION_URL.toUri())
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+        context.appContainer.notices.tell(R.string.no_browser)
     }
 }

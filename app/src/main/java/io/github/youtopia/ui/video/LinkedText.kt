@@ -16,6 +16,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.core.net.toUri
+import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.TextLink
 import io.github.youtopia.data.YouTubeLink
 
@@ -65,6 +67,6 @@ private fun Context.browse(address: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, address.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
     } catch (_: ActivityNotFoundException) {
-        // There's no browser on the phone.
+        appContainer.notices.tell(R.string.nothing_opens_link)
     }
 }

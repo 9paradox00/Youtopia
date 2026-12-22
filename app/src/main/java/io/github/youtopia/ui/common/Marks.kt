@@ -1,22 +1,19 @@
 package io.github.youtopia.ui.common
 
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,22 +24,23 @@ import io.github.youtopia.R
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.touch.Touch
-import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
-/** Colourful as long as there's something to do, and then only an outline. */
+/**
+ * Colourful as long as there's something to do, and then only an outline.
+ *
+ * @param onChange to be asked about first if it's false, see [UnsubscribeQuestion]
+ */
 @Composable
-fun SubscribeButton(channelName: String, isSubscribed: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SubscribeButton(isSubscribed: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    var isAsking by rememberSaveable { mutableStateOf(false) }
-    if (isAsking) UnsubscribeDialog(channelName, onConfirm = { onChange(false) }, onDismiss = { isAsking = false })
     GlassPill(
-        { if (isSubscribed) isAsking = true else onChange(true) },
+        { onChange(!isSubscribed) },
         modifier,
         color = if (isSubscribed) null else colors.primary,
         look = if (isSubscribed) PillLook.Outline else PillLook.Flat,
@@ -61,20 +59,12 @@ fun SubscribeButton(channelName: String, isSubscribed: Boolean, onChange: (Boole
 
 /** One tap by mistake shouldn't cost a subscription. */
 @Composable
-private fun UnsubscribeDialog(channelName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
-    confirmButton = {
-        TextButton(
-            {
-                onConfirm()
-                onDismiss()
-            }.felt(Touch.Off),
-        ) { Text(stringResource(R.string.unsubscribe), color = MaterialTheme.colorScheme.error) }
-    },
-    dismissButton = { TextButton(onDismiss.felt()) { Text(stringResource(R.string.cancel)) } },
-    text = { Text(stringResource(R.string.unsubscribe_question, channelName), style = MaterialTheme.typography.titleMedium) },
-    shape = smoothShape(32.dp),
-    textContentColor = MaterialTheme.colorScheme.onSurface,
+fun BoxScope.UnsubscribeQuestion(visible: Boolean, channelName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = QuestionSheet(
+    visible = visible,
+    question = stringResource(R.string.unsubscribe_question, channelName),
+    confirm = stringResource(R.string.unsubscribe),
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
 )
 
 /** Tells why a like or a subscription hasn't been left. */

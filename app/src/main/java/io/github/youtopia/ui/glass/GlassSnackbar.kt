@@ -19,7 +19,7 @@ import io.github.youtopia.ui.touch.felt
 @Composable
 fun GlassSnackbar(data: SnackbarData) {
     GlassSurface(
-        Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        Modifier.takesBottom().padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
         shape = CircleShape,
         style = denseGlass(),
     ) {

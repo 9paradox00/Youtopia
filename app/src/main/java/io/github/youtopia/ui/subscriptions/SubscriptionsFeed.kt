@@ -1,6 +1,5 @@
 package io.github.youtopia.ui.subscriptions
 
-import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.Channel
 import io.github.youtopia.data.SubscribedChannel
 import io.github.youtopia.data.Video
@@ -105,7 +105,7 @@ fun SubscriptionsFeed(
     LaunchedEffect(channels) {
         channels.found.collect {
             if (it != null) openChannel(it.first, it.second)
-            else Toast.makeText(context, R.string.channel_not_found, Toast.LENGTH_LONG).show()
+            else context.appContainer.notices.tell(R.string.channel_not_found)
         }
     }
 

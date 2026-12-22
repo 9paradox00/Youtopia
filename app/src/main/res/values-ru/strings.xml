@@ -265,4 +265,5 @@
     <string name="lock_screen_player_notifications_off">Выключен: приложению запрещены уведомления. Нажмите, чтобы разрешить</string>
     <string name="lock_screen_player_hidden">Скрыт: уведомления на экране блокировки выключены. Нажмите, чтобы включить</string>
     <string name="pause_on_leave_hint">Видео останавливается, когда вы выходите из приложения или выключаете экран. Маленькое окно продолжает играть</string>
+    <string name="nothing_opens_link">На телефоне нечем открыть эту ссылку</string>
 </resources>
