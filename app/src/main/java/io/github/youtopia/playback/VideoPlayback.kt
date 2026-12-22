@@ -273,7 +273,7 @@ class VideoPlayback(
             } catch (e: Exception) {
                 Log.w(TAG, "No SponsorBlock segments: ${e.safeDescription}")
                 // A downloaded video has its own, any other plays without them.
-                downloads.streams(id)?.segments ?: return@launch
+                player.currentMediaItem?.let { downloads.streams(VideoItems.video(it)) }?.segments ?: return@launch
             }
             Log.d(TAG, "Segments marked: ${segments.size}")
             marked = segments

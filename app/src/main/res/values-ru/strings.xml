@@ -103,18 +103,28 @@
     <string name="share">Поделиться</string>
     <string name="subscribe">Подписаться</string>
     <string name="subscribed">Вы подписаны</string>
+    <string name="unsubscribe">Отписаться</string>
+    <string name="unsubscribe_question">Хотите отписаться от канала «%1$s»?</string>
+    <string name="description">Описание</string>
     <string name="open_channel">Открыть канал</string>
     <string name="videos">Видео</string>
     <string name="channel_empty">На этом канале нет видео.</string>
     <string name="mark_needs_account">Для этого нужен аккаунт</string>
-    <string name="unsubscribe">Отписаться</string>
-    <string name="unsubscribe_question">Хотите отписаться от канала «%1$s»?</string>
-    <string name="description">Описание</string>
     <string name="mark_not_saved">YouTube не сохранил изменение. Попробуйте ещё раз</string>
     <string name="downloads">Загрузки</string>
     <string name="download">Скачать</string>
     <string name="downloaded">Скачано</string>
-    <string name="download_title">Скачать видео</string>
+    <string name="download_title">Скачать</string>
+    <string name="download_video">Видео (MP4)</string>
+    <string name="download_sound">Аудио (M4A)</string>
+    <string name="only_sound">Только звук</string>
+    <string name="sounds">Аудио</string>
+    <string name="no_sounds_hint">Аудио пока нет. Нажмите «Скачать» под видео и выберите «Только звук».</string>
+    <string name="no_videos_hint">Видео пока нет. Нажмите «Скачать» под видео и выберите качество.</string>
+    <string name="save_file">Сохранить файлом</string>
+    <string name="saving_file">Файл сохраняется…</string>
+    <string name="file_saved">Файл в папке %1$s</string>
+    <string name="file_not_saved">Не удалось сохранить файл.</string>
     <string name="free_space">Свободно: %1$s</string>
     <string name="cannot_download">Это видео нельзя скачать.</string>
     <string name="cancel_download">Отменить загрузку</string>
@@ -126,7 +136,7 @@
     <string name="download_interrupted">Связь прервалась.</string>
     <string name="download_failed_short">Ошибка</string>
     <string name="no_downloads">Загрузок пока нет</string>
-    <string name="no_downloads_hint">Нажмите «Скачать» под видео, и его можно будет смотреть здесь без интернета.</string>
+    <string name="no_downloads_hint">Нажмите «Скачать» под видео, и его можно будет смотреть или слушать здесь без интернета.</string>
     <string name="more_actions">Другие действия</string>
     <string name="history">История</string>
     <string name="open_history">Что вы смотрели</string>
@@ -179,7 +189,7 @@
 
     <string name="not_interested">Не интересует</string>
     <string name="dismissed">Видео скрыто, похожих станет меньше</string>
-    <string name="download_started">Скачивается, видео появится в «Загрузках»</string>
+    <string name="download_started">Скачивается, появится в «Загрузках»</string>
     <string name="download_with_status">Загрузка: %1$s</string>
 
     <string name="all_subscriptions">Все подписки</string>
@@ -251,6 +261,6 @@
     <string name="lock_screen_player_notifications_off">Выключен: приложению запрещены уведомления. Нажмите, чтобы разрешить</string>
     <string name="lock_screen_player_hidden">Скрыт: уведомления на экране блокировки выключены. Нажмите, чтобы включить</string>
     <string name="pause_on_leave_hint">Видео останавливается, когда вы выходите из приложения или выключаете экран. Маленькое окно продолжает играть</string>
-</resources>
     <string name="turns_with_phone">Поворачивать видео вместе с телефоном</string>
     <string name="turns_with_phone_hint">Даже если автоповорот в системе выключен</string>
+</resources>

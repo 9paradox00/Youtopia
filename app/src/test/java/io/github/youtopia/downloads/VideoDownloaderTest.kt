@@ -54,7 +54,7 @@ class VideoDownloaderTest {
     private fun bytes(count: Int) = ByteArray(count) { (it % 100).toByte() }
 
     private fun downloader(lines: Int = 1080, segments: () -> List<SkipSegment> = { emptyList() }) = VideoDownloader(
-        "id", DownloadInfo(Video("id", "Title", thumbnailUrl = COVER), Quality(lines, 1920, 1080, 30), null),
+        DownloadInfo(Video("id", "Title", thumbnailUrl = COVER), Quality(lines, 1920, 1080, 30), null),
         files, http, core.streams, { segments() }, { 0 },
     )
 
@@ -89,6 +89,24 @@ class VideoDownloaderTest {
         downloader(lines = 720).download(null)
         assertArrayEquals(bytes(1_500), read(SMALL_PICTURE))
         assertEquals(0, read(PICTURE).size)
+    }
+
+    @Test
+    fun soundAloneGoesWithoutThePicture() {
+        val info = DownloadInfo(Video("id", "Title", thumbnailUrl = COVER), null, null)
+        VideoDownloader(info, files, http, core.streams, { emptyList() }, { 0 }).download(null)
+        assertEquals(0, files.keys("id").size)
+        assertEquals(1, files.keys("id.sound").size)
+        assertTrue(files.thumbnail("id.sound").exists())
+        assertEquals(listOf("251"), files.readStreams("id.sound").dashManifest()!!.getPeriod(0).adaptationSets.flatMap { it.representations }.map { it.format.id })
+    }
+
+    @Test
+    fun coverIsTakenFromTheOtherCopy() {
+        val cover = folder.newFile().apply { writeBytes(bytes(70)) }
+        val info = DownloadInfo(Video("id", "Title", thumbnailUrl = cover.toUri().toString()), null, null)
+        VideoDownloader(info, files, http, core.streams, { emptyList() }, { 0 }).download(null)
+        assertArrayEquals(bytes(70), files.thumbnail("id.sound").readBytes())
     }
 
     @Test

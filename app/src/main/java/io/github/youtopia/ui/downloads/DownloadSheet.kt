@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,13 +29,19 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.AppError
 import io.github.youtopia.downloads.DownloadOption
 import io.github.youtopia.downloads.DownloadOptions
 import io.github.youtopia.downloads.DownloadState
+import io.github.youtopia.downloads.ExportState
+import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
@@ -52,11 +59,11 @@ sealed interface OptionsState {
     class Failed(val error: AppError) : OptionsState
 }
 
-/** What a video can be downloaded in, or what to do with it if it's downloaded already. */
+/** What a video can be downloaded in, with the picture and without, or what to do with what's downloaded already. */
 @Composable
 fun BoxScope.DownloadSheets(
     isOpen: Boolean,
-    download: VideoDownload?,
+    copies: KeptCopies,
     options: OptionsState,
     onSelect: (DownloadOption) -> Unit,
     onReload: () -> Unit,
@@ -64,30 +71,60 @@ fun BoxScope.DownloadSheets(
     onRemove: (VideoDownload) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Which one it is, is up to when it was opened: it shouldn't turn into the other.
-    val hasDownload = remember(isOpen) { download != null }
-    DownloadOptionsSheet(
-        visible = isOpen && !hasDownload,
-        state = options,
-        onSelect = {
-            onSelect(it)
-            onDismiss()
-        },
-        onRetry = onReload,
-        onDismiss = onDismiss,
-    )
-    DownloadedSheet(isOpen && hasDownload && download != null, download, onRetry, onRemove, onDismiss)
+    // What's there is up to when it was opened: one shouldn't turn into the other.
+    val had = remember(isOpen) { copies }
+    val select = { option: DownloadOption ->
+        onSelect(option)
+        onDismiss()
+    }
+    val free = (options as? OptionsState.Ready)?.options?.freeBytes ?: 0
+    DownloadSheet(isOpen, stringResource(R.string.download_title), onDismiss) {
+        if (had.video != null) {
+            Kind(stringResource(R.string.download_video))
+            copies.video?.let { DownloadActions(it, onRetry, onRemove, onDismiss) }
+        }
+        if (had.sound != null) {
+            Kind(stringResource(R.string.download_sound))
+            copies.sound?.let { DownloadActions(it, onRetry, onRemove, onDismiss) }
+        }
+        if (!had.areAll) Options(options, onReload) { ready ->
+            if (had.video == null && ready.pictures.isNotEmpty()) {
+                Kind(stringResource(R.string.download_video))
+                OptionRows(ready.pictures, free, select)
+            }
+            if (had.sound == null && ready.sound != null) {
+                Kind(stringResource(R.string.download_sound))
+                OptionRows(listOf(ready.sound), free, select)
+            }
+            Text(
+                stringResource(R.string.free_space, sizeText(free)),
+                Modifier.padding(horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
 }
 
-/** To download a video: asks for the quality. */
 @Composable
-private fun BoxScope.DownloadOptionsSheet(
-    visible: Boolean,
-    state: OptionsState,
-    onSelect: (DownloadOption) -> Unit,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
-) = DownloadSheet(visible, stringResource(R.string.download_title), onDismiss) {
+private fun Kind(text: String) = Text(
+    text,
+    Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp).semantics { heading() },
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    style = MaterialTheme.typography.titleSmall,
+)
+
+@Composable
+private fun OptionRows(options: List<DownloadOption>, free: Long, onSelect: (DownloadOption) -> Unit) = GlassGroup {
+    options.forEachIndexed { index, option ->
+        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        OptionRow(option, isEnabled = (option.bytes ?: 0) + SPARE_BYTES < free) { onSelect(option) }
+    }
+}
+
+/** Until they're known, says so. */
+@Composable
+private fun Options(state: OptionsState, onRetry: () -> Unit, content: @Composable (DownloadOptions) -> Unit) {
     when (state) {
         OptionsState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
         is OptionsState.Failed -> Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -100,21 +137,7 @@ private fun BoxScope.DownloadOptionsSheet(
             )
             RetryButton(onRetry)
         }
-        is OptionsState.Ready -> {
-            val free = state.options.freeBytes
-            GlassGroup {
-                state.options.options.forEachIndexed { index, option ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    OptionRow(option, isEnabled = (option.bytes ?: 0) + SPARE_BYTES < free) { onSelect(option) }
-                }
-            }
-            Text(
-                stringResource(R.string.free_space, sizeText(free)),
-                Modifier.padding(horizontal = 12.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        is OptionsState.Ready -> content(state.options)
     }
 }
 
@@ -130,7 +153,7 @@ private fun OptionRow(option: DownloadOption, isEnabled: Boolean, onClick: () ->
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(option.quality.label, style = MaterialTheme.typography.titleMedium)
+        Text(option.quality?.label ?: stringResource(R.string.only_sound), style = MaterialTheme.typography.titleMedium)
         option.bytes?.let {
             Text(sizeText(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         }
@@ -146,15 +169,36 @@ fun BoxScope.DownloadedSheet(
     onRemove: (VideoDownload) -> Unit,
     onDismiss: () -> Unit,
 ) = DownloadSheet(visible, download?.video?.title.orEmpty(), onDismiss) {
-    if (download == null) return@DownloadSheet
+    if (download != null) DownloadActions(download, onRetry, onRemove, onDismiss)
+}
+
+@Composable
+private fun DownloadActions(
+    download: VideoDownload,
+    onRetry: (VideoDownload) -> Unit,
+    onRemove: (VideoDownload) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val exports = LocalContext.current.appContainer.exports
+    val export = exports.states.collectAsStateWithLifecycle().value[download.info.id]
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(download.statusText(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         (download.state as? DownloadState.Running)?.let {
             LinearProgressIndicator(progress = { it.progress }, Modifier.fillMaxWidth())
         }
-        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (export) {
+            is ExportState.Running -> {
+                Text(stringResource(R.string.saving_file), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { export.progress }, Modifier.fillMaxWidth())
+            }
+            is ExportState.Done -> Text(stringResource(R.string.file_saved, export.folder), style = MaterialTheme.typography.bodyMedium)
+            ExportState.Failed -> Text(stringResource(R.string.file_not_saved), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            null -> Unit
+        }
+        FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             val isGoing = download.state is DownloadState.Running || download.state is DownloadState.Waiting
-            TextButton(
+            // It's being read.
+            if (export !is ExportState.Running) TextButton(
                 onClick = {
                     onRemove(download)
                     onDismiss()
@@ -164,6 +208,9 @@ fun BoxScope.DownloadedSheet(
                     stringResource(if (isGoing) R.string.cancel_download else R.string.remove_download),
                     color = MaterialTheme.colorScheme.error,
                 )
+            }
+            if (download.state == DownloadState.Done && (export == null || export == ExportState.Failed)) {
+                Button({ exports.start(download) }.felt(Touch.Done)) { Text(stringResource(R.string.save_file)) }
             }
             if (download.state is DownloadState.Failed) {
                 Button(

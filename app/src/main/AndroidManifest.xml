@@ -101,6 +101,11 @@
         </service>
 
         <service
+            android:name=".downloads.ExportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
             android:name=".updates.UpdateService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

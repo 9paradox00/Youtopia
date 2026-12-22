@@ -105,18 +105,28 @@
     <string name="share">Share</string>
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_question">Do you want to unsubscribe from “%1$s”?</string>
+    <string name="description">Description</string>
     <string name="open_channel">Open the channel</string>
     <string name="videos">Videos</string>
     <string name="channel_empty">This channel has no videos.</string>
     <string name="mark_needs_account">This needs an account</string>
-    <string name="unsubscribe">Unsubscribe</string>
-    <string name="unsubscribe_question">Do you want to unsubscribe from “%1$s”?</string>
-    <string name="description">Description</string>
     <string name="mark_not_saved">YouTube hasn\'t saved it. Try again</string>
     <string name="downloads">Downloads</string>
     <string name="download">Download</string>
     <string name="downloaded">Downloaded</string>
-    <string name="download_title">Download the video</string>
+    <string name="download_title">Download</string>
+    <string name="download_video">Video (MP4)</string>
+    <string name="download_sound">Audio (M4A)</string>
+    <string name="only_sound">Sound only</string>
+    <string name="sounds">Audio</string>
+    <string name="no_sounds_hint">No audio yet. Tap Download under a video and choose “Sound only”.</string>
+    <string name="no_videos_hint">No videos yet. Tap Download under a video and choose the quality.</string>
+    <string name="save_file">Save as a file</string>
+    <string name="saving_file">Saving the file…</string>
+    <string name="file_saved">The file is in the folder %1$s</string>
+    <string name="file_not_saved">Couldn’t save the file.</string>
     <string name="free_space">%1$s free</string>
     <string name="cannot_download">This video can’t be downloaded.</string>
     <string name="cancel_download">Cancel the download</string>
@@ -128,7 +138,7 @@
     <string name="download_interrupted">The connection was lost.</string>
     <string name="download_failed_short">Failed</string>
     <string name="no_downloads">No downloads yet</string>
-    <string name="no_downloads_hint">Tap Download under a video to watch it here without the internet.</string>
+    <string name="no_downloads_hint">Tap Download under a video to watch or listen to it here without the internet.</string>
     <string name="more_actions">More actions</string>
     <string name="history">History</string>
     <string name="open_history">What you have watched</string>
@@ -253,6 +263,6 @@
     <string name="lock_screen_player_notifications_off">Off: the app may not show notifications. Tap to allow them</string>
     <string name="lock_screen_player_hidden">Hidden: notifications are turned off on the lock screen. Tap to show them</string>
     <string name="pause_on_leave_hint">The video stops when you leave the app or turn the screen off. The small window goes on playing</string>
-</resources>
     <string name="turns_with_phone">Turn videos with the phone</string>
     <string name="turns_with_phone_hint">Even if auto-rotation is off in the system</string>
+</resources>

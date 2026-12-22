@@ -133,7 +133,7 @@ fun ShortsScreen(
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
-    val download by viewModel.download.collectAsStateWithLifecycle()
+    val copies by viewModel.copies.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
     val isInPictureInPicture = rememberIsInPictureInPicture()
     val menu = remember { VideoMenuState() }
@@ -245,7 +245,7 @@ fun ShortsScreen(
                     segments = status.segments,
                     details = details,
                     marks = marks,
-                    download = download,
+                    download = copies.shown,
                     look = ShortLook(
                         isAlone = isInPictureInPicture,
                         isClear = isClear,
@@ -261,7 +261,7 @@ fun ShortsScreen(
                         save = { if (isOpen && viewModel.checkAccount()) menu.open(short, VideoMenuState.Sheet.Playlists) },
                         download = {
                             if (isOpen) {
-                                if (download == null) viewModel.loadDownloadOptions()
+                                if (!copies.areAll) viewModel.loadDownloadOptions()
                                 isDownloadOpen = true
                             }
                         },

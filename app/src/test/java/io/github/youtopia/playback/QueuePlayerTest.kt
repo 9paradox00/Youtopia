@@ -135,6 +135,15 @@ class QueuePlayerTest {
     }
 
     @Test
+    fun pictureCanBeAskedForWhileTheSoundIsPlaying() {
+        open(a.copy(isSoundOnly = true))
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        queue.setMediaItem(VideoItems.create(a), player.currentPosition)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(VideoItems.video(queue.currentMediaItem!!).isSoundOnly)
+    }
+
+    @Test
     fun whatIsAroundTheOpenOneIsTold() {
         open(a, b, c, d, at = 1)
         shadowOf(Looper.getMainLooper()).idle()

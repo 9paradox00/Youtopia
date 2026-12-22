@@ -16,6 +16,7 @@ import io.github.youtopia.data.safeDescription
 import io.github.youtopia.data.toAppError
 import io.github.youtopia.downloads.DownloadOption
 import io.github.youtopia.downloads.DownloadRepository
+import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.ui.downloads.DownloadOptionsLoader
@@ -78,10 +79,10 @@ class VideoMenuViewModel(
 
     private val videoId = MutableStateFlow<String?>(null)
 
-    /** Of the video last asked for, null if it isn't downloaded. */
-    val download: StateFlow<VideoDownload?> = videoId
-        .flatMapLatest { id -> if (id == null) flowOf(null) else downloads.download(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** Of the video last asked for. */
+    val copies: StateFlow<KeptCopies> = videoId
+        .flatMapLatest { id -> if (id == null) flowOf(KeptCopies()) else downloads.copies(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KeptCopies())
 
     private val optionsLoader = DownloadOptionsLoader(viewModelScope, downloads) { settings.player.first().voice }
 
@@ -163,7 +164,7 @@ class VideoMenuViewModel(
 
     fun retryDownload(download: VideoDownload) = downloads.retry(download)
 
-    fun removeDownload(download: VideoDownload) = downloads.remove(download.video.id)
+    fun removeDownload(download: VideoDownload) = downloads.remove(download)
 
     fun dismiss(video: Video) {
         if (!checkAccount()) return

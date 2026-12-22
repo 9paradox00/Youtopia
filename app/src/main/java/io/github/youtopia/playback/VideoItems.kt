@@ -17,6 +17,7 @@ object VideoItems {
     private const val HOST = "video"
     private const val SUBTITLE = "subtitle"
     private const val SHORTS = "shorts"
+    private const val SOUND_ONLY = "sound only"
     private const val LIVE = "live"
     private const val WATCHED = "watched"
 
@@ -33,6 +34,7 @@ object VideoItems {
                 bundleOf(
                     SUBTITLE to video.subtitle,
                     SHORTS to video.isShorts,
+                    SOUND_ONLY to video.isSoundOnly,
                     LIVE to video.isLive,
                     WATCHED to video.watched?.let { longArrayOf(it.positionMs, it.durationMs, it.atMs) },
                 ),
@@ -49,8 +51,12 @@ object VideoItems {
         thumbnailUrl = item.mediaMetadata.artworkUri?.toString(),
         isLive = item.mediaMetadata.extras?.getBoolean(LIVE) == true,
         isShorts = item.mediaMetadata.extras?.getBoolean(SHORTS) == true,
+        isSoundOnly = item.mediaMetadata.extras?.getBoolean(SOUND_ONLY) == true,
         watched = item.mediaMetadata.extras?.getLongArray(WATCHED)?.let { (position, duration, at) -> WatchPosition(position, duration, at) },
     )
+
+    /** Whether they play the same: a video and its sound alone don't. */
+    fun areSame(a: MediaItem, b: MediaItem): Boolean = a.mediaId == b.mediaId && video(a).isSoundOnly == video(b).isSoundOnly
 
     /** The same item with its address: one that comes from a controller may have lost it on the way. */
     fun playable(item: MediaItem): MediaItem = forId(item.mediaId, item.mediaMetadata)

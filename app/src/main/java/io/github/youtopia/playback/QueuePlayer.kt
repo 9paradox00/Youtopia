@@ -135,7 +135,7 @@ class QueuePlayer(
     }
 
     private fun isPlayingAt(item: MediaItem, positionMs: Long): Boolean =
-        player.currentMediaItem?.mediaId == item.mediaId && positionMs != C.TIME_UNSET &&
+        player.currentMediaItem?.let { VideoItems.areSame(it, item) } == true && positionMs != C.TIME_UNSET &&
             player.playbackState.let { it == STATE_BUFFERING || it == STATE_READY } &&
             abs(player.currentPosition - positionMs) < SAME_PLACE_MS
 

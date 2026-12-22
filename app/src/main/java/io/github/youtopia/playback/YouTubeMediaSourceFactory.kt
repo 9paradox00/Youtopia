@@ -29,13 +29,13 @@ import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.StreamSource
 import io.github.youtopia.data.toAppError
 import io.github.youtopia.downloads.DownloadRepository
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 /** What's learnt about a video once its streams are found. */
 class ResolvedVideo(
@@ -124,14 +124,7 @@ class YouTubeMediaSourceFactory(
         private suspend fun resolve(): MediaSource = resolveDownloaded() ?: resolveOnline()
 
         private suspend fun resolveDownloaded(): MediaSource? {
-            val kept = downloads.streams(item.mediaId) ?: return null
-            val data = downloads.dataSource(item.mediaId)
-            val manifest = withContext(Dispatchers.Default) { kept.dashManifest() }
-            val source = when {
-                manifest != null -> DashMediaSource.Factory(data).createMediaSource(manifest, item)
-                kept.url != null -> ProgressiveMediaSource.Factory(data).createMediaSource(item.withUri(kept.url))
-                else -> return null
-            }
+            val source = downloads.mediaSource(VideoItems.video(item), item) ?: return null
             Log.d(TAG, "Playing the downloaded video")
             // Only one has been downloaded.
             onResolved(item, ResolvedVideo(isLive = false, voices = emptyList()))

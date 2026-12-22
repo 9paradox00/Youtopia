@@ -152,6 +152,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setShortsGoOn(enabled: Boolean) = edit { it[SHORTS_GO_ON] = enabled }
 
+    suspend fun setTurnsWithPhone(enabled: Boolean) = edit { it[TURNS_WITH_PHONE] = enabled }
+
     suspend fun setPictureInPicture(enabled: Boolean) = edit { it[PICTURE_IN_PICTURE] = enabled }
 
     suspend fun setPauseOnLeave(pause: Boolean) = edit { it[PAUSE_ON_LEAVE] = pause }
@@ -162,8 +164,6 @@ class SettingsRepository(context: Context) {
 
     /** @param voice null for the author's own sound */
     suspend fun setVoice(voice: String?) = edit { if (voice != null) it[VOICE] = voice else it -= VOICE }
-
-    suspend fun setTurnsWithPhone(enabled: Boolean) = edit { it[TURNS_WITH_PHONE] = enabled }
 
     suspend fun setShowSubtitles(show: Boolean) = edit { it[SHOW_SUBTITLES] = show }
 

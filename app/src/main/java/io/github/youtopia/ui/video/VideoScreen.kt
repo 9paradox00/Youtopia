@@ -93,8 +93,8 @@ import io.github.youtopia.data.Mark
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
-import io.github.youtopia.playback.setVideoHidden
 import io.github.youtopia.playback.closestTo
+import io.github.youtopia.playback.setVideoHidden
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
@@ -147,8 +147,9 @@ fun VideoScreen(
     var isSleepOpen by rememberSaveable { mutableStateOf(false) }
     var isSkipOpen by rememberSaveable { mutableStateOf(false) }
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
+    val isSoundOnly = settings.soundOnly || video.isSoundOnly
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
-    val download by viewModel.download.collectAsStateWithLifecycle()
+    val copies by viewModel.copies.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
@@ -197,7 +198,7 @@ fun VideoScreen(
         if (playerState == null) return@let
         AutoPictureInPicture(
             player = it,
-            isEnabled = settings.pictureInPicture && !settings.soundOnly && playerState.isPlaying && status.error == null,
+            isEnabled = settings.pictureInPicture && !isSoundOnly && playerState.isPlaying && status.error == null,
             isPlaying = playerState.isPlaying,
             videoWidth = playerState.videoWidth,
             videoHeight = playerState.videoHeight,
@@ -245,7 +246,7 @@ fun VideoScreen(
     val cover = remember { GlassCover() }
     val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
     GlassScreen(
-        modifier = if (isActive && !settings.soundOnly) Modifier.keepScreenOn() else Modifier,
+        modifier = if (isActive && !isSoundOnly) Modifier.keepScreenOn() else Modifier,
         cover = cover,
         background = {
             when {
@@ -265,7 +266,7 @@ fun VideoScreen(
                 picture = {
                     val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
                     val isShaped by remember { derivedStateOf { place.hasCorners || place.minimized > 0f } }
-                    PlayerPicture(player, ratio, zoom, isShaped, instead = video.thumbnailUrl.takeIf { settings.soundOnly })
+                    PlayerPicture(player, ratio, zoom, isShaped, instead = video.thumbnailUrl.takeIf { isSoundOnly })
                 },
                 heading = {
                     if (!isOnlyWindow) VideoHeading(
@@ -275,9 +276,9 @@ fun VideoScreen(
                         onChannelClick = { onChannelClick(it, video.id) },
                         onSubscribe = viewModel::setSubscribed,
                         onLike = viewModel::setLiked,
-                        download = download,
+                        download = copies.shown,
                         onDownload = {
-                            if (download == null) viewModel.loadDownloadOptions()
+                            if (!copies.areAll) viewModel.loadDownloadOptions()
                             isDownloadOpen = true
                         },
                         onSave = { if (viewModel.checkAccount()) menus.open(video, VideoMenuState.Sheet.Playlists) },
@@ -372,7 +373,10 @@ fun VideoScreen(
                             }
                         },
                         onRetry = viewModel::retry,
-                        onPicture = { viewModel.setSoundOnly(false) }.takeIf { settings.soundOnly },
+                        onPicture = {
+                            viewModel.setSoundOnly(false)
+                            if (video.isSoundOnly) viewModel.open(video.copy(isSoundOnly = false))
+                        }.takeIf { isSoundOnly },
                     ) }
                 },
                 mini = {
@@ -484,10 +488,10 @@ fun VideoScreen(
 /** What the open video can be downloaded in, or what to do with it if it is already. */
 @Composable
 fun BoxScope.DownloadSheets(viewModel: VideoViewModel, isOpen: Boolean, onDismiss: () -> Unit) {
-    val download by viewModel.download.collectAsStateWithLifecycle()
+    val copies by viewModel.copies.collectAsStateWithLifecycle()
     val options by viewModel.downloadOptions.collectAsStateWithLifecycle()
     DownloadSheets(
-        isOpen, download, options,
+        isOpen, copies, options,
         onSelect = viewModel::startDownload,
         onReload = viewModel::loadDownloadOptions,
         onRetry = viewModel::retryDownload,

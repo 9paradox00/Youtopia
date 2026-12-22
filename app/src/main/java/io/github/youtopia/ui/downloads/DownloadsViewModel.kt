@@ -11,5 +11,5 @@ class DownloadsViewModel(private val repository: DownloadRepository) : ViewModel
 
     fun retry(download: VideoDownload) = repository.retry(download)
 
-    fun remove(download: VideoDownload) = repository.remove(download.video.id)
+    fun remove(download: VideoDownload) = repository.remove(download)
 }

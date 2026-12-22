@@ -38,6 +38,7 @@ import io.github.youtopia.data.isOnline
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.downloads.DownloadOption
 import io.github.youtopia.downloads.DownloadRepository
+import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.playback.PlaybackCommands
 import io.github.youtopia.playback.PlaybackService
@@ -180,11 +181,11 @@ class VideoViewModel(
     /** The comment whose replies are being read. */
     val thread: StateFlow<CommentThread?> = _thread.asStateFlow()
 
-    /** Of the open video, null if it isn't downloaded. */
-    val download: StateFlow<VideoDownload?> = _video.map { it?.id }
+    /** Of the open video. */
+    val copies: StateFlow<KeptCopies> = _video.map { it?.id }
         .distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) flowOf(null) else downloads.download(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .flatMapLatest { id -> if (id == null) flowOf(KeptCopies()) else downloads.copies(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KeptCopies())
 
     private val optionsLoader = DownloadOptionsLoader(viewModelScope, downloads) { settings.value.voice }
 
@@ -468,7 +469,7 @@ class VideoViewModel(
 
     fun retryDownload(download: VideoDownload) = downloads.retry(download)
 
-    fun removeDownload(download: VideoDownload) = downloads.remove(download.video.id)
+    fun removeDownload(download: VideoDownload) = downloads.remove(download)
 
     /** @param comment null to go back to the comments */
     fun openReplies(comment: Comment?) {
@@ -619,8 +620,10 @@ class VideoViewModel(
         val video = _video.value ?: return
         val shorts = _shorts.value
         controller.repeatMode = repeatMode
-        val isPlaying = controller.currentMediaItem?.mediaId == video.id
-        val start = startMs
+        val current = controller.currentMediaItem
+        val isPlaying = current != null && VideoItems.areSame(current, VideoItems.create(video))
+        // The same one with the picture or without goes on from there.
+        val start = startMs ?: controller.currentPosition.takeIf { !isPlaying && current?.mediaId == video.id }
         startMs = null
         if (isPlaying && start != null) controller.seekTo(start)
         val list = _playlist.value?.videos

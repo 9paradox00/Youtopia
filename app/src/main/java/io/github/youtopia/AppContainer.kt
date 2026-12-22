@@ -1,11 +1,12 @@
 package io.github.youtopia
 
 import android.content.Context
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -22,6 +23,8 @@ import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
 import io.github.youtopia.data.isOnline
 import io.github.youtopia.downloads.DownloadRepository
+import io.github.youtopia.downloads.ExportState
+import io.github.youtopia.downloads.FileExports
 import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.updates.ReleaseSource
 import io.github.youtopia.updates.UpdateInstaller
@@ -70,6 +73,12 @@ class AppContainer(val context: Context) {
     val downloads by lazy {
         DownloadRepository(context, database, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
+    val exports by lazy {
+        FileExports(context, downloads, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
+            val text = if (it is ExportState.Done) context.getString(R.string.file_saved, it.folder) else context.getString(R.string.file_not_saved)
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        }
+    }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
     val updates by lazy {
@@ -80,7 +89,7 @@ class AppContainer(val context: Context) {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             latest = { withContext(Dispatchers.IO) { releases.latest() } },
             installer = { update, onStep ->
-                UpdateService.start(context)
+                context.keepGoing<UpdateService>()
                 installer.install(releases, update, onStep)
             },
         )

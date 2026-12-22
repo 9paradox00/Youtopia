@@ -32,7 +32,11 @@ class WatchQueue {
 
     /** The user has chosen a video. */
     fun open(video: Video) {
-        if (video.id == current?.id) return
+        if (video.id == current?.id) {
+            // It may be with the picture now, or without.
+            current = video
+            return
+        }
         after.clear()
         isList = false
         leaveFor(video)

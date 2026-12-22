@@ -11,8 +11,10 @@ import io.github.youtopia.data.WatchPosition
 import io.github.youtopia.playback.Quality
 import io.github.youtopia.playback.Voice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -116,6 +118,29 @@ class KeptStreamsTest {
         assertEquals("1080p60", read.quality)
         assertNull(read.video.watched)
         assertEquals("text", read.details.description)
+    }
+
+    @Test
+    fun soundAloneIsKeptApartFromTheVideo() {
+        val video = Video("id", "Title", isShorts = true)
+        val sound = DownloadInfo(video, null, null)
+
+        assertEquals("id.sound", sound.id)
+        assertEquals("id", DownloadInfo(sound.video, Quality(720, 1280, 720, 30), null).id)
+        assertTrue(sound.video.isSoundOnly)
+        assertFalse("it's not to be swiped through", sound.video.isShorts)
+        assertEquals("251", parseManifest(MANIFEST.toByteArray()).soundAlone(null)!!.format.id)
+        val withAac = MANIFEST.replace("\"250\" codecs=\"opus\"", "\"140\" codecs=\"mp4a.40.2\"")
+        assertEquals("140", parseManifest(withAac.toByteArray()).soundAlone(null)!!.format.id)
+    }
+
+    @Test
+    fun fileNameFitsAnyFileSystem() {
+        assertEquals("AC DC What Is it .mp4".replace(" .", "."), fileName("Band", "AC/DC: What?\n\"Is\" it...", false))
+        assertEquals("Band - Song.m4a", fileName("Band", "Song", true))
+        assertEquals("Youtopia.mp4", fileName(null, "???", false))
+        assertTrue(fileName(null, "😀".repeat(200), true).toByteArray().size < 255)
+        assertFalse(fileName(null, "a" + "😀".repeat(200), true).contains('?'))
     }
 
     private companion object {

@@ -96,6 +96,7 @@ dependencies {
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
+    implementation(libs.media3.transformer)
     implementation(libs.media3.ui.compose)
 
     // Coil's own network modules need OkHttp 4 or Ktor, see UrlConnectionNetworkClient.

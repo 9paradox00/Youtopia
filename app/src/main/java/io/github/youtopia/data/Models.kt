@@ -16,6 +16,8 @@ data class Video(
     val badge: String? = null,
     val isLive: Boolean = false,
     val isShorts: Boolean = false,
+    /** Whether it's the sound alone that's kept on the device, and is to be played. */
+    val isSoundOnly: Boolean = false,
     /** Where it was left as YouTube tells, null if it hasn't been watched. See [WatchHistory] for the last word. */
     val watched: WatchPosition? = null,
     /** Null if it isn't recommended, or if YouTube doesn't let it be dismissed. Only a feed needs it. */

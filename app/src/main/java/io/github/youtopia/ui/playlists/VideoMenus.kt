@@ -72,7 +72,7 @@ import io.github.youtopia.data.DismissedVideos
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.downloads.DownloadState
-import io.github.youtopia.downloads.VideoDownload
+import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.appViewModel
@@ -150,7 +150,7 @@ fun BoxScope.VideoMenus(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val download by viewModel.download.collectAsStateWithLifecycle()
+    val copies by viewModel.copies.collectAsStateWithLifecycle()
     val options by viewModel.downloadOptions.collectAsStateWithLifecycle()
     val video = state.video
     val focus = LocalFocusManager.current
@@ -173,14 +173,14 @@ fun BoxScope.VideoMenus(
     }
 
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Actions, onDismiss = state::close) {
-        if (video != null) Actions(video, playlist, playlists, download, viewModel, state, onDismissed, extras)
+        if (video != null) Actions(video, playlist, playlists, copies, viewModel, state, onDismissed, extras)
     }
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Playlists, onDismiss = state::close, Modifier.imePadding()) {
         if (video != null) key(video.id) { PlaylistChoice(video, playlists, viewModel, state::close) }
     }
     DownloadSheets(
         isOpen = state.sheet == VideoMenuState.Sheet.Download,
-        download = download,
+        copies = copies,
         options = options,
         onSelect = { if (video != null) viewModel.startDownload(video, it) },
         onReload = { if (video != null) viewModel.loadDownloadOptions(video) },
@@ -198,7 +198,7 @@ private fun Actions(
     video: Video,
     playlist: Playlist?,
     playlists: PlaylistsForVideo,
-    download: VideoDownload?,
+    copies: KeptCopies,
     viewModel: VideoMenuViewModel,
     state: VideoMenuState,
     onDismissed: (Video) -> Unit,
@@ -243,13 +243,14 @@ private fun Actions(
                 if (viewModel.checkAccount()) state.open(video, VideoMenuState.Sheet.Playlists) else state.close()
             }
             if (!video.isLive) {
+                val download = copies.shown
                 val text = when (download?.state) {
                     null -> stringResource(R.string.download)
                     DownloadState.Done -> stringResource(R.string.downloaded)
                     else -> stringResource(R.string.download_with_status, download.statusText())
                 }
                 ActionRow(ImageVector.vectorResource(R.drawable.ic_download), text) {
-                    if (download == null) viewModel.loadDownloadOptions(video)
+                    if (!copies.areAll) viewModel.loadDownloadOptions(video)
                     state.open(video, VideoMenuState.Sheet.Download)
                 }
             }

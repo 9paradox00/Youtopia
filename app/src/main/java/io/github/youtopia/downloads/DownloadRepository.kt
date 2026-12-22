@@ -6,17 +6,21 @@ import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.offline.DefaultDownloadIndex
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
@@ -74,7 +78,7 @@ class DownloadRepository(
     /** To be used on the main thread. */
     val manager: DownloadManager by lazy {
         DownloadManager(context, index) { request ->
-            VideoDownloader(request.id, DownloadInfo.from(request.data), files, http, streams, segments, ::playability)
+            VideoDownloader(DownloadInfo.from(request.data), files, http, streams, segments, ::playability)
         }.apply {
             maxParallelDownloads = PARALLEL
             addListener(object : DownloadManager.Listener {
@@ -111,8 +115,12 @@ class DownloadRepository(
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun download(videoId: String): Flow<VideoDownload?> =
-        downloads.map { all -> all?.find { it.video.id == videoId } }.distinctUntilChanged()
+    fun copies(videoId: String): Flow<KeptCopies> = downloads
+        .map { all ->
+            val (sounds, videos) = all.orEmpty().filter { it.video.id == videoId }.partition { it.video.isSoundOnly }
+            KeptCopies(videos.firstOrNull(), sounds.firstOrNull())
+        }
+        .distinctUntilChanged()
 
     /**
      * @param voice which sound goes with the picture, null for the author's own
@@ -121,24 +129,30 @@ class DownloadRepository(
     suspend fun options(videoId: String, voice: String?): DownloadOptions {
         val source = streams.streams(videoId, toKeep = true).source
         return withContext(Dispatchers.IO) {
-            val options = when (source) {
-                is StreamSource.DashManifest -> parseManifest(source.xml).choices(voice?.let(::Voice), ::playability).map { DownloadOption(it.quality, it.bytes) }
-                is StreamSource.Progressive -> listOf(DownloadOption(SINGLE_FILE, source.url.toUri().contentLength))
-                else -> emptyList()
+            val (pictures, sound) = when (source) {
+                is StreamSource.DashManifest -> {
+                    val manifest = parseManifest(source.xml)
+                    val chosen = voice?.let(::Voice)
+                    manifest.choices(chosen, ::playability).map { DownloadOption(it.quality, it.bytes) } to
+                        manifest.soundAlone(chosen)?.let { DownloadOption(null, it.bytes) }
+                }
+                is StreamSource.Progressive -> listOf(DownloadOption(SINGLE_FILE, source.url.toUri().contentLength)) to null
+                else -> emptyList<DownloadOption>() to null
             }
-            if (options.isEmpty()) throw AppException(AppError.VideoUnavailable(null))
-            DownloadOptions(options, files.freeBytes)
+            if (pictures.isEmpty() && sound == null) throw AppException(AppError.VideoUnavailable(null))
+            DownloadOptions(pictures, sound, files.freeBytes)
         }
     }
 
-    fun start(video: Video, quality: Quality, details: VideoDetails?, voice: String?) =
+    /** @param quality null for the sound alone */
+    fun start(video: Video, quality: Quality?, details: VideoDetails?, voice: String?) =
         start(DownloadInfo(video, quality, details, voice))
 
     /**
      * For a video that hasn't been opened, so its details aren't there yet. It goes on when the screen it was asked for
      * on is gone.
      */
-    fun start(video: Video, quality: Quality, voice: String?, loadDetails: suspend () -> VideoDetails?) {
+    fun start(video: Video, quality: Quality?, voice: String?, loadDetails: suspend () -> VideoDetails?) {
         scope.launch {
             // The video matters more than what there is to read about it.
             val details = try {
@@ -157,15 +171,14 @@ class DownloadRepository(
     fun retry(download: VideoDownload) = start(download.info)
 
     private fun start(info: DownloadInfo) {
-        val id = info.video.id
         // The address is only there because there has to be one.
-        val request = DownloadRequest.Builder(id, "https://youtu.be/$id".toUri()).setData(info.toBytes()).build()
+        val request = DownloadRequest.Builder(info.id, "https://youtu.be/${info.video.id}".toUri()).setData(info.toBytes()).build()
         DownloadService.sendAddDownload(context, VideoDownloadService::class.java, request, /* foreground= */ false)
     }
 
     /** Also stops one that's going on. */
-    fun remove(videoId: String) =
-        DownloadService.sendRemoveDownload(context, VideoDownloadService::class.java, videoId, /* foreground= */ false)
+    fun remove(download: VideoDownload) =
+        DownloadService.sendRemoveDownload(context, VideoDownloadService::class.java, download.info.id, /* foreground= */ false)
 
     /** Goes on with what was left when the app was stopped. To be called while it's on screen. */
     suspend fun resume() {
@@ -179,25 +192,37 @@ class DownloadRepository(
     }
 
     /** The streams of a downloaded video, null if it isn't. */
-    suspend fun streams(videoId: String): KeptStreams? = withContext(Dispatchers.IO) {
-        if (index.getDownload(videoId)?.state != Download.STATE_COMPLETED) return@withContext null
+    suspend fun streams(video: Video): KeptStreams? = withContext(Dispatchers.IO) {
+        if (index.getDownload(video.downloadId)?.state != Download.STATE_COMPLETED) return@withContext null
         try {
-            files.readStreams(videoId)
+            files.readStreams(video.downloadId)
         } catch (e: Exception) {
             Log.e(TAG, "A download can't be read", e)
             null
         }
     }
 
+    /** What plays a downloaded video, null if it isn't. @param item what it's to be known as */
+    suspend fun mediaSource(video: Video, item: MediaItem): MediaSource? {
+        val kept = streams(video) ?: return null
+        val data = dataSource(video)
+        val manifest = withContext(Dispatchers.Default) { kept.dashManifest() }
+        return when {
+            manifest != null -> DashMediaSource.Factory(data).createMediaSource(manifest, item)
+            kept.url != null -> ProgressiveMediaSource.Factory(data).createMediaSource(item.buildUpon().setUri(kept.url).build())
+            else -> null
+        }
+    }
+
     /** What's told about a downloaded video, null if it isn't. */
     suspend fun details(videoId: String): VideoDetails? = withContext(Dispatchers.IO) {
-        index.getDownload(videoId)?.let { DownloadInfo.from(it.request.data).details }
+        (index.getDownload(videoId) ?: index.getDownload(soundId(videoId)))?.let { DownloadInfo.from(it.request.data).details }
     }
 
     /** Reads a downloaded video. What isn't there, should anything be missing, is taken from YouTube. */
-    fun dataSource(videoId: String): DataSource.Factory = CacheDataSource.Factory()
+    fun dataSource(video: Video): DataSource.Factory = CacheDataSource.Factory()
         .setCache(files.cache)
-        .setCacheKeyFactory(StreamCacheKeys(videoId))
+        .setCacheKeyFactory(StreamCacheKeys(video.downloadId))
         .setUpstreamDataSourceFactory(http)
         .setCacheWriteDataSinkFactory(null)
 
@@ -208,7 +233,7 @@ class DownloadRepository(
     /** With the picture that's on the device, if it's there already. */
     private fun info(download: Download): DownloadInfo {
         val info = DownloadInfo.from(download.request.data)
-        val thumbnail = files.thumbnail(info.video.id)
+        val thumbnail = files.thumbnail(info.id)
         return if (thumbnail.exists()) info.copy(video = info.video.copy(thumbnailUrl = thumbnail.toUri().toString())) else info
     }
 

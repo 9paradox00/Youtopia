@@ -138,7 +138,7 @@ fun HomeScreen(
                         downloads = downloaded,
                         onClick = { onVideoClick(it.video) },
                         onMore = {
-                            managedId = it.video.id
+                            managedId = it.info.id
                             isManaging = true
                         },
                         contentPadding = padding,
@@ -202,7 +202,7 @@ fun HomeScreen(
             )
             DownloadedSheet(
                 visible = isManaging,
-                download = downloaded?.find { it.video.id == managedId },
+                download = downloaded?.find { it.info.id == managedId },
                 onRetry = downloads::retry,
                 onRemove = downloads::remove,
                 onDismiss = { isManaging = false },

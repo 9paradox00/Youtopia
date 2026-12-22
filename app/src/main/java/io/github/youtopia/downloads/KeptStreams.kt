@@ -18,13 +18,13 @@ import io.github.youtopia.data.SubtitleTrack
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.data.choose
 import io.github.youtopia.playback.Quality
-import io.github.youtopia.playback.qualityLines
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.playback.choose
+import io.github.youtopia.playback.qualityLines
 import io.github.youtopia.playback.voices
 import io.github.youtopia.playback.withSubtitles
-import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 
 /**
  * What's needed to play a downloaded video besides its data in the cache.
@@ -113,18 +113,8 @@ internal val Uri.contentLength: Long? get() = streamParameter("clen")?.toLongOrN
  */
 @UnstableApi
 fun DashManifest.choices(voice: Voice?, playability: (Format) -> Int?): List<StreamChoice> {
-    val tracks = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
-        set.representations.mapIndexed { track, representation -> set.type to Track(StreamKey(0, group, track), representation) }
-    }
-    val sounds = tracks.filter { it.first == C.TRACK_TYPE_AUDIO }.map { it.second }
-    val chosen = voices().choose(voice)?.tag
-    val sound = sounds.filter { it.format.language == chosen }.ifEmpty { sounds }
-        .let { all -> all.filterNot { it.isAltered }.ifEmpty { all } }
-        // Surround sound takes three times as much, more than a small picture.
-        .let { all -> all.filter { it.format.bitrate <= MAX_SOUND_BITRATE }.maxByOrNull { it.format.bitrate } ?: all.minByOrNull { it.format.bitrate } }
-
-    return tracks.filter { it.first == C.TRACK_TYPE_VIDEO && it.second.format.run { width > 0 && height > 0 } }
-        .map { it.second }
+    val sound = sounds(voice).best()
+    return tracks(C.TRACK_TYPE_VIDEO).filter { it.format.run { width > 0 && height > 0 } }
         .mapNotNull { track -> playability(track.format)?.let { track to it } }
         .groupBy { (track, _) -> qualityLines(track.format.width, track.format.height) }
         .toSortedMap(reverseOrder())
@@ -144,6 +134,34 @@ fun DashManifest.choices(voice: Voice?, playability: (Format) -> Int?): List<Str
         }
 }
 
+/** The sound to be kept without the picture, null if there's none. AAC if there is one: every player knows it in a file. */
+@UnstableApi
+fun DashManifest.soundAlone(voice: Voice?): Track? {
+    val sounds = sounds(voice)
+    // Surround sound only comes in AAC at times.
+    return sounds.filter { it.format.codecs.orEmpty().startsWith("mp4a") && it.format.bitrate <= MAX_SOUND_BITRATE }.best() ?: sounds.best()
+}
+
+@UnstableApi
+private fun DashManifest.tracks(type: Int): List<Track> = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
+    if (set.type != type) emptyList()
+    else set.representations.mapIndexed { track, representation -> Track(StreamKey(0, group, track), representation) }
+}
+
+/** All that are in the [voice], or in the author's own. */
+@UnstableApi
+private fun DashManifest.sounds(voice: Voice?): List<Track> {
+    val sounds = tracks(C.TRACK_TYPE_AUDIO)
+    val chosen = voices().choose(voice)?.tag
+    return sounds.filter { it.format.language == chosen }.ifEmpty { sounds }
+        .let { all -> all.filterNot { it.isAltered }.ifEmpty { all } }
+}
+
+/** Surround sound takes three times as much, more than a small picture. */
+@UnstableApi
+private fun List<Track>.best(): Track? =
+    filter { it.format.bitrate <= MAX_SOUND_BITRATE }.maxByOrNull { it.format.bitrate } ?: minByOrNull { it.format.bitrate }
+
 /** @property bytes null until it's downloaded, if YouTube doesn't tell */
 @UnstableApi
 class Piece(val spec: DataSpec, val bytes: Long?)
@@ -159,10 +177,7 @@ fun DashManifest.subtitlesToKeep(known: List<SubtitleTrack>, languages: List<Str
     val own = known.filter { it.subtitles.kind == Subtitles.Kind.Author || it.subtitles.kind == Subtitles.Kind.Automatic }
         .sortedByDescending { it.subtitles.isOriginal }
     val wanted = (known.filter { it.subtitles == shown } + own).distinct().take(MAX_SUBTITLES)
-    val tracks = getPeriod(0).adaptationSets.flatMapIndexed { group, set ->
-        if (set.type != C.TRACK_TYPE_TEXT) emptyList()
-        else set.representations.mapIndexed { track, representation -> Track(StreamKey(0, group, track), representation) }
-    }.associateBy { it.representation.baseUrls.firstOrNull()?.url }
+    val tracks = tracks(C.TRACK_TYPE_TEXT).associateBy { it.representation.baseUrls.firstOrNull()?.url }
     return wanted.mapNotNull { known -> tracks[known.url]?.let { known to it } }
 }
 

@@ -87,7 +87,7 @@ class LinkViewModel(
      * later then, only the notification stays without a title.
      */
     private suspend fun video(link: YouTubeLink.ToVideo): Video {
-        val known = downloads.download(link.id).first()?.video ?: try {
+        val known = downloads.copies(link.id).first().shown?.video?.copy(isSoundOnly = false) ?: try {
             withTimeoutOrNull(DETAILS_TIMEOUT) { youTube.details(link.id).video }
         } catch (e: CancellationException) {
             throw e

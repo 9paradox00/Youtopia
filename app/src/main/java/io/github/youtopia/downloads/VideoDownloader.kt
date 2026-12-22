@@ -6,9 +6,11 @@ import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
@@ -18,21 +20,20 @@ import io.github.youtopia.data.AppException
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.StreamSource
+import io.github.youtopia.data.safeDescription
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.playback.phoneLanguages
-import io.github.youtopia.data.safeDescription
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import java.io.IOException
 
 /**
- * Downloads a video into the [files]: its picture in the chosen quality, the sound and the thumbnail. Works on a thread
- * of its own. The streams are looked up anew every time, since their addresses only last for some hours, and what's
+ * Downloads a video into the [files]: its picture in the chosen quality, unless it's the sound alone that's wanted, the
+ * sound and the thumbnail. Works on a thread of its own. The streams are looked up anew every time, since their addresses only last for some hours, and what's
  * there already isn't downloaded again.
  */
 @OptIn(UnstableApi::class)
 class VideoDownloader(
-    private val videoId: String,
     private val info: DownloadInfo,
     private val files: DownloadFiles,
     private val http: DataSource.Factory,
@@ -40,6 +41,8 @@ class VideoDownloader(
     private val segments: suspend (videoId: String) -> List<SkipSegment>,
     private val playability: (Format) -> Int?,
 ) : Downloader {
+    private val videoId = info.video.id
+    private val id = info.id
     @Volatile private var isCanceled = false
     @Volatile private var writer: CacheWriter? = null
     private var newBytes = 0L
@@ -63,28 +66,31 @@ class VideoDownloader(
     private fun downloadStreams(listener: Downloader.ProgressListener?) {
         val source = runBlocking { streams.streams(videoId, toKeep = true) }.source
         val marked = runBlocking { loadSegments() }
-        val keys = StreamCacheKeys(videoId)
+        val keys = StreamCacheKeys(id)
         val kept: KeptStreams
         val pieces: List<Piece>
         val subtitlePieces: List<Piece>
         when (source) {
             is StreamSource.DashManifest -> {
                 val manifest = parseManifest(source.xml)
-                val choices = manifest.choices(info.voice?.let(::Voice), playability)
-                val choice = choices.firstOrNull { it.quality.lines <= info.lines } ?: choices.lastOrNull()
-                    ?: throw AppException(AppError.VideoUnavailable(null))
-                Log.d(TAG, "Downloading ${choice.quality.label}: ${choice.tracks.map { it.format.codecs }}")
-                val subtitles = manifest.subtitlesToKeep(source.subtitles, phoneLanguages())
+                val voice = info.voice?.let(::Voice)
+                val tracks = if (info.video.isSoundOnly) listOfNotNull(manifest.soundAlone(voice)) else {
+                    val choices = manifest.choices(voice, playability)
+                    (choices.firstOrNull { it.quality.lines <= info.lines } ?: choices.lastOrNull())?.tracks.orEmpty()
+                }
+                if (tracks.isEmpty()) throw AppException(AppError.VideoUnavailable(null))
+                Log.d(TAG, "Downloading ${tracks.map { "${it.format.width}x${it.format.height} ${it.format.codecs}" }}")
+                val subtitles = if (info.video.isSoundOnly) emptyList() else manifest.subtitlesToKeep(source.subtitles, phoneLanguages())
                     .map { (known, track) -> Triple(known, track, filePieces(known.url.toUri())) }
                     .filter { (_, _, pieces) -> downloadSubtitles(pieces, keys) }
                 subtitlePieces = subtitles.flatMap { it.third }
                 kept = KeptStreams(
                     manifest = source.xml.decodeToString(),
-                    tracks = (choice.tracks + subtitles.map { it.second }).map { listOf(it.key.periodIndex, it.key.groupIndex, it.key.streamIndex) },
+                    tracks = (tracks + subtitles.map { it.second }).map { listOf(it.key.periodIndex, it.key.groupIndex, it.key.streamIndex) },
                     segments = marked,
                     subtitles = subtitles.map { it.first },
                 )
-                pieces = choice.tracks.flatMap { it.representation.pieces(manifest.getPeriodDurationUs(0)) }
+                pieces = tracks.flatMap { it.representation.pieces(manifest.getPeriodDurationUs(0)) }
             }
             is StreamSource.Progressive -> {
                 kept = KeptStreams(url = source.url, segments = marked)
@@ -96,8 +102,8 @@ class VideoDownloader(
 
         // Left of other streams, if YouTube has replaced them since.
         val wanted = (pieces + subtitlePieces).map { keys.buildCacheKey(it.spec) }.toSet()
-        files.keys(videoId).filterNot { it in wanted }.forEach(files.cache::removeResource)
-        files.writeStreams(videoId, kept)
+        files.keys(id).filterNot { it in wanted }.forEach(files.cache::removeResource)
+        files.writeStreams(id, kept)
         saveThumbnail()
         downloadPieces(pieces, keys, listener)
     }
@@ -149,11 +155,13 @@ class VideoDownloader(
 
     private fun saveThumbnail() {
         val url = info.video.thumbnailUrl ?: return
-        if (files.thumbnail(videoId).exists()) return
-        val source = http.createDataSource()
+        if (files.thumbnail(id).exists()) return
+        val uri = url.toUri()
+        // Opened from its other copy, it has the picture on the device.
+        val source = if (Util.isLocalFileUri(uri)) FileDataSource() else http.createDataSource()
         try {
-            source.open(DataSpec(url.toUri()))
-            files.writeThumbnail(videoId, DataSourceUtil.readToEnd(source))
+            source.open(DataSpec(uri))
+            files.writeThumbnail(id, DataSourceUtil.readToEnd(source))
         } catch (e: IOException) {
             // The video is worth keeping without it.
             Log.w(TAG, "No thumbnail: ${e.safeDescription}")
@@ -167,7 +175,7 @@ class VideoDownloader(
         writer?.cancel()
     }
 
-    override fun remove() = files.remove(videoId)
+    override fun remove() = files.remove(id)
 
     private companion object {
         const val TAG = "Downloads"
