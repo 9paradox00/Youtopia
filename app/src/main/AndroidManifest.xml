@@ -6,7 +6,7 @@
     <!-- For the controls in the notification shade. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- To go on downloading videos out of the app. -->
+    <!-- To go on downloading videos and updates out of the app. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To keep loading the video with the screen off. -->
@@ -99,6 +99,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".updates.UpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name=".updates.UpdatedReceiver"

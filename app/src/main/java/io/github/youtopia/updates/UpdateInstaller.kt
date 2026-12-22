@@ -10,7 +10,11 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.withStarted
 import io.github.youtopia.BuildConfig
+import io.github.youtopia.R
 import io.github.youtopia.data.safeDescription
 import java.io.FileInputStream
 import java.io.FilterInputStream
@@ -155,7 +159,14 @@ class UpdateInstaller(private val context: Context) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                         val question = IntentCompat.getParcelableExtra(answer, Intent.EXTRA_INTENT, Intent::class.java)
                         onAsked()
-                        context.startActivity(checkNotNull(question).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        // Android doesn't let an app that's out of sight open anything.
+                        val lifecycle = ProcessLifecycleOwner.get().lifecycle
+                        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) context.showUpdateNotice(
+                            context.getString(R.string.update_ready), context.getString(R.string.tap_to_install),
+                        )
+                        lifecycle.withStarted {
+                            context.startActivity(checkNotNull(question).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
                     }
                     PackageInstaller.STATUS_SUCCESS -> return
                     PackageInstaller.STATUS_FAILURE_ABORTED -> throw InstallDeclinedException()

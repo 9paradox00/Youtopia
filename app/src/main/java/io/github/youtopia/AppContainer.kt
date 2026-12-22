@@ -20,6 +20,7 @@ import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.updates.ReleaseSource
 import io.github.youtopia.updates.UpdateInstaller
 import io.github.youtopia.updates.UpdateRepository
+import io.github.youtopia.updates.UpdateService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +59,10 @@ class AppContainer(val context: Context) {
             installed = BuildConfig.VERSION_CODE,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             latest = { withContext(Dispatchers.IO) { releases.latest() } },
-            installer = { update, onStep -> installer.install(releases, update, onStep) },
+            installer = { update, onStep ->
+                UpdateService.start(context)
+                installer.install(releases, update, onStep)
+            },
         )
     }
     val history by lazy {

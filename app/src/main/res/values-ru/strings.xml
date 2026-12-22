@@ -197,7 +197,7 @@
     <string name="not_now">Позже</string>
     <string name="update_to">Доступна версия %1$s</string>
     <string name="update_hint">%1$s. Вход, загрузки и настройки сохранятся. Приложение закроется на несколько секунд.</string>
-    <string name="downloading_update">Скачивается: %1$s</string>
+    <string name="downloading_update">Скачивается: %1$s. Приложение можно свернуть.</string>
     <string name="installing_update">Устанавливается. Если приложение не откроется само, откройте его снова.</string>
     <string name="confirm_update">Подтвердите обновление в окне Android. Если окна уже нет, отмените и попробуйте ещё раз.</string>
     <string name="update_failed">Не удалось обновить. Проверьте интернет и попробуйте ещё раз.</string>
@@ -206,6 +206,9 @@
     <string name="up_to_date">Установлена последняя версия</string>
     <string name="update_check_failed">Не удалось проверить обновления. Коснитесь, чтобы повторить</string>
     <string name="updated_to">Youtopia обновлена до версии %1$s</string>
+    <string name="updating_to">Обновление до %1$s</string>
+    <string name="update_ready">Обновление скачано</string>
+    <string name="tap_to_install">Коснитесь, чтобы установить</string>
     <string name="tap_to_open">Коснитесь, чтобы открыть</string>
     <string name="playback">Воспроизведение</string>
     <string name="skip_title">Пропуск вставок</string>

@@ -20,7 +20,7 @@ import io.github.youtopia.ui.feed.LocalWatchPositions
 import io.github.youtopia.ui.navigation.AppNavigation
 import io.github.youtopia.ui.theme.AppTheme
 import io.github.youtopia.ui.touch.TouchSettings
-import io.github.youtopia.updates.UpdatedReceiver
+import io.github.youtopia.updates.dismissUpdateNotice
 import kotlinx.coroutines.launch
 
 
@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        UpdatedReceiver.dismiss(this)
+        dismissUpdateNotice()
     }
 
     override fun onNewIntent(intent: Intent) {
