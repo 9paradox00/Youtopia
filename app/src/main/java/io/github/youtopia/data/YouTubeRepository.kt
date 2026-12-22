@@ -40,7 +40,9 @@ class YouTubeRepository(
     private val account: () -> Int? = { null },
 ) : MarkService {
     private val detailsLock = Mutex()
-    private var lastDetails: Pair<Any, VideoDetails>? = null
+    private val lastDetails = object : LinkedHashMap<Any, VideoDetails>() {
+        override fun removeEldestEntry(eldest: Map.Entry<Any, VideoDetails>) = size > MAX_DETAILS
+    }
 
     /**
      * Recommendations, empty for a guest: YouTube has none without an account. See [GuestHome].
@@ -173,8 +175,7 @@ class YouTubeRepository(
     /** Both the player and its screen need them, so the last ones are kept. */
     suspend fun details(videoId: String): VideoDetails = detailsLock.withLock {
         val key = videoId to account()
-        lastDetails?.takeIf { it.first == key }?.second
-            ?: loadDetails(videoId).also { lastDetails = key to it }
+        lastDetails[key] ?: loadDetails(videoId).also { lastDetails[key] = it }
     }
 
     private suspend fun loadDetails(videoId: String): VideoDetails {
@@ -461,6 +462,8 @@ class YouTubeRepository(
     }
 
     private companion object {
+        /** Those of the next Shorts are loaded in advance. */
+        const val MAX_DETAILS = 6
         const val HOME_VIDEOS = 60
         const val CHANNEL_PAGES = 3
         const val CHANNEL_VIDEOS = 3

@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
 import io.github.youtopia.data.Chapter
@@ -48,6 +49,9 @@ fun SeekBar(
     onSeeking: (positionMs: Long, isPrecise: Boolean) -> Unit,
     onSeek: () -> Unit,
     modifier: Modifier = Modifier,
+    thickness: Dp = 3.dp,
+    knob: Dp = 6.dp,
+    color: Color = Color.Red,
 ) {
     if (durationMs <= 0) {
         Spacer(modifier)
@@ -100,18 +104,18 @@ fun SeekBar(
                 }
             },
     ) {
-        val thick = 3.dp.toPx()
+        val thick = thickness.toPx()
         fun x(ms: Long) = size.width * (ms.toFloat() / durationMs).coerceIn(0f, 1f)
         fun bar(fromMs: Long, toMs: Long, color: Color) =
             drawRoundRect(color, Offset(x(fromMs), center.y - thick / 2), Size(x(toMs) - x(fromMs), thick), CornerRadius(thick / 2))
         bar(0, durationMs, Color.White.copy(alpha = 0.3f))
         bar(0, bufferedMs, Color.White.copy(alpha = 0.4f))
-        bar(0, positionMs, Color.Red)
+        bar(0, positionMs, color)
         segments.forEach { bar(it.startMs, it.endMs, SegmentColor) }
         chapters.forEach {
             if (it.startMs > 0) drawRect(Color.Black, Offset(x(it.startMs) - 1.dp.toPx(), center.y - thick / 2), Size(2.dp.toPx(), thick))
         }
-        drawCircle(Color.Red, 6.dp.toPx(), Offset(x(positionMs), center.y))
+        drawCircle(color, knob.toPx(), Offset(x(positionMs), center.y))
     }
 }
 

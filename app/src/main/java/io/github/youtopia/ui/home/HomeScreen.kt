@@ -117,7 +117,8 @@ fun HomeScreen(
     val channelGrid = rememberLazyGridState()
     val isChannelSelected = channels?.state?.collectAsStateWithLifecycle()?.value?.selected != null
 
-    BackHandler(enabled = tab != Tab.Home) { if (isChannelSelected) channels?.select(null) else tab = Tab.Home }
+    // Made anew under a Short that's come back to, it'd take the way back from it.
+    BackHandler(enabled = tab != Tab.Home && isInFront) { if (isChannelSelected) channels?.select(null) else tab = Tab.Home }
 
     fun onTabClick(clicked: Tab) {
         topBar.show()

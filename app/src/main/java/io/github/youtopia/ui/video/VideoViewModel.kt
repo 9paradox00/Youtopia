@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 
@@ -136,14 +137,25 @@ class VideoViewModel(
     /** Whenever the sleep timer has stopped the video. */
     val slept: SharedFlow<Unit> = _slept.asSharedFlow()
 
+    private val _shortDetails = MutableStateFlow(emptyMap<String, VideoDetails>())
+
+    /** Those of the Shorts seen lately and of the next ones, which are loaded in advance. */
+    val shortDetails: StateFlow<Map<String, VideoDetails>> = _shortDetails.asStateFlow()
+
     /** Null until loaded. Another account has its own likes and subscriptions, so they're loaded anew for it. */
     val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull()) { video, state -> video?.id to state.selected?.id }
         .distinctUntilChanged()
-        .transformLatest { (id, _) ->
-            emit(null)
-            if (id != null) emit(loadDetails(id))
+        .transformLatest { (id, account) ->
+            if (account != detailsAccount) _shortDetails.value = emptyMap()
+            detailsAccount = account
+            emit(_shortDetails.value[id])
+            if (id != null) {
+                if (id !in _shortDetails.value) emit(loadDetails(id))
+                for (next in shortsAfter(id)) loadDetails(next)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private var detailsAccount: Int? = null
 
     /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */
     val comments: StateFlow<CommentsPager?> = details
@@ -187,7 +199,8 @@ class VideoViewModel(
     val storyboard: StateFlow<Storyboard?> = loadedId
         .transformLatest { id ->
             emit(null)
-            if (id != null) emit(loadStoryboard(id))
+            // For Shorts nothing shows them, and it may take another lookup.
+            if (id != null && _shorts.value == null) emit(loadStoryboard(id))
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -245,6 +258,7 @@ class VideoViewModel(
                 if (video != null && video.title.isBlank() && details?.video?.id == video.id) setVideo(details.video.copy(isShorts = video.isShorts))
             }
         }
+        viewModelScope.launch { settings.map { it.shortsGoOn }.distinctUntilChanged().collect { _player.value?.repeatMode = repeatMode } }
         if (_video.value != null) connect()
     }
 
@@ -365,6 +379,20 @@ class VideoViewModel(
         _player.value?.let(::play)
     }
 
+    /** The user isn't interested in this one. */
+    fun showNextAfter(video: Video) {
+        val shorts = _shorts.value ?: return
+        if (video.id == _video.value?.id) shorts.getOrNull(shorts.indexOfFirst { it.id == video.id } + 1)?.let(::showShort)
+    }
+
+    /** Then it doesn't give way to the next one, whatever the settings are. */
+    fun setShortHeld(isHeld: Boolean) {
+        isShortHeld = isHeld
+        if (_shorts.value != null) _player.value?.repeatMode = repeatMode
+    }
+
+    private var isShortHeld = false
+
     private suspend fun follow(feed: FeedPager) {
         var lastId: String? = null
         combine(feed.state, _video, ::Pair).collect { (state, video) ->
@@ -381,12 +409,26 @@ class VideoViewModel(
 
     private fun setShorts(shorts: List<Video>?) {
         shortsJob?.cancel()
+        if (shorts == null) _shortDetails.value = emptyMap()
         _shorts.value = shorts
     }
 
     private fun shortsOf(video: Video): List<Video>? = if (video.isShorts) listOf(video) else null
 
     private fun FeedState.shorts() = videos().filter { it.isShorts }
+
+    /** Leaves the Shorts for another screen, to come back to later. They have no small window, so they wait. */
+    fun putShortsAside() {
+        setMinimized(true)
+        _player.value?.pause()
+    }
+
+    fun resumeShorts() {
+        setMinimized(false)
+        _player.value?.play()
+    }
+
+    private val areShortsAside: Boolean get() = _shorts.value != null && isMinimized.value
 
     fun setMinimized(minimized: Boolean) {
         saved[MINIMIZED] = minimized
@@ -457,7 +499,7 @@ class VideoViewModel(
      * @return whether it's in the queue now
      */
     fun enqueue(video: Video, isFirst: Boolean): Boolean {
-        if (_video.value == null) {
+        if (_video.value == null || areShortsAside) {
             open(video)
             setMinimized(true)
             return false
@@ -521,6 +563,10 @@ class VideoViewModel(
         viewModelScope.launch { settingsRepository.setAutoplay(enabled) }
     }
 
+    fun setShortsGoOn(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShortsGoOn(enabled) }
+    }
+
     fun setPictureInPicture(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setPictureInPicture(enabled) }
     }
@@ -563,7 +609,10 @@ class VideoViewModel(
     }
 
     /** Shorts are so short that one often wants to see them again. */
-    private val repeatMode: Int get() = if (_shorts.value != null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    private val repeatMode: Int get() {
+        val shorts = _shorts.value ?: return Player.REPEAT_MODE_OFF
+        return if (settings.value.shortsGoOn && !isShortHeld && shorts.size > 1) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
+    }
 
     /** Plays the open video, unless it's playing already. */
     private fun play(controller: Player) {
@@ -613,8 +662,15 @@ class VideoViewModel(
         null
     }
 
-    private suspend fun loadDetails(videoId: String): VideoDetails = try {
-        youTube.details(videoId)
+    private fun shortsAfter(videoId: String): List<String> {
+        val shorts = _shorts.value ?: return emptyList()
+        return shorts.drop(shorts.indexOfFirst { it.id == videoId } + 1).take(DETAILS_AHEAD).map { it.id }
+    }
+
+    private suspend fun loadDetails(videoId: String): VideoDetails = _shortDetails.value[videoId] ?: try {
+        youTube.details(videoId).also { details ->
+            if (_shorts.value != null) _shortDetails.update { (it + (videoId to details)).entries.toList().takeLast(MAX_DETAILS).associate { (id, known) -> id to known } }
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -634,6 +690,8 @@ class VideoViewModel(
 
         /** How many are left when more are asked for. */
         const val SHORTS_AHEAD = 6
+        const val DETAILS_AHEAD = 2
+        const val MAX_DETAILS = 12
         const val SHORTS_AROUND = 10
         const val PLAYLIST_AHEAD = 5
 

@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -39,16 +40,26 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * doesn't blink as one takes over from the other.
  *
  * @param isDrawn whether the picture is drawn by the app
+ * @param isActive whether the player's picture is here. Otherwise the last frame stays, and a texture is kept ready.
+ * @param onAttached called once the player has this place for its picture
  */
 @Composable
-fun PictureSurface(player: Player, isDrawn: Boolean, modifier: Modifier = Modifier) {
+fun PictureSurface(
+    player: Player,
+    isDrawn: Boolean,
+    modifier: Modifier = Modifier,
+    isActive: Boolean = true,
+    onAttached: () -> Unit = {},
+) {
     var surface by remember { mutableStateOf<PictureSurfaceView?>(null) }
     var texture by remember { mutableStateOf<TextureView?>(null) }
+    var hasSurface by remember { mutableStateOf(isActive && !isDrawn) }
     var hasTexture by remember { mutableStateOf(isDrawn) }
+    val currentOnAttached by rememberUpdatedState(onAttached)
 
     Box(modifier) {
         // Not for the glass: it would draw the hole the surface makes in the window, and the surface's old frame in it.
-        AndroidView(::PictureSurfaceView, Modifier.fillMaxSize(), onReset = {}, update = { surface = it })
+        if (hasSurface) AndroidView(::PictureSurfaceView, Modifier.fillMaxSize(), onReset = {}, update = { surface = it })
         // Made anew each time, since one that has been used would show an old frame before the new one.
         if (hasTexture) AndroidView(
             ::TextureView,
@@ -58,36 +69,45 @@ fun PictureSurface(player: Player, isDrawn: Boolean, modifier: Modifier = Modifi
         )
     }
 
-    val surfaceView = surface ?: return
-    LaunchedEffect(player, surfaceView, isDrawn) {
-        if (isDrawn) {
+    LaunchedEffect(player, isDrawn, isActive) {
+        if (!isActive) {
+            if (isDrawn) hasTexture = true
+        } else if (isDrawn) {
             hasTexture = true
             val textureView = snapshotFlow { texture }.filterNotNull().first()
             // Given before that, the player would be left without a place for its picture for a while.
             textureView.awaitTexture()
             player.setVideoTextureView(textureView)
-        } else if (hasTexture) {
-            // The glass may come back soon: a tap that hides the controls is often followed by another one.
-            delay(SURFACE_AFTER_MS)
-            player.setVideoSurfaceView(surfaceView)
-            player.awaitFirstFrame()
-            // Until the system shows it.
-            repeat(2) { withFrameNanos {} }
-            hasTexture = false
+            currentOnAttached()
         } else {
-            player.setVideoSurfaceView(surfaceView)
+            hasSurface = true
+            val surfaceView = snapshotFlow { surface }.filterNotNull().first()
+            if (hasTexture) {
+                // The glass may come back soon: a tap that hides the controls is often followed by another one.
+                delay(SURFACE_AFTER_MS)
+                while (!surfaceView.holder.surface.isValid) withFrameNanos {}
+                player.setVideoSurfaceView(surfaceView)
+                player.awaitFirstFrame()
+                // Until the system shows it.
+                repeat(2) { withFrameNanos {} }
+                hasTexture = false
+            } else {
+                player.setVideoSurfaceView(surfaceView)
+            }
+            currentOnAttached()
         }
     }
-    DisposableEffect(player, surfaceView) {
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onSurfaceSizeChanged(width: Int, height: Int) {
-                surfaceView.post { if (Build.VERSION.SDK_INT == 34) surfaceView.syncResize() }
+                surface?.run { post { if (Build.VERSION.SDK_INT == 34) syncResize() } }
             }
         }
         player.addListener(listener)
+        // Those that aren't the player's any more are left alone.
         onDispose {
             player.removeListener(listener)
-            player.clearVideoSurfaceView(surfaceView)
+            surface?.let(player::clearVideoSurfaceView)
             texture?.let(player::clearVideoTextureView)
         }
     }

@@ -132,6 +132,8 @@ fun rememberVideoMenu(video: Video): (() -> Unit)? {
  * The content of a [io.github.youtopia.ui.glass.GlassScreen] whose videos have a menu, and the menu over it.
  *
  * @param playlist the one whose videos these are
+ * @param onDismissed told when a video isn't interesting
+ * @param extras what else the menu has, at the top
  * @param snackbar the screen's own if it has one: then it also tells of the problems, see [MarkMessages]
  */
 @Composable
@@ -140,6 +142,8 @@ fun BoxScope.VideoMenus(
     state: VideoMenuState = remember { VideoMenuState() },
     playlist: Playlist? = null,
     snackbar: SnackbarHostState? = null,
+    onDismissed: (Video) -> Unit = {},
+    extras: (@Composable ColumnScope.() -> Unit)? = null,
     viewModel: VideoMenuViewModel = appViewModel { app, _ ->
         VideoMenuViewModel(app.youTube, app.marks, app.downloads, app.dismissed, app.settings)
     },
@@ -169,7 +173,7 @@ fun BoxScope.VideoMenus(
     }
 
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Actions, onDismiss = state::close) {
-        if (video != null) Actions(video, playlist, playlists, download, viewModel, state)
+        if (video != null) Actions(video, playlist, playlists, download, viewModel, state, onDismissed, extras)
     }
     GlassSheet(visible = state.sheet == VideoMenuState.Sheet.Playlists, onDismiss = state::close, Modifier.imePadding()) {
         if (video != null) key(video.id) { PlaylistChoice(video, playlists, viewModel, state::close) }
@@ -197,6 +201,8 @@ private fun Actions(
     download: VideoDownload?,
     viewModel: VideoMenuViewModel,
     state: VideoMenuState,
+    onDismissed: (Video) -> Unit,
+    extras: (@Composable ColumnScope.() -> Unit)?,
 ) {
     val context = LocalContext.current
     Column(
@@ -212,6 +218,7 @@ private fun Actions(
             Thumbnail(video.copy(badge = null, isLive = false), Modifier.width(96.dp).aspectRatio(16f / 9), smoothShape(12.dp))
             Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
+        extras?.invoke(this)
         // Shorts have a way through them of their own.
         if (!video.isShorts) GlassGroup {
             val enqueue = LocalEnqueue.current
@@ -253,6 +260,7 @@ private fun Actions(
             if (video.dismissal != null) {
                 ActionRow(ImageVector.vectorResource(R.drawable.ic_not_interested), stringResource(R.string.not_interested)) {
                     viewModel.dismiss(video)
+                    onDismissed(video)
                     state.close()
                 }
             }
@@ -268,7 +276,7 @@ private fun Actions(
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
+fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

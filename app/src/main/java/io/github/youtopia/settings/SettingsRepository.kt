@@ -32,6 +32,8 @@ data class PlayerSettings(
     val skipCategories: Set<SkipCategory> = setOf(SkipCategory.Sponsor),
     /** Whether a suggested video begins by itself after the current one. */
     val autoplay: Boolean = true,
+    /** Whether the next Short comes by itself, or else each goes round until it's swiped away. */
+    val shortsGoOn: Boolean = false,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
     /** Playback stops when the app is left or the screen turned off; a small window goes on playing. */
@@ -73,6 +75,7 @@ class SettingsRepository(context: Context) {
                     // Before, there was one switch for them all.
                     ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
                 autoplay = it[AUTOPLAY] ?: true,
+                shortsGoOn = it[SHORTS_GO_ON] ?: false,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 pauseOnLeave = it[PAUSE_ON_LEAVE] ?: false,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
@@ -133,6 +136,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setAutoplay(enabled: Boolean) = edit { it[AUTOPLAY] = enabled }
 
+    suspend fun setShortsGoOn(enabled: Boolean) = edit { it[SHORTS_GO_ON] = enabled }
+
     suspend fun setPictureInPicture(enabled: Boolean) = edit { it[PICTURE_IN_PICTURE] = enabled }
 
     suspend fun setPauseOnLeave(pause: Boolean) = edit { it[PAUSE_ON_LEAVE] = pause }
@@ -167,6 +172,7 @@ class SettingsRepository(context: Context) {
         val QUALITY = intPreferencesKey("quality")
         val SOUND_ONLY = booleanPreferencesKey("sound_only")
         val AUTOPLAY = booleanPreferencesKey("autoplay")
+        val SHORTS_GO_ON = booleanPreferencesKey("shorts_go_on")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")
         val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")

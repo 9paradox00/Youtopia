@@ -5,8 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -98,9 +100,20 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     }
     // Over the video there's no room for another screen, so it goes on in its small window. Shorts have none.
     val leaveVideo = { if (shorts != null) videos.close() else videos.setMinimized(true) }
+    // How many screens there are when it's time to come back to the Shorts.
+    var shortsWaitUnder by rememberSaveable { mutableIntStateOf(0) }
     val openChannel = { channel: Channel, videoId: String ->
-        leaveVideo()
-        if ((backStack.lastOrNull() as? ChannelKey)?.channel?.id != channel.id) backStack.add(ChannelKey(channel, videoId))
+        val isThere = (backStack.lastOrNull() as? ChannelKey)?.channel?.id == channel.id
+        if (shorts != null && !isMinimized && !isThere) {
+            shortsWaitUnder = backStack.size
+            videos.putShortsAside()
+        } else {
+            leaveVideo()
+        }
+        if (!isThere) backStack.add(ChannelKey(channel, videoId))
+    }
+    LaunchedEffect(backStack.size) {
+        if (shorts != null && isMinimized && backStack.size <= shortsWaitUnder) videos.resumeShorts()
     }
     val signIn = { hasAccounts: Boolean ->
         leaveVideo()
@@ -146,7 +159,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
                 null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue) {
                     VideoScreen(it, videos, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
                 }
-                else -> ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                else -> if (!isMinimized) ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
             }
         }
     }
