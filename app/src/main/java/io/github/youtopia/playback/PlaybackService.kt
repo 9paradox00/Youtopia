@@ -119,9 +119,7 @@ class PlaybackService : MediaSessionService() {
             )
             deleteNotificationChannel(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
         }
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).setChannelId(CHANNEL).setChannelName(R.string.playback).build(),
-        )
+        setMediaNotificationProvider(PlayerNotificationProvider(this, CHANNEL, R.string.playback))
     }
 
     override fun onDestroy() {
