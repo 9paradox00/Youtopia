@@ -95,6 +95,21 @@ fun MacrobenchmarkScope.watchShorts() {
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
         Thread.sleep(2_500)
     }
+    // Any of them opens the way through all.
+    device.click(device.displayWidth / 6, device.displayHeight / 2)
+    if (device.wait(Until.hasObject(By.desc(words("Комментарии", "Comments"))), WAIT_MS)) {
+        repeat(4) {
+            Thread.sleep(3_000)
+            device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 3, 8)
+        }
+        Thread.sleep(3_000)
+        device.findObject(By.desc(words("Комментарии", "Comments")))?.click()
+        Thread.sleep(2_500)
+        device.pressBack()
+        Thread.sleep(1_000)
+        device.pressBack()
+        device.waitForIdle()
+    }
     device.wait(Until.findObject(By.text(words("Главная", "Home"))), WAIT_MS)?.click()
     device.waitForIdle()
 }
