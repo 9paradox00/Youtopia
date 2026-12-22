@@ -162,6 +162,13 @@
     <string name="playlist_refused">YouTube hasn\'t created the playlist. The account has to have a channel for that, you can make one on youtube.com.</string>
     <string name="playlist_local">Only on this phone</string>
     <string name="move_to_youtube">Move to YouTube</string>
+    <string name="remove_playlist">Delete the playlist</string>
+    <string name="remove_playlist_title">Delete the playlist “%1$s”?</string>
+    <string name="remove_playlist_text">It will be deleted from YouTube for good. The videos themselves will stay. Someone else\'s playlist will only leave your list.</string>
+    <string name="remove_local_playlist_text">It\'s only on this phone and will be gone for good. The videos themselves will stay.</string>
+    <string name="playlist_removed">“%1$s” is deleted</string>
+    <string name="playlist_not_removed">Couldn\'t delete the playlist. Check the connection and try again.</string>
+    <string name="playlist_removal_refused">YouTube hasn\'t deleted the playlist.</string>
     <string name="saved_to">Added to “%1$s”</string>
     <string name="removed_from">Removed from “%1$s”</string>
     <string name="already_in">Already in “%1$s”</string>

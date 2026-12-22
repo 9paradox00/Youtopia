@@ -160,6 +160,13 @@
     <string name="playlist_refused">YouTube не создал плейлист. Для этого у аккаунта должен быть свой канал, его можно создать на youtube.com.</string>
     <string name="playlist_local">Только на этом телефоне</string>
     <string name="move_to_youtube">Отправить на YouTube</string>
+    <string name="remove_playlist">Удалить плейлист</string>
+    <string name="remove_playlist_title">Удалить плейлист «%1$s»?</string>
+    <string name="remove_playlist_text">Он будет удалён с YouTube, вернуть его нельзя. Сами видео останутся. Чужой плейлист просто исчезнет из вашего списка.</string>
+    <string name="remove_local_playlist_text">Он есть только на этом телефоне, вернуть его нельзя. Сами видео останутся.</string>
+    <string name="playlist_removed">Плейлист «%1$s» удалён</string>
+    <string name="playlist_not_removed">Не удалось удалить плейлист. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="playlist_removal_refused">YouTube не удалил плейлист.</string>
     <string name="saved_to">Добавлено в «%1$s»</string>
     <string name="removed_from">Убрано из «%1$s»</string>
     <string name="already_in">Уже есть в «%1$s»</string>

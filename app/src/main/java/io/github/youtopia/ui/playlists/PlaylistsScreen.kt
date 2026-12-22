@@ -22,10 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -68,6 +70,7 @@ import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.GlassTopBar
+import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
@@ -94,7 +97,10 @@ fun PlaylistsScreen(
     val focus = LocalFocusManager.current
     LaunchedEffect(isNaming) { if (!isNaming) focus.clearFocus() }
     val snackbar = remember { SnackbarHostState() }
-    CreationMessages(snackbar, viewModel.created)
+    Messages(snackbar, viewModel.messages)
+    // Its name is still to be seen while the sheet goes away.
+    var toRemove by remember { mutableStateOf<Playlist?>(null) }
+    var isRemoving by remember { mutableStateOf(false) }
     // YouTube names it in the account's language rather than in the phone's.
     val playlists = remember(state.playlists, watchLater) {
         state.playlists.orEmpty().map { if (it.id == Playlist.WATCH_LATER) it.copy(title = watchLater) else it }
@@ -127,7 +133,17 @@ fun PlaylistsScreen(
                     flingBehavior = rememberDeviceFling(),
                 ) {
                     items(playlists, key = { it.id }) {
-                        PlaylistRow(it, it.id in state.moving, { onPlaylistClick(it) }, { viewModel.move(it) }, Modifier.animateItem())
+                        PlaylistRow(
+                            playlist = it,
+                            isMoving = it.id in state.moving,
+                            onClick = { onPlaylistClick(it) },
+                            onMove = { viewModel.move(it) },
+                            onRemove = {
+                                toRemove = it
+                                isRemoving = true
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
             }
@@ -142,6 +158,14 @@ fun PlaylistsScreen(
             GlassIconButton(Icons.Default.Add, stringResource(R.string.new_playlist), { isNaming = true })
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp)) { GlassSnackbar(it) }
+        QuestionSheet(
+            visible = isRemoving,
+            question = stringResource(R.string.remove_playlist_title, toRemove?.title.orEmpty()),
+            confirm = stringResource(R.string.remove),
+            onConfirm = { toRemove?.let(viewModel::remove) },
+            onDismiss = { isRemoving = false },
+            text = stringResource(if (toRemove?.isLocal == true) R.string.remove_local_playlist_text else R.string.remove_playlist_text),
+        )
         GlassSheet(isNaming, onDismiss = { isNaming = false }, Modifier.imePadding()) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
@@ -161,20 +185,31 @@ fun PlaylistsScreen(
 }
 
 @Composable
-private fun CreationMessages(snackbar: SnackbarHostState, created: Flow<Result<String>>) {
+private fun Messages(snackbar: SnackbarHostState, messages: Flow<PlaylistsViewModel.Message>) {
     val resources = LocalResources.current
-    LaunchedEffect(created) {
-        created.collectLatest {
-            it.fold(
-                { title -> snackbar.showSnackbar(resources.getString(R.string.playlist_created, title)) },
-                { problem -> snackbar.showSnackbar(problem.creationProblem(resources), duration = SnackbarDuration.Long) },
-            )
+    LaunchedEffect(messages) {
+        messages.collectLatest {
+            when (it) {
+                is PlaylistsViewModel.Message.Created -> snackbar.showSnackbar(resources.getString(R.string.playlist_created, it.title))
+                is PlaylistsViewModel.Message.Removed -> snackbar.showSnackbar(resources.getString(R.string.playlist_removed, it.title))
+                is PlaylistsViewModel.Message.NotCreated ->
+                    snackbar.showSnackbar(it.problem.creationProblem(resources), duration = SnackbarDuration.Long)
+                is PlaylistsViewModel.Message.NotRemoved ->
+                    snackbar.showSnackbar(it.problem.removalProblem(resources), duration = SnackbarDuration.Long)
+            }
         }
     }
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist, isMoving: Boolean, onClick: () -> Unit, onMove: () -> Unit, modifier: Modifier) {
+private fun PlaylistRow(
+    playlist: Playlist,
+    isMoving: Boolean,
+    onClick: () -> Unit,
+    onMove: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier,
+) {
     GlassCardSurface(onClick, smoothShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
         Row(
             Modifier.padding(8.dp),
@@ -201,6 +236,9 @@ private fun PlaylistRow(playlist: Playlist, isMoving: Boolean, onClick: () -> Un
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                 }
                 if (playlist.isLocal) FilledTonalButton(onMove.felt(), enabled = !isMoving) { Text(stringResource(R.string.move_to_youtube)) }
+            }
+            if (playlist.isRemovable) IconButton(onRemove.felt(), enabled = !isMoving) {
+                Icon(Icons.Default.Delete, stringResource(R.string.remove_playlist), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

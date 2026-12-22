@@ -155,6 +155,9 @@ class YouTubeRepository(
         PlaylistRequests.create(playlist.title, PlaylistRequests.localVideos(playlist.id)).also { PlaylistRequests.removeLocal(playlist.id) }
     }
 
+    /** Deletes one of the account's own, or takes one it has saved off its list. Throws [PlaylistRefused] if YouTube doesn't. */
+    suspend fun removePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) { PlaylistRequests.remove(playlist.id) }
+
     /** Only for an account. YouTube doesn't tell whether it has taken it. */
     suspend fun dismiss(dismissal: Dismissal) {
         val token = if (dismissal.panelId == null) dismissal.token else {

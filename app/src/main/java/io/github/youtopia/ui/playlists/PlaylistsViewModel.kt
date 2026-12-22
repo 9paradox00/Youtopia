@@ -45,16 +45,26 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
     /** YouTube may list them only a while later. */
     private var fresh = emptyList<Playlist>()
 
-    private val _created = MutableSharedFlow<Result<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** And it may go on listing these. */
+    private var removed = emptySet<String>()
 
-    /** The titles of new playlists, or why there's none. */
-    val created: SharedFlow<Result<String>> = _created.asSharedFlow()
+    private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val messages: SharedFlow<Message> = _messages.asSharedFlow()
+
+    sealed interface Message {
+        class Created(val title: String) : Message
+        class NotCreated(val problem: Throwable) : Message
+        class Removed(val title: String) : Message
+        class NotRemoved(val problem: Throwable) : Message
+    }
 
     init {
         viewModelScope.launch {
             accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().collect {
                 _state.value = PlaylistsState()
                 fresh = emptyList()
+                removed = emptySet()
                 refresh()
             }
         }
@@ -86,8 +96,28 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
                 Log.w("Playlists", "Couldn't create a playlist: ${e.safeDescription}")
                 Result.failure(e)
             }
-            _created.tryEmit(result)
+            _messages.tryEmit(result.fold({ Message.Created(it) }, { Message.NotCreated(it) }))
             if (result.isSuccess) refresh()
+        }
+    }
+
+    /** It's gone at once, and comes back if YouTube hasn't removed it. */
+    fun remove(playlist: Playlist) {
+        removed += playlist.id
+        _state.update { state -> state.copy(playlists = state.playlists?.filter { it.id != playlist.id }) }
+        viewModelScope.launch {
+            try {
+                youTube.removePlaylist(playlist)
+                fresh = fresh.filter { it.id != playlist.id }
+                _messages.tryEmit(Message.Removed(playlist.title))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Playlists", "Couldn't remove a playlist: ${e.safeDescription}")
+                removed -= playlist.id
+                _messages.tryEmit(Message.NotRemoved(e))
+                refresh()
+            }
         }
     }
 
@@ -98,7 +128,7 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
             val error = try {
                 youTube.playlists().collect { playlists ->
                     val listed = playlists.mapTo(mutableSetOf()) { it.id }
-                    _state.update { it.copy(playlists = fresh.filter { new -> new.id !in listed } + playlists) }
+                    _state.update { it.copy(playlists = (fresh.filter { new -> new.id !in listed } + playlists).filter { one -> one.id !in removed }) }
                 }
                 null
             } catch (e: CancellationException) {

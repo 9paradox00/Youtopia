@@ -59,6 +59,9 @@ data class Playlist(
     val note: String? = null,
     val isLocal: Boolean = false,
 ) {
+    /** The ids of those that everybody has are but a few letters. */
+    val isRemovable: Boolean get() = id.length > 4
+
     companion object {
         /** Everybody has this one, named by YouTube. */
         const val WATCH_LATER = "WL"
