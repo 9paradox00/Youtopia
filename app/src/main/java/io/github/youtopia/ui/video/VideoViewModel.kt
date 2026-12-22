@@ -487,6 +487,10 @@ class VideoViewModel(
     }
 
     /** @param lines null to let the player decide */
+    fun setSoundOnly(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSoundOnly(enabled) }
+    }
+
     fun setQuality(lines: Int?) {
         viewModelScope.launch { settingsRepository.setQuality(lines) }
     }

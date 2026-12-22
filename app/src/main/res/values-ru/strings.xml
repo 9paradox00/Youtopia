@@ -27,6 +27,8 @@
     <string name="quality">Качество</string>
     <string name="quality_auto">Авто</string>
     <string name="quality_auto_now">Авто (%1$s)</string>
+    <string name="sound_only">Только звук</string>
+    <string name="show_picture">Показать видео</string>
     <string name="speed">Скорость</string>
     <string name="voice">Озвучка</string>
     <string name="voice_original">Оригинал</string>

@@ -53,6 +53,7 @@ fun BoxScope.PlaybackSettingsSheet(
     qualities: List<Quality>,
     selectedQuality: Quality?,
     playingQuality: Quality?,
+    soundOnly: Boolean,
     speed: Float,
     voices: List<Voice>,
     voice: Voice?,
@@ -64,6 +65,7 @@ fun BoxScope.PlaybackSettingsSheet(
     pictureInPicture: Boolean,
     pauseOnLeave: Boolean,
     onQuality: (Quality?) -> Unit,
+    onSoundOnly: () -> Unit,
     onSpeed: (Float) -> Unit,
     onVoice: () -> Unit,
     onSubtitles: () -> Unit,
@@ -86,21 +88,32 @@ fun BoxScope.PlaybackSettingsSheet(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.titleLarge,
             )
-            if (qualities.isNotEmpty()) {
+            if (qualities.isNotEmpty() || soundOnly) {
                 GlassGroup {
                     Choice(
                         title = stringResource(R.string.quality),
-                        options = listOf(null) + qualities,
-                        selected = selectedQuality,
+                        options = listOf(Picture.Auto) + qualities.map(Picture::Of) + Picture.None,
+                        selected = when {
+                            soundOnly -> Picture.None
+                            selectedQuality != null -> Picture.Of(selectedQuality)
+                            else -> Picture.Auto
+                        },
                         label = {
-                            when {
-                                it != null -> it.label
-                                selectedQuality == null && playingQuality != null ->
+                            when (it) {
+                                is Picture.Of -> it.quality.label
+                                Picture.None -> stringResource(R.string.sound_only)
+                                Picture.Auto if selectedQuality == null && playingQuality != null && !soundOnly ->
                                     stringResource(R.string.quality_auto_now, playingQuality.label)
-                                else -> stringResource(R.string.quality_auto)
+                                Picture.Auto -> stringResource(R.string.quality_auto)
                             }
                         },
-                        onSelect = onQuality,
+                        onSelect = {
+                            when (it) {
+                                is Picture.Of -> onQuality(it.quality)
+                                Picture.Auto -> onQuality(null)
+                                Picture.None -> onSoundOnly()
+                            }
+                        },
                     )
                 }
             }
@@ -149,6 +162,13 @@ fun BoxScope.PlaybackSettingsSheet(
             }
         }
     }
+}
+
+/** What there may be to see. */
+private sealed interface Picture {
+    data object Auto : Picture
+    data class Of(val quality: Quality) : Picture
+    data object None : Picture
 }
 
 /** Opens a sheet of its own. */

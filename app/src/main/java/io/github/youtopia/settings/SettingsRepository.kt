@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.map
 data class PlayerSettings(
     /** Like 1080, null to let the player decide. */
     val quality: Int? = null,
+    /** Only the sound of videos is played, and the picture isn't even loaded. Shorts are nothing without one. */
+    val soundOnly: Boolean = false,
     /** What SponsorBlock users have marked to skip. Only paid ads at first, the rest may be what one wants to see. */
     val skipCategories: Set<SkipCategory> = setOf(SkipCategory.Sponsor),
     /** Whether a suggested video begins by itself after the current one. */
@@ -66,6 +68,7 @@ class SettingsRepository(context: Context) {
         .map {
             PlayerSettings(
                 quality = it[QUALITY]?.takeIf { lines -> lines > 0 },
+                soundOnly = it[SOUND_ONLY] ?: false,
                 skipCategories = it[SKIP_CATEGORIES]?.let { ids -> SkipCategory.entries.filter { c -> c.id in ids }.toSet() }
                     // Before, there was one switch for them all.
                     ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
@@ -115,8 +118,13 @@ class SettingsRepository(context: Context) {
 
     suspend fun setReduceTransparency(reduce: Boolean) = edit { it[REDUCE_TRANSPARENCY] = reduce }
 
-    /** @param lines null to let the player decide */
-    suspend fun setQuality(lines: Int?) = edit { it[QUALITY] = lines ?: 0 }
+    /** Of the picture, which is shown from now on. @param lines null to let the player decide */
+    suspend fun setQuality(lines: Int?) = edit {
+        it[QUALITY] = lines ?: 0
+        it[SOUND_ONLY] = false
+    }
+
+    suspend fun setSoundOnly(enabled: Boolean) = edit { it[SOUND_ONLY] = enabled }
 
     suspend fun setSkip(categories: Set<SkipCategory>) = edit {
         it[SKIP_CATEGORIES] = categories.mapTo(HashSet()) { category -> category.id }
@@ -157,6 +165,7 @@ class SettingsRepository(context: Context) {
     private companion object {
         const val TAG = "Settings"
         val QUALITY = intPreferencesKey("quality")
+        val SOUND_ONLY = booleanPreferencesKey("sound_only")
         val AUTOPLAY = booleanPreferencesKey("autoplay")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")

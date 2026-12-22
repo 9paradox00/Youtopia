@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,16 +62,19 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import coil3.compose.AsyncImage
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Chapter
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Video
+import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassStyles
 import io.github.youtopia.ui.glass.LocalGlassCover
+import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.play
 import kotlin.math.abs
@@ -127,10 +131,18 @@ class PlayerHints {
  * Only the picture: it goes to the small window and back.
  *
  * @param isShaped whether it's drawn with rounded corners
+ * @param instead the address of what to show while only the sound is played, null to show the video
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, isShaped: Boolean, modifier: Modifier = Modifier) {
+fun PlayerPicture(
+    player: Player?,
+    videoRatio: Float,
+    zoom: PictureZoom,
+    isShaped: Boolean,
+    modifier: Modifier = Modifier,
+    instead: String? = null,
+) {
     val cover = LocalGlassCover.current
     Box(
         modifier
@@ -139,7 +151,12 @@ fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, isShape
             .then(if (cover == null) Modifier else Modifier.onLayoutRectChanged(0, 0) { cover.placePicture(it.boundsInWindow.toRect()) }),
         contentAlignment = Alignment.Center,
     ) {
-        if (player != null) {
+        if (instead != null) {
+            Box(Modifier.fillMaxSize().glassContent(), Alignment.Center) {
+                // Some of them have black bars of their own.
+                AsyncImage(instead, contentDescription = null, Modifier.aspectRatio(16f / 9), contentScale = ContentScale.Crop)
+            }
+        } else if (player != null) {
             val presentation = rememberPresentationState(player)
             // The glass sees the picture only if it's drawn, and only then it gets the corners and the zoom.
             val isDrawn = isShaped || zoom.isZoomed || cover == null || cover.isCovered || cover.isTouched
@@ -181,6 +198,7 @@ private fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == nu
  * @param onStay not to go on by itself
  * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
+ * @param onPicture brings the picture back, null unless only the sound is played
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -210,6 +228,7 @@ fun PlayerOverlay(
     onMinimize: () -> Unit,
     onRelated: () -> Unit,
     onRetry: () -> Unit,
+    onPicture: (() -> Unit)?,
 ) {
     val hints = remember { PlayerHints() }
     hints.ClearInTime()
@@ -299,6 +318,26 @@ fun PlayerOverlay(
                 )
             }
             if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
+        }
+        if (onPicture != null && areControlsVisible && !isSeeking && state?.isEnded != true && hints.note == null) {
+            GlassButtonSurface(
+                onPicture,
+                // At the top in full screen there's the title.
+                if (isFullscreen) {
+                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(bottom = sizes.bar + ControlsPadding * 3)
+                } else {
+                    Modifier.align(Alignment.TopCenter).padding(ControlsPadding)
+                },
+                style = GlassStyles.Clear,
+            ) {
+                Text(
+                    stringResource(R.string.show_picture),
+                    // Clear glass alone wouldn't keep it readable over a bright picture.
+                    Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
         error?.let { PlayerError(it, onRetry) }
         Hints(hints)

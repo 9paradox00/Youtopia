@@ -84,7 +84,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import io.github.youtopia.R
@@ -94,6 +93,7 @@ import io.github.youtopia.data.Mark
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
+import io.github.youtopia.playback.setVideoHidden
 import io.github.youtopia.playback.closestTo
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
@@ -189,12 +189,12 @@ fun VideoScreen(
     LaunchedEffect(isCovering) { onCovering(isCovering) }
     DisposableEffect(Unit) { onDispose { onCovering(false) } }
 
-    HideVideoWhenUnseen(player)
+    HideVideoWhenUnseen(player, settings.soundOnly)
     player?.let {
         if (playerState == null) return@let
         AutoPictureInPicture(
             player = it,
-            isEnabled = settings.pictureInPicture && playerState.isPlaying && status.error == null,
+            isEnabled = settings.pictureInPicture && !settings.soundOnly && playerState.isPlaying && status.error == null,
             isPlaying = playerState.isPlaying,
             videoWidth = playerState.videoWidth,
             videoHeight = playerState.videoHeight,
@@ -242,7 +242,7 @@ fun VideoScreen(
     val cover = remember { GlassCover() }
     val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
     GlassScreen(
-        modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
+        modifier = if (isActive && !settings.soundOnly) Modifier.keepScreenOn() else Modifier,
         cover = cover,
         background = {
             when {
@@ -262,7 +262,7 @@ fun VideoScreen(
                 picture = {
                     val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
                     val isShaped by remember { derivedStateOf { place.hasCorners || place.minimized > 0f } }
-                    PlayerPicture(player, ratio, zoom, isShaped)
+                    PlayerPicture(player, ratio, zoom, isShaped, instead = video.thumbnailUrl.takeIf { settings.soundOnly })
                 },
                 heading = {
                     if (!isOnlyWindow) VideoHeading(
@@ -369,6 +369,7 @@ fun VideoScreen(
                             }
                         },
                         onRetry = viewModel::retry,
+                        onPicture = { viewModel.setSoundOnly(false) }.takeIf { settings.soundOnly },
                     ) }
                 },
                 mini = {
@@ -392,6 +393,7 @@ fun VideoScreen(
                 qualities = playerState.qualities,
                 selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
                 playingQuality = playerState.playingQuality,
+                soundOnly = settings.soundOnly,
                 speed = playerState.speed,
                 voices = playerState.voices,
                 voice = playerState.voice,
@@ -403,6 +405,7 @@ fun VideoScreen(
                 pictureInPicture = settings.pictureInPicture,
                 pauseOnLeave = settings.pauseOnLeave,
                 onQuality = { viewModel.setQuality(it?.lines) },
+                onSoundOnly = { viewModel.setSoundOnly(true) },
                 onSpeed = { player?.setPlaybackSpeed(it) },
                 onVoice = {
                     areSettingsOpen = false
@@ -689,16 +692,18 @@ fun SkipMessages(snackbar: SnackbarHostState, skipped: Flow<SkipSegment>, onUndo
  * Out of sight only the sound goes on: the picture would only waste traffic. Closing the small window stops the video,
  * since there's a setting for the sound alone; the screen going off doesn't close it. Follows the lifecycle directly,
  * since nothing is recomposed while the app is out of sight.
+ *
+ * @param isUnwanted whether it's hidden anyway
  */
 @Composable
-fun HideVideoWhenUnseen(player: Player?) {
+fun HideVideoWhenUnseen(player: Player?, isUnwanted: Boolean = false) {
     val owner = LocalLifecycleOwner.current
     val activity = LocalActivity.current
-    DisposableEffect(player, owner, activity) {
+    DisposableEffect(player, owner, activity, isUnwanted) {
         val observer = LifecycleEventObserver { source, event ->
             val isLeft = event == Lifecycle.Event.ON_STOP && activity?.isInPictureInPictureMode == true
             if (isLeft && !activity.isScreenOffOrLocked()) player?.pause()
-            player?.setVideoHidden(!source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            player?.setVideoHidden(isUnwanted || !source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
         // Also tells the current state right away.
         owner.lifecycle.addObserver(observer)
@@ -709,12 +714,6 @@ fun HideVideoWhenUnseen(player: Player?) {
 /** The small window then goes out of sight by itself and comes back later. Nobody can close it meanwhile. */
 private fun Context.isScreenOffOrLocked(): Boolean =
     !getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked
-
-private fun Player.setVideoHidden(hidden: Boolean) {
-    val parameters = trackSelectionParameters
-    if (C.TRACK_TYPE_VIDEO in parameters.disabledTrackTypes == hidden) return
-    trackSelectionParameters = parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, hidden).build()
-}
 
 /** Without the permission the sound still goes on out of the app, but there's nothing to stop it with. */
 @Composable

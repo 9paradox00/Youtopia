@@ -29,6 +29,8 @@
     <string name="quality">Quality</string>
     <string name="quality_auto">Auto</string>
     <string name="quality_auto_now">Auto (%1$s)</string>
+    <string name="sound_only">Sound only</string>
+    <string name="show_picture">Show the video</string>
     <string name="speed">Speed</string>
     <string name="voice">Audio track</string>
     <string name="voice_original">Original</string>

@@ -71,6 +71,15 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun choosingAQualityBringsThePictureBack() = runTest {
+        val settings = SettingsRepository(context)
+        settings.setSoundOnly(true)
+        assertEquals(true, settings.player.first().soundOnly)
+        settings.setQuality(720)
+        assertEquals(PlayerSettings(quality = 720), settings.player.first())
+    }
+
+    @Test
     fun pausingOnLeaveIsOffAtFirstAndKept() = runTest {
         val settings = SettingsRepository(context)
         assertEquals(false, settings.player.first().pauseOnLeave)

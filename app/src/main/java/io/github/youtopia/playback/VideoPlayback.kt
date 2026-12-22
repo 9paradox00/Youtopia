@@ -135,6 +135,7 @@ class VideoPlayback(
         refused.clear()
         recoveryJob?.cancel()
         _status.value = PlaybackStatus()
+        applySoundOnly()
         // A speed is for one video.
         player.setPlaybackSpeed(1f)
         loadSegments()
@@ -159,6 +160,7 @@ class VideoPlayback(
     private fun applySettings(new: PlayerSettings) {
         val old = settings
         settings = new
+        if (new.soundOnly != old.soundOnly) applySoundOnly()
         if (new.quality != old.quality) applyQuality(player.currentTracks)
         if (new.voice != old.voice) applyVoice()
         if (new.skipCategories != old.skipCategories) if (marked != null) applySegments() else loadSegments()
@@ -170,6 +172,15 @@ class VideoPlayback(
             noTranslationsUntilMs = 0
             applySubtitles(player.currentTracks)
         }
+    }
+
+    /**
+     * Before anything of the picture is loaded. It's up to the screen to have it back, since it's also hidden while the
+     * app is out of sight, see [io.github.youtopia.ui.video.HideVideoWhenUnseen].
+     */
+    private fun applySoundOnly() {
+        val video = player.currentMediaItem?.let(VideoItems::video) ?: return
+        if (settings.soundOnly && !video.isShorts) player.setVideoHidden(true)
     }
 
     private fun applySubtitles(tracks: Tracks) {
@@ -304,4 +315,11 @@ class VideoPlayback(
         const val NO_TRANSLATIONS_MS = 30 * 60_000L
         const val ENOUGH_PLAYED_MS = 60_000L
     }
+}
+
+/** Then none of it is loaded either. */
+fun Player.setVideoHidden(hidden: Boolean) {
+    val parameters = trackSelectionParameters
+    if (C.TRACK_TYPE_VIDEO in parameters.disabledTrackTypes == hidden) return
+    trackSelectionParameters = parameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, hidden).build()
 }
