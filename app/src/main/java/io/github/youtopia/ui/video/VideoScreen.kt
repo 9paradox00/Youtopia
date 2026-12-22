@@ -98,6 +98,7 @@ import io.github.youtopia.playback.closestTo
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
+import io.github.youtopia.ui.common.rememberIsTouchExplored
 import io.github.youtopia.ui.common.windowRoom
 import io.github.youtopia.ui.downloads.DownloadSheets
 import io.github.youtopia.ui.glass.GlassCover
@@ -171,6 +172,8 @@ fun VideoScreen(
     val infoState = key(video.id) { rememberLazyGridState() }
     val commentsState = key(video.id) { rememberLazyListState() }
     var areControlsVisible by remember { mutableStateOf(true) }
+    // They'd go from under the finger, with nothing left to tell how to have them back.
+    val areControlsKept = rememberIsTouchExplored()
     val snackbar = remember { SnackbarHostState() }
 
     SideEffect { place.fillsWindow = fillsWindow }
@@ -346,7 +349,7 @@ fun VideoScreen(
                         place = place,
                         zoom = zoom,
                         isFullscreen = fullscreen.isFullscreen,
-                        areControlsVisible = areControlsVisible,
+                        areControlsVisible = areControlsVisible || areControlsKept,
                         canHideControls = !isSheetOpen,
                         // Otherwise it's below the picture.
                         heading = video.copy(author = details?.channel?.name ?: video.author).takeIf { fullscreen.isFullscreen },

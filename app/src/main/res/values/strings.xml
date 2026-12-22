@@ -123,7 +123,6 @@
     <string name="no_downloads">No downloads yet</string>
     <string name="no_downloads_hint">Tap Download under a video to watch it here without the internet.</string>
     <string name="more_actions">More actions</string>
-    <string name="play_or_pause">Play or pause</string>
     <string name="history">History</string>
     <string name="open_history">What you have watched</string>
     <string name="history_empty">The videos you watch will be here.</string>

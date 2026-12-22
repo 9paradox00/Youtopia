@@ -71,6 +71,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -317,7 +318,7 @@ private fun ShortPicture(
     onBounds: (Rect) -> Unit,
 ) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().then(if (fillsWindow) Modifier else Modifier.statusBarsPadding()).playByTouch(player),
+        Modifier.fillMaxSize().then(if (fillsWindow) Modifier else Modifier.statusBarsPadding()).playByTouch(player, isPlaying = state?.isPlaying == true),
         contentAlignment = Alignment.TopCenter,
     ) {
         val height = if (fillsWindow) maxHeight else minOf(maxHeight, maxWidth * 16 / 9)
@@ -377,13 +378,16 @@ private fun roomBesidePicture(): Dp? {
 
 /** A tap pauses and plays, a long press makes it twice as fast until the finger is lifted. */
 @Composable
-private fun Modifier.playByTouch(player: Player?): Modifier {
+private fun Modifier.playByTouch(player: Player?, isPlaying: Boolean): Modifier {
     if (player == null) return this
-    val label = stringResource(R.string.play_or_pause)
+    val description = stringResource(if (isPlaying) R.string.pause else R.string.play)
     val haptic = LocalHapticFeedback.current
     fun toggle() = if (player.playWhenReady) player.pause() else player.play()
     return semantics {
-        onClick(label) {
+        // Without a name a screen reader passes it by.
+        contentDescription = description
+        role = Role.Button
+        onClick {
             toggle()
             true
         }
@@ -482,6 +486,7 @@ private fun Progress(player: Player, segments: List<SkipSegment>) {
         positionMs = if (seeking.isActive) seeking.positionMs else progress.currentPositionMs,
         bufferedMs = progress.bufferedPositionMs,
         durationMs = duration,
+        isPlaying = player.isPlaying,
         segments = segments,
         chapters = emptyList(),
         frameRowMsPerPx = null,

@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -249,9 +250,13 @@ fun PlayerOverlay(
             onControlsVisible(true)
         }
     }
-    LaunchedEffect(areControlsVisible, state?.isPlaying, isSeeking, canHideControls) {
+    // Some need longer to find the right one, which there's a setting for in the system.
+    val timeoutMs = LocalAccessibilityManager.current
+        ?.calculateRecommendedTimeoutMillis(CONTROLS_TIMEOUT_MS, containsIcons = true, containsText = true, containsControls = true)
+        ?: CONTROLS_TIMEOUT_MS
+    LaunchedEffect(areControlsVisible, state?.isPlaying, isSeeking, canHideControls, timeoutMs) {
         if (areControlsVisible && state?.isPlaying == true && !isSeeking && canHideControls) {
-            delay(CONTROLS_TIMEOUT_MS)
+            delay(timeoutMs)
             onControlsVisible(false)
         }
     }

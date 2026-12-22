@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -30,6 +31,7 @@ import io.github.youtopia.data.SkipSegment
  * Shows what's buffered, where the chapters begin and what SponsorBlock skips. The finger seeks finer above the bar: as
  * fine as the row of frames that opens then, or the finer the higher if there are no frames.
  *
+ * @param isPlaying whether the position goes on by itself, which isn't read out each second
  * @param frameRowMsPerPx how far a pixel goes on the row of frames, null if there are none
  * @param onSeeking where the finger is, and whether it has gone up to seek finer
  * @param onSeek the finger is lifted
@@ -39,6 +41,7 @@ fun SeekBar(
     positionMs: Long,
     bufferedMs: Long,
     durationMs: Long,
+    isPlaying: Boolean,
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
     frameRowMsPerPx: Float?,
@@ -54,12 +57,14 @@ fun SeekBar(
     val currentFrameRow by rememberUpdatedState(frameRowMsPerPx)
     val currentOnSeek by rememberUpdatedState(onSeek)
     val description = stringResource(R.string.playback_position)
+    val spoken = remember { SpokenPosition() }
+    val spokenMs = spoken.at(positionMs, isPlaying)
     Canvas(
         modifier
             .semantics {
                 contentDescription = description
-                stateDescription = formatTime(positionMs)
-                progressBarRangeInfo = ProgressBarRangeInfo(positionMs.toFloat().coerceIn(0f, durationMs.toFloat()), 0f..durationMs.toFloat())
+                stateDescription = formatTime(spokenMs)
+                progressBarRangeInfo = ProgressBarRangeInfo(spokenMs.toFloat().coerceIn(0f, durationMs.toFloat()), 0f..durationMs.toFloat())
                 setProgress {
                     currentOnSeeking(it.toLong().coerceIn(0, durationMs), false)
                     currentOnSeek()
@@ -115,3 +120,23 @@ fun seekPrecision(up: Float): Float = (1 / (1 + ((up - 48) / 24).coerceAtLeast(0
 
 /** SponsorBlock's own. */
 private val SegmentColor = Color(0xFF00D400)
+
+/**
+ * The position for a screen reader. It says every change of what it's at, so it would talk over the video each second.
+ * While the video plays the position is only told anew now and then, and at once after a jump.
+ */
+internal class SpokenPosition {
+    private var spokenMs = 0L
+    private var lastMs = 0L
+
+    fun at(positionMs: Long, isPlaying: Boolean): Long {
+        val isJump = positionMs - lastMs !in 0..JUMP_MS
+        lastMs = positionMs
+        if (!isPlaying || isJump || positionMs - spokenMs >= SPEAK_EVERY_MS) spokenMs = positionMs
+        return spokenMs
+    }
+}
+
+/** More than passes between two ticks at the highest speed. */
+private const val JUMP_MS = 4_000L
+private const val SPEAK_EVERY_MS = 30_000L

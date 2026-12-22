@@ -47,8 +47,12 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import io.github.youtopia.R
 
 /**
  * A sheet of glass that floats up from the bottom, over a dimmed screen. It's drawn in the screen's own window, so it
@@ -63,12 +67,14 @@ fun BoxScope.GlassSheet(
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
 
+    val close = stringResource(R.string.close)
     AnimatedVisibility(visible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.35f))
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                .semantics { contentDescription = close },
         )
     }
 

@@ -176,11 +176,13 @@ fun PlayerControls(
                 style = GlassStyles.Clear,
             ) {
                 Row(Modifier.height(sizes.bar).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TimeText(formatTime(position))
+                    // The bar says it.
+                    TimeText(formatTime(position), Modifier.clearAndSetSemantics {})
                     SeekBar(
                         positionMs = position,
                         bufferedMs = progress.bufferedPositionMs,
                         durationMs = duration,
+                        isPlaying = state.isPlaying,
                         segments = segments,
                         chapters = chapters,
                         frameRowMsPerPx = rowMsPerPx,
@@ -530,8 +532,8 @@ fun PlayerSpinner(modifier: Modifier = Modifier) =
     CircularWavyProgressIndicator(modifier, color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))
 
 @Composable
-private fun TimeText(text: String) =
-    Text(text, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+private fun TimeText(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1)
 
 /** Like 3:07 or 1:02:45. */
 fun formatTime(ms: Long): String {

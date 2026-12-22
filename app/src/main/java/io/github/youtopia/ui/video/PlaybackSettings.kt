@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
 import io.github.youtopia.data.SkipCategory
@@ -202,6 +204,8 @@ private fun <T> Choice(
                 selected = it == selected,
                 onClick = { onSelect(it) }.felt(Touch.Choice),
                 label = { Text(label(it)) },
+                // One of them, where a chip by itself is a check box.
+                modifier = Modifier.semantics { role = Role.RadioButton },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,

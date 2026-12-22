@@ -54,6 +54,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -162,7 +164,10 @@ fun InfoPanel(
         enter = EnterTransition.None,
         exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
     ) {
-        GlassSurface(Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag, rememberRise()), style = denseGlass()) {
+        GlassSurface(
+            Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag, rememberRise()).semantics { paneTitle = title },
+            style = denseGlass(),
+        ) {
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))
                 Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
