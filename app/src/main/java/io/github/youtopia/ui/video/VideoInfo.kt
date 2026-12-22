@@ -3,10 +3,8 @@ package io.github.youtopia.ui.video
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -33,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -53,7 +50,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -73,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import io.github.youtopia.MainActivity
 import io.github.youtopia.R
@@ -90,16 +88,22 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.downloads.percentText
 import io.github.youtopia.ui.feed.VideoCard
 import io.github.youtopia.ui.glass.GlassPill
+import io.github.youtopia.ui.glass.PillLook
 import io.github.youtopia.ui.glass.glassContent
+import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
-/** The title, the channel, and what can be done about the video. All of it begins and ends where the panels below do. */
+/**
+ * The title, which opens the description, the channel, and what can be done about the video. All of it begins and ends
+ * where the panels below do.
+ */
 @Composable
 fun VideoHeading(
     video: Video,
     details: VideoDetails?,
     marks: Map<Mark, Boolean>,
+    onDescription: () -> Unit,
     onChannelClick: (Channel) -> Unit,
     onSubscribe: (Boolean) -> Unit,
     onLike: (Boolean) -> Unit,
@@ -110,10 +114,25 @@ fun VideoHeading(
 ) {
     val channel = details?.channel
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        SelectionContainer(Modifier.padding(vertical = 4.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .wider(TitleMargin)
+                .clip(smoothShape(16.dp))
+                .clickable(
+                    enabled = details != null,
+                    onClickLabel = stringResource(R.string.description),
+                    role = Role.Button,
+                    onClick = onDescription.felt(),
+                )
+                .padding(horizontal = TitleMargin, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     video.title,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
                 )
                 // The channel is named below.
@@ -122,6 +141,7 @@ fun VideoHeading(
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // Its place is kept until it's loaded.
         if (details == null) Spacer(Modifier.height(ChannelRowHeight))
@@ -133,20 +153,27 @@ fun VideoHeading(
             Modifier.padding(top = 10.dp, bottom = 6.dp),
             short = {
                 if (!video.isLive) DownloadButton(download, onDownload, isShort = true)
-                GlassPill(onSave, sidePadding = ActionPadding) {
+                GlassPill(onSave, look = PillLook.Flat, sidePadding = IconPadding) {
                     Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save), Modifier.size(18.dp))
                 }
             },
         ) {
             LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
             if (!video.isLive) DownloadButton(download, onDownload)
-            GlassPill(onSave, sidePadding = ActionPadding) {
+            GlassPill(onSave, look = PillLook.Flat, sidePadding = ActionPadding) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
             ShareButton(video)
         }
     }
+}
+
+/** Goes beyond its place by [margin] on both sides. */
+private fun Modifier.wider(margin: Dp) = layout { measurable, constraints ->
+    val extra = margin.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * extra))
+    layout(placeable.width - 2 * extra, placeable.height) { placeable.place(-extra, 0) }
 }
 
 @Composable
@@ -187,8 +214,8 @@ fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onS
 @Composable
 fun ShareButton(video: Video) {
     val context = LocalContext.current
-    GlassPill({ context.share(video) }, sidePadding = 10.dp) {
-        Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(20.dp))
+    GlassPill({ context.share(video) }, look = PillLook.Flat, sidePadding = IconPadding) {
+        Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(18.dp))
     }
 }
 
@@ -209,16 +236,17 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
             toggleableState = ToggleableState(isLiked)
         },
         color = if (isLiked) colors.primary else colors.onSurface,
+        look = PillLook.Flat,
         sidePadding = 14.dp,
         touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
         val color = if (isLiked) colors.onPrimary else colors.surface
-        LikeIcon(isLiked, 23.dp, color, isKnown = details != null)
+        LikeIcon(isLiked, 18.dp, color, isKnown = details != null)
         // As wide before it's loaded as with a usual count.
         Text(
             count ?: if (details == null) "      " else stringResource(R.string.like),
             color = color,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
         )
     }
@@ -227,7 +255,7 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
 @Composable
 fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boolean = false) {
     val text = downloadText(download?.state)
-    GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, sidePadding = ActionPadding) {
+    GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, look = PillLook.Flat, sidePadding = if (isShort) IconPadding else ActionPadding) {
         DownloadIcon(download?.state, 18.dp)
         if (!isShort) Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
     }
@@ -311,7 +339,7 @@ fun Context.share(video: Video) {
 }
 
 /**
- * All there is under the player, or beside it: what the video is about, the comments, and what to watch next.
+ * All there is under the player, or beside it: the comments, and what to watch next.
  *
  * @param details null until loaded
  * @param heading null if it's elsewhere
@@ -356,9 +384,6 @@ fun VideoInfo(
                 }
                 return@LazyVerticalGrid
             }
-            details.description?.let { text ->
-                item(key = "description", span = fullWidth) { Description(text, Modifier.padding(horizontal = 12.dp - side)) }
-            }
             if (comments != null) {
                 item(key = "comments", span = fullWidth) {
                     CommentsCard(comments, onComments, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp))
@@ -367,35 +392,6 @@ fun VideoInfo(
             items(details.related, key = { "video ${it.id}" }, contentType = { "video" }) {
                 VideoCard(it, onClick = { onVideoClick(it) }, isInRow = hasColumns)
             }
-        }
-    }
-}
-
-/** A line that opens it. Neither its beginning nor a card: it'd be taken for the comments, which are next. */
-@Composable
-private fun Description(text: String, modifier: Modifier) {
-    var isExpanded by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (isExpanded) 180f else 0f)
-    val label = stringResource(if (isExpanded) R.string.show_less else R.string.show_more)
-    Column(modifier.fillMaxWidth().animateContentSize()) {
-        Row(
-            Modifier.clip(CircleShape)
-                .clickable(onClickLabel = label, role = Role.Button, onClick = { isExpanded = !isExpanded }.felt())
-                .heightIn(min = 44.dp)
-                .padding(end = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
-            Icon(
-                Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                Modifier.size(20.dp).graphicsLayer { rotationZ = turn },
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (isExpanded) SelectionContainer(Modifier.padding(bottom = 10.dp)) {
-            Text(linkedText(text), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -411,5 +407,9 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
 val ChannelRowHeight = 56.dp
 
 /** Small enough for all the buttons to fit into a row on a usual phone. */
-val ActionPadding = 10.dp
+val ActionPadding = 12.dp
+/** Makes an icon alone as wide as it's high. */
+private val IconPadding = 9.dp
+/** How far beyond the title the place to tap goes. */
+private val TitleMargin = 8.dp
 private val MinCardWidth = 320.dp

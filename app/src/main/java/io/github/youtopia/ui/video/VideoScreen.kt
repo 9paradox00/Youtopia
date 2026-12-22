@@ -153,6 +153,8 @@ fun VideoScreen(
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    var isDescriptionOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    val isDescriptionShown = isDescriptionOpen && details != null
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val areCommentsShown = areCommentsOpen && comments != null
     var isChatOpen by rememberSaveable(video.id) { mutableStateOf(false) }
@@ -227,7 +229,7 @@ fun VideoScreen(
         isDownloadOpen || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
-        (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown || isQueueShown))
+        (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isDescriptionShown || isPlaylistShown || isQueueShown))
     LaunchedEffect(isBusy, status.nextAtMs) { if (isBusy && status.nextAtMs != null) viewModel.stay() }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
@@ -236,7 +238,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !isSheetOpen && (!areCommentsShown && !isPlaylistShown && !isQueueShown && !isChatShown || fillsWindow)) {
+        BackHandler(enabled = !isSheetOpen && (!areCommentsShown && !isDescriptionShown && !isPlaylistShown && !isQueueShown && !isChatShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -273,6 +275,7 @@ fun VideoScreen(
                         video = video,
                         details = details,
                         marks = marks,
+                        onDescription = { isDescriptionOpen = true },
                         onChannelClick = { onChannelClick(it, video.id) },
                         onSubscribe = viewModel::setSubscribed,
                         onLike = viewModel::setLiked,
@@ -286,7 +289,6 @@ fun VideoScreen(
                 },
                 info = { heading ->
                     if (!isOnlyWindow) CompositionLocalProvider(LocalTextLinks provides links) {
-                        // Another video begins with its description collapsed.
                         key(video.id) {
                             VideoInfo(
                                 details, comments, { areCommentsOpen = true }, onVideoClick, infoState,
@@ -334,6 +336,14 @@ fun VideoScreen(
                                 areCommentsOpen = false
                                 viewModel.openReplies(null)
                             },
+                        )
+                        // Over the others: beside the player the title stays in reach while they're open.
+                        DescriptionPanel(
+                            visible = isDescriptionShown,
+                            video = video,
+                            details = details,
+                            handlesBack = !isMinimized && !fillsWindow,
+                            onDismiss = { isDescriptionOpen = false },
                         )
                     }
                 },

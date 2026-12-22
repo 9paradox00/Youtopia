@@ -182,6 +182,8 @@ class YouTubeRepository(
         val metadata = metadata(videoId) ?: throw AppException(AppError.Unknown)
         return VideoDetails(
             description = metadata.description?.takeIf { it.isNotBlank() },
+            views = metadata.viewCount?.takeIf { it.isNotBlank() },
+            published = metadata.publishedDate?.takeIf { it.isNotBlank() },
             chapters = metadata.chapters.orEmpty().filterNotNull()
                 .filter { it.startTimeMs >= 0 }
                 .map { Chapter(it.title.orEmpty(), it.startTimeMs) }

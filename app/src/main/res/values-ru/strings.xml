@@ -106,6 +106,8 @@
     <string name="unsubscribe">Отписаться</string>
     <string name="unsubscribe_question">Хотите отписаться от канала «%1$s»?</string>
     <string name="description">Описание</string>
+    <string name="no_description">Описания нет</string>
+    <string name="chapters">Таймкоды</string>
     <string name="open_channel">Открыть канал</string>
     <string name="videos">Видео</string>
     <string name="channel_empty">На этом канале нет видео.</string>

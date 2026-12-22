@@ -108,6 +108,8 @@
     <string name="unsubscribe">Unsubscribe</string>
     <string name="unsubscribe_question">Do you want to unsubscribe from “%1$s”?</string>
     <string name="description">Description</string>
+    <string name="no_description">No description</string>
+    <string name="chapters">Chapters</string>
     <string name="open_channel">Open the channel</string>
     <string name="videos">Videos</string>
     <string name="channel_empty">This channel has no videos.</string>

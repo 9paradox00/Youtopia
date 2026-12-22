@@ -1,6 +1,10 @@
 package io.github.youtopia.ui.common
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -22,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.ui.glass.GlassPill
+import io.github.youtopia.ui.glass.PillLook
 import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -40,9 +45,11 @@ fun SubscribeButton(channelName: String, isSubscribed: Boolean, onChange: (Boole
         { if (isSubscribed) isAsking = true else onChange(true) },
         modifier,
         color = if (isSubscribed) null else colors.primary,
-        isOutlined = isSubscribed,
+        look = if (isSubscribed) PillLook.Outline else PillLook.Flat,
+        sidePadding = 14.dp,
         touch = if (isSubscribed) Touch.Press else Touch.Done,
     ) {
+        if (isSubscribed) Icon(Icons.Default.Check, contentDescription = null, Modifier.size(16.dp), colors.onSurfaceVariant)
         Text(
             stringResource(if (isSubscribed) R.string.subscribed else R.string.subscribe),
             color = if (isSubscribed) colors.onSurfaceVariant else colors.onPrimary,

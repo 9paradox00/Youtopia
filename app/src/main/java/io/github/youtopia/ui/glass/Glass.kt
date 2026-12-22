@@ -240,7 +240,6 @@ fun GlassButtonSurface(
  * background is too soft for refraction to show, while real glass is rendered anew for every card in every frame.
  *
  * @param fillsWidth whether the content has to be as wide as the surface, should that be wider
- * @param isOutlined only with a line around it, no glass
  * @param longClickLabel what [onLongClick] does, for those who can't see
  */
 @Composable
@@ -249,7 +248,7 @@ fun GlassCardSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     fillsWidth: Boolean = false,
-    isOutlined: Boolean = false,
+    look: PillLook = PillLook.Glass,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
     touch: Touch = Touch.Press,
@@ -271,7 +270,8 @@ fun GlassCardSurface(
             }
             .then(
                 when {
-                    isOutlined -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    look == PillLook.Flat -> Modifier
+                    look == PillLook.Outline -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                     isPlain -> Modifier.plainPanel(shape, overPicture = false)
                     else -> Modifier.frostedPanel(shape)
                 },
@@ -290,11 +290,18 @@ fun GlassCardSurface(
     )
 }
 
+enum class PillLook {
+    Glass,
+    /** An even colour, for buttons of the content itself. */
+    Flat,
+    /** Only a line around it, for what shouldn't draw the eye. */
+    Outline,
+}
+
 /**
  * A small button of any width, or a tab, that scrolls with the content.
  *
- * @param color instead of glass
- * @param isOutlined without the glass, for what shouldn't draw the eye
+ * @param color instead of glass, or of the usual one of [PillLook.Flat]
  * @param sidePadding the least there is: more if the button is made wider than it needs to be
  */
 @Composable
@@ -302,15 +309,16 @@ fun GlassPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color? = null,
-    isOutlined: Boolean = false,
+    look: PillLook = PillLook.Glass,
     sidePadding: Dp = 16.dp,
     touch: Touch = Touch.Press,
     content: @Composable RowScope.() -> Unit,
-) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, isOutlined = isOutlined, touch = touch) {
+) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, look = look, touch = touch) {
+    val fill = color ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f).takeIf { look == PillLook.Flat }
     Row(
         Modifier
-            .then(if (color != null) Modifier.background(color) else Modifier)
-            .heightIn(min = 40.dp)
+            .then(if (fill != null) Modifier.background(fill) else Modifier)
+            .heightIn(min = if (look == PillLook.Glass) 40.dp else 36.dp)
             .padding(horizontal = sidePadding, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

@@ -111,6 +111,10 @@ class VideoDetails(
     val channel: Channel? = null,
     val likes: String? = null,
     val isLiked: Boolean = false,
+    /** Like "25M views", as YouTube puts it. */
+    val views: String? = null,
+    /** Like "Published on Oct 5, 2017", as YouTube puts it. */
+    val published: String? = null,
     val video: Video? = null,
 )
 
