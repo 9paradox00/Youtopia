@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Warning
@@ -47,9 +48,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,8 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -89,7 +90,6 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.downloads.percentText
 import io.github.youtopia.ui.feed.VideoCard
 import io.github.youtopia.ui.glass.GlassPill
-import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -359,7 +359,7 @@ fun VideoInfo(
                 return@LazyVerticalGrid
             }
             details.description?.let { text ->
-                item(key = "description", span = fullWidth) { Description(text, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) }
+                item(key = "description", span = fullWidth) { Description(text, Modifier.padding(horizontal = 12.dp - side)) }
             }
             if (comments != null) {
                 item(key = "comments", span = fullWidth) {
@@ -373,18 +373,20 @@ fun VideoInfo(
     }
 }
 
-/** Only its beginning until it's tapped. */
+/** A line that opens it. Neither its beginning nor a card: it'd be taken for the comments, which are next. */
 @Composable
 private fun Description(text: String, modifier: Modifier) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
-    var isLong by remember { mutableStateOf(false) }
-    GlassSurface(modifier.fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .then(if (isLong || isExpanded) Modifier.clickable(onClick = { isExpanded = !isExpanded }.felt()) else Modifier)
-                .animateContentSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+    val turn by animateFloatAsState(if (isExpanded) 180f else 0f)
+    val label = stringResource(if (isExpanded) R.string.show_less else R.string.show_more)
+    Column(modifier.fillMaxWidth().animateContentSize()) {
+        Row(
+            Modifier.clip(CircleShape)
+                .clickable(onClickLabel = label, role = Role.Button, onClick = { isExpanded = !isExpanded }.felt())
+                .heightIn(min = 44.dp)
+                .padding(end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
             Icon(
@@ -408,7 +410,6 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.labelLarge,
 )
 
-private val EmptyLines = Regex("\n\\s*\n")
 val ChannelRowHeight = 56.dp
 
 /** Small enough for all the buttons to fit into a row on a usual phone. */
