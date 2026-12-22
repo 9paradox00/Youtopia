@@ -44,10 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.UserAccount
+import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.BackButton
-import io.github.youtopia.ui.common.MaxTextWidth
 import io.github.youtopia.ui.common.LockScreenRow
+import io.github.youtopia.ui.common.MaxTextWidth
 import io.github.youtopia.ui.common.SwitchRow
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.glass.GlassScreen
@@ -64,6 +65,7 @@ import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
 import io.github.youtopia.ui.updates.VersionRow
+import io.github.youtopia.ui.video.Choice
 import io.github.youtopia.ui.video.SkipSheet
 import io.github.youtopia.ui.video.skipText
 
@@ -83,10 +85,10 @@ fun AccountScreen(
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
     val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
-    var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
-    var isRemoving by remember { mutableStateOf(false) }
     val turnsWithPhone by viewModel.turnsWithPhone.collectAsStateWithLifecycle()
     val homeColumns by viewModel.homeColumns.collectAsStateWithLifecycle()
+    var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
+    var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
     val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
     val update by updates.state.collectAsStateWithLifecycle()
@@ -179,20 +181,27 @@ fun AccountScreen(
                         checked = pauseOnLeave,
                         onChange = viewModel::setPauseOnLeave,
                     )
-                    LockScreenRow()
-                }
                     SwitchRow(
                         title = stringResource(R.string.turns_with_phone),
                         hint = stringResource(R.string.turns_with_phone_hint),
                         checked = turnsWithPhone,
                         onChange = viewModel::setTurnsWithPhone,
                     )
+                    LockScreenRow()
+                }
             }
             SectionTitle(stringResource(R.string.links))
             GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
             SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
                 Column {
+                    Choice(
+                        title = stringResource(R.string.home_cards),
+                        options = (1..SettingsRepository.MAX_HOME_COLUMNS).toList(),
+                        selected = homeColumns,
+                        label = { stringResource(HomeCardLabels[it - 1]) },
+                        onSelect = viewModel::setHomeColumns,
+                    )
                     SwitchRow(
                         title = stringResource(R.string.touch_feedback),
                         hint = stringResource(R.string.touch_feedback_hint),
@@ -290,6 +299,8 @@ private fun RemoveAccount(account: UserAccount, onRemove: () -> Unit, onCancel: 
         }
     }
 }
+
+private val HomeCardLabels = listOf(R.string.home_cards_large, R.string.home_cards_medium, R.string.home_cards_small)
 
 /** The glass is the background. */
 @Composable

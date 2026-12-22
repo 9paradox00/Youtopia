@@ -67,6 +67,10 @@
     <string name="remove_account_text">Аккаунт будет удалён из этого приложения. Полностью отозвать доступ можно в настройках аккаунта Google.</string>
 
     <string name="appearance">Оформление</string>
+    <string name="home_cards">Видео на главной</string>
+    <string name="home_cards_large">Крупно</string>
+    <string name="home_cards_medium">По 2 в ряд</string>
+    <string name="home_cards_small">По 3 в ряд</string>
     <string name="reduce_transparency">Меньше прозрачности</string>
     <string name="reduce_transparency_hint">Спокойные панели вместо стекла. В режиме энергосбережения включается само</string>
 

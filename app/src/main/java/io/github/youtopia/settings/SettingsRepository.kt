@@ -100,6 +100,17 @@ class SettingsRepository(context: Context) {
         .map { it[REDUCE_TRANSPARENCY] ?: false }
         .distinctUntilChanged()
 
+    /** How many videos there are in a row on the home screen of a phone, from 1 to [MAX_HOME_COLUMNS]. */
+    val homeColumns: Flow<Int> = store.data
+        .catch { e ->
+            if (e !is IOException) throw e
+            emit(emptyPreferences())
+        }
+        .map { (it[HOME_COLUMNS] ?: 1).coerceIn(1, MAX_HOME_COLUMNS) }
+        .distinctUntilChanged()
+
+    suspend fun setHomeColumns(columns: Int) = edit { it[HOME_COLUMNS] = columns }
+
     /** Whether presses are felt. */
     val touchFeedback: Flow<Boolean> = store.data
         .catch { e ->

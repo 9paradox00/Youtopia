@@ -40,6 +40,22 @@ data class FeedState(
     val generation: Int = 0,
 )
 
+/**
+ * Moves the videos that would be left alone in a row before the Shorts to after them, for there to be no holes between.
+ * The last ones stay: more of them may come.
+ */
+internal fun List<FeedSection>.inFullRows(columns: Int): List<FeedSection> {
+    val lastIndex = indexOfLast { !it.isShorts }
+    var left = emptyList<Video>()
+    return flatMapIndexed { index, section ->
+        if (section.isShorts) return@flatMapIndexed listOf(section)
+        val videos = left + section.videos
+        val whole = if (index == lastIndex) videos.size else videos.size - videos.size % columns
+        left = videos.drop(whole)
+        if (whole > 0) listOf(FeedSection(videos.take(whole))) else emptyList()
+    }
+}
+
 fun FeedState.videos(): List<Video> = sections.flatMap { it.videos }
 
 fun FeedState.without(ids: Set<String>): FeedState =

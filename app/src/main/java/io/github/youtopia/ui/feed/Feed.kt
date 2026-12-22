@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -48,6 +49,7 @@ import kotlinx.coroutines.flow.filter
  *
  * @param hasShortsInGrid whether Shorts are the feed itself rather than a row in it
  * @param hasRows whether videos are shown in one line each, smaller than on cards
+ * @param columns how many videos there are beside each other on a phone. On wider screens there are more, the smaller they are.
  * @param header scrolls along, on top of the videos or of what's there instead of them
  * @param empty shown if there turn out to be no videos at all
  */
@@ -62,6 +64,7 @@ fun Feed(
     contentPadding: PaddingValues = PaddingValues(),
     hasShortsInGrid: Boolean = false,
     hasRows: Boolean = false,
+    columns: Int = 1,
     header: (@Composable () -> Unit)? = null,
     empty: @Composable () -> Unit,
 ) {
@@ -101,25 +104,27 @@ fun Feed(
     }
 
     val room = windowRoom()
+    val isDense = columns > 1 && !hasRows && !hasShortsInGrid
     // Cards beside each other are as far apart as those one under another.
-    val inset = if (room.isWide) 6.dp else 12.dp
+    val inset = if (room.isWide || isDense) 6.dp else 12.dp
     val direction = LocalLayoutDirection.current
-    val padding = if (!room.isWide) contentPadding else PaddingValues(
+    val padding = if (!room.isWide && !isDense) contentPadding else PaddingValues(
         start = contentPadding.calculateStartPadding(direction) + 6.dp,
         top = contentPadding.calculateTopPadding(),
         end = contentPadding.calculateEndPadding(direction) + 6.dp,
         bottom = contentPadding.calculateBottomPadding(),
     )
     val fling = rememberDeviceFling()
+    val sections = remember(state.sections, isDense, columns) { if (isDense && !room.isWide) state.sections.inFullRows(columns) else state.sections }
     val isShortsGrid = !hasRows && hasShortsInGrid && state.sections.all { it.isShorts }
     LazyVerticalGrid(
         columns = when {
             isShortsGrid -> GridCells.Adaptive(160.dp)
             hasRows -> GridCells.Adaptive(340.dp)
-            !room.isWide -> GridCells.Fixed(1)
+            !room.isWide -> GridCells.Fixed(if (isDense) columns else 1)
             // In a low window a wide card wouldn't fit into the height.
-            room.isLow -> GridCells.Adaptive(240.dp)
-            else -> GridCells.Adaptive(320.dp)
+            room.isLow -> GridCells.Adaptive(if (isDense) DenseCardWidth else 240.dp)
+            else -> GridCells.Adaptive(if (!isDense) 320.dp else if (columns == 2) 240.dp else DenseCardWidth)
         },
         modifier = modifier.fillMaxSize(),
         state = gridState,
@@ -129,7 +134,7 @@ fun Feed(
         if (header != null) fullWidthItem("header") { Column { header() } }
         if (status is FeedStatus.Failed && !status.isMore) fullWidthItem("error") { ErrorRow(status, onRetry) }
 
-        state.sections.forEachIndexed { index, section ->
+        sections.forEachIndexed { index, section ->
             if (hasRows) {
                 items(section.videos, key = { "video ${it.id}" }, contentType = { "row" }) {
                     VideoRow(it, onClick = { onVideoClick(it) }, Modifier.animateItem())
@@ -150,7 +155,7 @@ fun Feed(
                 }
             } else {
                 items(section.videos, key = { "video ${it.id}" }, contentType = { "video" }) {
-                    VideoCard(it, onClick = { onVideoClick(it) }, isInRow = room.isWide)
+                    VideoCard(it, onClick = { onVideoClick(it) }, isInRow = room.isWide || isDense, size = if (isDense) columns else 1)
                 }
             }
         }
@@ -181,4 +186,5 @@ private fun ErrorRow(failure: FeedStatus.Failed, onRetry: () -> Unit) {
 private fun LazyGridScope.fullWidthItem(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = key.substringBefore(' ')) { content() }
 
+private val DenseCardWidth = 180.dp
 private const val LOAD_MORE_AHEAD = 6

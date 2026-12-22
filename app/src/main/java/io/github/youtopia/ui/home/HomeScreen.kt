@@ -25,11 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.account.AccountViewModel
@@ -94,6 +96,8 @@ fun HomeScreen(
     val topBar = rememberHidingBarState()
     val navigation = if (windowRoom().isWide) NavigationPlace.Side else NavigationPlace.Bottom
     val padding = glassBarsPadding(navigation)
+    val settings = LocalContext.current.appContainer.settings
+    val columns by settings.homeColumns.collectAsStateWithLifecycle(1)
     val downloads = appViewModel { app, _ -> DownloadsViewModel(app.downloads) }
     val downloaded by downloads.downloads.collectAsStateWithLifecycle()
     var managedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -161,6 +165,7 @@ fun HomeScreen(
                         gridState = grids.getValue(tab),
                         contentPadding = padding,
                         isForShorts = tab == Tab.Shorts,
+                        columns = if (tab == Tab.Home) columns else 1,
                         onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
                     )
                 }
@@ -213,6 +218,7 @@ private fun AccountFeed(
     gridState: LazyGridState,
     contentPadding: PaddingValues,
     isForShorts: Boolean,
+    columns: Int,
     onVideoClick: (Video, FeedPager) -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
@@ -237,6 +243,7 @@ private fun AccountFeed(
             gridState = gridState,
             contentPadding = contentPadding,
             hasShortsInGrid = isForShorts,
+            columns = columns,
         ) {
             CenteredMessage(stringResource(R.string.feed_empty)) { RetryButton(viewModel::refresh) }
         }

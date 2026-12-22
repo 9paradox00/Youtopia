@@ -69,6 +69,10 @@
     <string name="remove_account_text">The account will be removed from this app. To revoke its access altogether, open your Google Account settings.</string>
 
     <string name="appearance">Appearance</string>
+    <string name="home_cards">Videos on the home screen</string>
+    <string name="home_cards_large">Large</string>
+    <string name="home_cards_medium">2 in a row</string>
+    <string name="home_cards_small">3 in a row</string>
     <string name="reduce_transparency">Less transparency</string>
     <string name="reduce_transparency_hint">Plain panels instead of glass. Turns on by itself in power saving</string>
 

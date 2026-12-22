@@ -46,32 +46,59 @@ private val ThumbnailShape = smoothShape(20.dp)
  * The video on glass: its picture inset in the glass, the title and the channel under it.
  *
  * @param isInRow whether there are cards beside this one, which then all get the same height
+ * @param size how small it is: 1 is the usual one, 2 and 3 are for as many in a phone's width
  */
 @Composable
-fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isInRow: Boolean = false) {
+fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isInRow: Boolean = false, size: Int = 1) {
+    val type = MaterialTheme.typography
+    val gap = if (size == 3) 3.dp else 6.dp
     GlassCardSurface(
         onClick = onClick,
         onLongClick = rememberVideoMenu(video),
         longClickLabel = stringResource(R.string.video_actions),
-        modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) 6.dp else 12.dp, vertical = 6.dp),
-        shape = CardShape,
+        modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) gap else 12.dp, vertical = gap),
+        shape = when (size) {
+            1 -> CardShape
+            2 -> smoothShape(22.dp)
+            else -> smoothShape(18.dp)
+        },
     ) {
-        Column(Modifier.padding(8.dp)) {
-            Thumbnail(video, Modifier.fillMaxWidth().aspectRatio(16f / 9))
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 6.dp)) {
+        Column(Modifier.padding(if (size == 1) 8.dp else 5.dp)) {
+            Thumbnail(
+                video,
+                Modifier.fillMaxWidth().aspectRatio(16f / 9),
+                when (size) {
+                    1 -> ThumbnailShape
+                    2 -> smoothShape(17.dp)
+                    else -> smoothShape(13.dp)
+                },
+                isSmall = size == 3,
+            )
+            val side = if (size == 1) 8.dp else 5.dp
+            Column(Modifier.padding(start = side, end = side, top = if (size == 1) 10.dp else 6.dp, bottom = if (size == 1) 6.dp else 3.dp)) {
                 Text(
                     text = video.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = when (size) {
+                        1 -> type.titleMedium
+                        2 -> type.titleSmall
+                        else -> type.labelMedium
+                    },
                     minLines = if (isInRow) 2 else 1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (video.subtitle != null || isInRow) {
+                // There's only room for whose it is.
+                val subtitle = if (size == 3) video.author ?: video.subtitle?.substringBefore(" • ") else video.subtitle
+                if (subtitle != null || isInRow) {
                     Text(
-                        text = video.subtitle.orEmpty(),
-                        modifier = Modifier.padding(top = 4.dp),
+                        text = subtitle.orEmpty(),
+                        modifier = Modifier.padding(top = if (size == 1) 4.dp else 2.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = when (size) {
+                            1 -> type.bodyMedium
+                            2 -> type.bodySmall
+                            else -> type.labelSmall
+                        },
                         maxLines = if (isInRow) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -152,7 +179,7 @@ fun ShortsCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
+fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape, isSmall: Boolean = false) {
     Box(
         modifier
             .clip(shape)
@@ -171,8 +198,8 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
             contentScale = ContentScale.Crop,
         )
         when {
-            video.isLive -> Badge(stringResource(R.string.live), LiveColor)
-            video.badge != null -> Badge(video.badge, Color.Black.copy(alpha = 0.6f))
+            video.isLive -> Badge(stringResource(R.string.live), LiveColor, isSmall)
+            video.badge != null -> Badge(video.badge, Color.Black.copy(alpha = 0.6f), isSmall)
         }
         // Of all the cards only the one whose video goes on is drawn anew.
         val positions = LocalWatchPositions.current
@@ -197,16 +224,16 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape) {
 
 /** On a photo the glass would be lost: a dark capsule keeps the text readable on any picture. */
 @Composable
-private fun BoxScope.Badge(text: String, color: Color) {
+private fun BoxScope.Badge(text: String, color: Color, isSmall: Boolean) {
     Text(
         text = text,
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(8.dp)
+            .padding(if (isSmall) 4.dp else 8.dp)
             .background(color, CircleShape)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = if (isSmall) 5.dp else 8.dp, vertical = if (isSmall) 1.dp else 3.dp),
         color = Color.White,
-        style = MaterialTheme.typography.labelMedium,
+        style = if (isSmall) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
         maxLines = 1,
     )
 }

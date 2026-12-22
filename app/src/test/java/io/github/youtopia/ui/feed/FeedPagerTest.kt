@@ -116,4 +116,16 @@ class FeedPagerTest {
         slow.complete(Unit)
         assertEquals(listOf("new"), sections)
     }
+
+    @Test
+    fun rowsBeforeShortsAreFull() {
+        fun section(vararg ids: String, shorts: Boolean = false) = FeedSection(videos(*ids, shorts = shorts))
+        fun rows(columns: Int, vararg sections: FeedSection) =
+            sections.toList().inFullRows(columns).map { s -> s.videos.joinToString("") { it.id } }
+        val feed = arrayOf(section("a", "b", "c", "d"), section("x", "y", shorts = true), section("e", "f", "g", "h"))
+        assertEquals(listOf("abc", "xy", "defgh"), rows(3, *feed))
+        assertEquals(listOf("abcd", "xy", "efgh"), rows(2, *feed))
+        assertEquals("too few for a row", listOf("xy", "ab"), rows(3, section("a"), section("x", "y", shorts = true), section("b")))
+        assertEquals("nothing after them", listOf("ab", "xy"), rows(3, section("a", "b"), section("x", "y", shorts = true)))
+    }
 }
