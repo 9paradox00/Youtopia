@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.youtopia"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 19
-        versionName = "0.3.16"
+        versionCode = 20
+        versionName = "0.3.17"
 
         // The core brings about 35 MB of native code per ABI. x86_64 is for emulators.
         ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
