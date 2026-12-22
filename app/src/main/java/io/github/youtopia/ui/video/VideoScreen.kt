@@ -615,12 +615,13 @@ private fun VideoLayout(
         val small = minis.single().measure(Constraints.fixed(miniRect.width.roundToInt().coerceAtLeast(0), miniRect.height.roundToInt().coerceAtLeast(0)))
 
         layout(window.width, window.height) {
-            val leaving: GraphicsLayerScope.() -> Unit = {
-                alpha = (1 - place.minimized * 2f).coerceIn(0f, 1f)
-                translationY = place.minimized * window.height / 2
-            }
-            pane?.placeWithLayer(if (hasTwoPanes) left else left + (width - paneWidth) / 2, under, layerBlock = leaving)
-            sidePane?.placeWithLayer(left + sideX, top, layerBlock = leaving)
+            val leaving: GraphicsLayerScope.() -> Unit = { alpha = (1 - place.minimized * 2f).coerceIn(0f, 1f) }
+            // Not the layer's translation: once that's back to zero, Compose (1.13.1) goes on telling its old value to
+            // those who ask where they are inside (GraphicsLayerOwnerLayer.getInverseMatrix), and the glass shows a
+            // wrong part of the background.
+            val below = (place.minimized * window.height / 2).roundToInt()
+            pane?.placeWithLayer(if (hasTwoPanes) left else left + (width - paneWidth) / 2, under + below, layerBlock = leaving)
+            sidePane?.placeWithLayer(left + sideX, top + below, layerBlock = leaving)
             besidePane?.place(width, 0)
             pictureOnly.placeWithLayer(0, 0) {
                 val rect = place.rect
