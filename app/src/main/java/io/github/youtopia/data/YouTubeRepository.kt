@@ -160,7 +160,8 @@ class YouTubeRepository(
     }
 
     fun search(query: String): Flow<List<FeedGroup>> = flow {
-        val groups = content.getSearchObserve(query).awaitCore().orEmpty().filterNotNull()
+        // The core only escapes quotes for JSON: a backslash at the end would break the request.
+        val groups = content.getSearchObserve(query.replace("\\", "\\\\")).awaitCore().orEmpty().filterNotNull()
         // The title of the first group only repeats the query.
         emit(groups.mapIndexed { index, group -> group.toFeedGroup(if (index == 0) null else group.title) })
     }

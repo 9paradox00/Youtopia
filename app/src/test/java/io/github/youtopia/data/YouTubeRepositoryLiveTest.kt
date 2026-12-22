@@ -51,6 +51,13 @@ class YouTubeRepositoryLiveTest {
     }
 
     @Test
+    fun anythingCanBeSearchedFor() {
+        for (query in listOf("big buck bunny \\", "AC\\DC", "it's a trap", "\"big buck bunny\"")) {
+            assertTrue(query, await { repository.search(query).toList() }.flatten().any { it.videos.isNotEmpty() })
+        }
+    }
+
+    @Test
     fun suggestionsAreGiven() {
         assertFalse(await { repository.suggestions("big bu") }.isEmpty())
     }
