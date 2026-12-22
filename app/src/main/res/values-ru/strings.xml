@@ -157,6 +157,9 @@
     <string name="create">Создать</string>
     <string name="playlist_created">Плейлист «%1$s» создан</string>
     <string name="playlist_not_created">Не удалось создать плейлист. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="playlist_refused">YouTube не создал плейлист. Для этого у аккаунта должен быть свой канал, его можно создать на youtube.com.</string>
+    <string name="playlist_local">Только на этом телефоне</string>
+    <string name="move_to_youtube">Отправить на YouTube</string>
     <string name="saved_to">Добавлено в «%1$s»</string>
     <string name="removed_from">Убрано из «%1$s»</string>
     <string name="already_in">Уже есть в «%1$s»</string>

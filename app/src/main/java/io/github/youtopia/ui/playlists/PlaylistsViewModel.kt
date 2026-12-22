@@ -25,14 +25,25 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** @property error of the last loading: what had been there before it stays */
-data class PlaylistsState(val playlists: List<Playlist>? = null, val isLoading: Boolean = true, val error: AppError? = null)
+/**
+ * @property error of the last loading: what had been there before it stays
+ * @property moving the ids of those on their way from the phone to YouTube
+ */
+data class PlaylistsState(
+    val playlists: List<Playlist>? = null,
+    val isLoading: Boolean = true,
+    val error: AppError? = null,
+    val moving: Set<String> = emptySet(),
+)
 
 /** The account's playlists, loaded anew whenever another one is selected. */
 class PlaylistsViewModel(private val accounts: AccountRepository, private val youTube: YouTubeRepository) : ViewModel() {
     private val _state = MutableStateFlow(PlaylistsState())
     val state: StateFlow<PlaylistsState> = _state.asStateFlow()
     private var job: Job? = null
+
+    /** YouTube may list them only a while later. */
+    private var fresh = emptyList<Playlist>()
 
     private val _created = MutableSharedFlow<Result<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -43,15 +54,31 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
         viewModelScope.launch {
             accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().collect {
                 _state.value = PlaylistsState()
+                fresh = emptyList()
                 refresh()
             }
         }
     }
 
-    fun create(title: String) {
+    fun create(title: String) = create(title) { youTube.createPlaylist(title, video = null) }
+
+    /** Puts one that's only on the phone on YouTube. */
+    fun move(playlist: Playlist) {
+        if (playlist.id in _state.value.moving) return
+        _state.update { it.copy(moving = it.moving + playlist.id) }
+        create(playlist.title, playlist.thumbnailUrl) {
+            try {
+                youTube.moveToYouTube(playlist)
+            } finally {
+                _state.update { it.copy(moving = it.moving - playlist.id) }
+            }
+        }
+    }
+
+    private fun create(title: String, thumbnailUrl: String? = null, request: suspend () -> String) {
         viewModelScope.launch {
             val result = try {
-                youTube.createPlaylist(title, video = null)
+                fresh = listOf(Playlist(request(), title, thumbnailUrl = thumbnailUrl)) + fresh
                 Result.success(title)
             } catch (e: CancellationException) {
                 throw e
@@ -69,7 +96,10 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
         _state.update { it.copy(isLoading = true, error = null) }
         job = viewModelScope.launch {
             val error = try {
-                youTube.playlists().collect { playlists -> _state.update { it.copy(playlists = playlists) } }
+                youTube.playlists().collect { playlists ->
+                    val listed = playlists.mapTo(mutableSetOf()) { it.id }
+                    _state.update { it.copy(playlists = fresh.filter { new -> new.id !in listed } + playlists) }
+                }
                 null
             } catch (e: CancellationException) {
                 throw e

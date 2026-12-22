@@ -70,6 +70,9 @@ dependencies {
     implementation(project(":youtubeapi"))
     implementation(project(":sharedutils"))
     implementation(libs.rxjava)
+    // The core's, for the requests it doesn't make. It's in the app anyway, with the core.
+    apply(from = rootProject.file("SharedModules/constants.gradle"))
+    compileOnly("com.squareup.okhttp3:okhttp:${project.extra["okhttpVersion"]}")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

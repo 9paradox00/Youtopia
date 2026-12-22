@@ -24,6 +24,3 @@ fun Context.isOnline(): Flow<Boolean> = callbackFlow {
     connectivity.registerDefaultNetworkCallback(callback)
     awaitClose { connectivity.unregisterNetworkCallback(callback) }
 }.distinctUntilChanged()
-
-/** Whether there's any at all: it may turn out to lead nowhere. */
-fun Context.hasNetwork(): Boolean = getSystemService(ConnectivityManager::class.java).activeNetwork != null

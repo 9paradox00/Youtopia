@@ -362,6 +362,8 @@ private fun ChangeMessages(
                     }
                     snackbar.showSnackbar(resources.getString(text, it.playlist ?: resources.getString(R.string.watch_later)))
                 }
+                is VideoMenuViewModel.Message.NotCreated ->
+                    snackbar.showSnackbar(it.problem.creationProblem(resources), duration = SnackbarDuration.Long)
                 is VideoMenuViewModel.Message.Queued ->
                     snackbar.showSnackbar(resources.getString(if (it.isFirst) R.string.plays_next else R.string.added_to_queue))
                 VideoMenuViewModel.Message.DownloadStarted -> snackbar.showSnackbar(resources.getString(R.string.download_started))

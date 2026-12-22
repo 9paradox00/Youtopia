@@ -61,6 +61,7 @@ class VideoMenuViewModel(
     sealed interface Message {
         /** @property playlist its title, null for "Watch later" */
         class InPlaylist(val change: Change, val playlist: String?) : Message
+        class NotCreated(val problem: Throwable) : Message
         data object DownloadStarted : Message
         class Queued(val isFirst: Boolean) : Message
         class Dismissed(val videoId: String) : Message
@@ -143,7 +144,7 @@ class VideoMenuViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Couldn't create a playlist: ${e.safeDescription}")
-                marks.tellNotSaved()
+                _messages.tryEmit(Message.NotCreated(e))
             }
         }
     }

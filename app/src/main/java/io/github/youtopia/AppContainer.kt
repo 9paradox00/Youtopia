@@ -20,7 +20,6 @@ import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
-import io.github.youtopia.data.hasNetwork
 import io.github.youtopia.data.isOnline
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.downloads.ExportState
@@ -52,7 +51,7 @@ class AppContainer(val context: Context) {
         context.isOnline().shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
     }
 
-    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }, context::hasNetwork) }
+    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }) }
     private val guestHome by lazy { GuestHome(history::lastWatched, youTube::related, youTube::popular) }
     /** The feed of the selected account, or the one for a guest. */
     fun home(): Flow<List<FeedGroup>> = if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()

@@ -159,6 +159,9 @@
     <string name="create">Create</string>
     <string name="playlist_created">“%1$s” is created</string>
     <string name="playlist_not_created">Couldn\'t create the playlist. Check the connection and try again.</string>
+    <string name="playlist_refused">YouTube hasn\'t created the playlist. The account has to have a channel for that, you can make one on youtube.com.</string>
+    <string name="playlist_local">Only on this phone</string>
+    <string name="move_to_youtube">Move to YouTube</string>
     <string name="saved_to">Added to “%1$s”</string>
     <string name="removed_from">Removed from “%1$s”</string>
     <string name="already_in">Already in “%1$s”</string>

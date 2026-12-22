@@ -12,6 +12,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -25,13 +26,13 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Feeds, search and what else there is to know about a video, from the core.
  *
  * @param account the selected account's id, null without one: YouTube tells them different things
- * @param hasNetwork whether the phone is connected to anything
  */
 class YouTubeRepository(
     private val content: ContentService,
@@ -39,7 +40,6 @@ class YouTubeRepository(
     private val comments: CommentsService,
     private val chats: LiveChatService,
     private val account: () -> Int? = { null },
-    private val hasNetwork: () -> Boolean = { true },
 ) : MarkService {
     private val detailsLock = Mutex()
     private val lastDetails = object : LinkedHashMap<Any, VideoDetails>() {
@@ -140,10 +140,19 @@ class YouTubeRepository(
         ).awaitCore()
     }
 
-    override suspend fun createPlaylist(title: String, video: Video?) {
-        // The core doesn't tell that it couldn't, and keeps the playlist to itself.
-        if (!hasNetwork()) throw AppException(AppError.Network)
-        mediaItems.createPlaylistObserve(newPlaylistTitle(title), video?.toMediaItem()).awaitCore()
+    /**
+     * Throws [PlaylistRefused] if YouTube doesn't take it.
+     *
+     * @param video the first one in it, null to leave it empty
+     * @return its id
+     */
+    suspend fun createPlaylist(title: String, video: Video?): String = withContext(Dispatchers.IO) {
+        PlaylistRequests.create(title.trim(), listOfNotNull(video?.id))
+    }
+
+    /** Puts a [Playlist.isLocal] one on YouTube with all its videos, and leaves none on the phone. */
+    suspend fun moveToYouTube(playlist: Playlist): String = withContext(Dispatchers.IO) {
+        PlaylistRequests.create(playlist.title, PlaylistRequests.localVideos(playlist.id)).also { PlaylistRequests.removeLocal(playlist.id) }
     }
 
     /** Only for an account. YouTube doesn't tell whether it has taken it. */
@@ -431,6 +440,7 @@ class YouTubeRepository(
             thumbnailUrl = cardImageUrl,
             // The core puts it like this, whatever the language, for one that's still empty.
             note = badgeText?.takeIf { it.isNotBlank() && it != "0 videos" },
+            isLocal = playlistId?.let(PlaylistRequests::isLocal) == true,
         )
     }
 
@@ -481,7 +491,3 @@ class YouTubeRepository(
         val WIDE_GAP = Regex(" +\u00A0 +")
     }
 }
-
-/** The core puts it into its request as it is, where these would end the title or break the request. */
-internal fun newPlaylistTitle(title: String): String =
-    title.replace('"', '\'').replace('\\', '/').replace(Regex("\\p{Cntrl}+"), " ").trim()

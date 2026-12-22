@@ -24,8 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -124,7 +126,9 @@ fun PlaylistsScreen(
                     contentPadding = padding,
                     flingBehavior = rememberDeviceFling(),
                 ) {
-                    items(playlists, key = { it.id }) { PlaylistRow(it, { onPlaylistClick(it) }, Modifier.animateItem()) }
+                    items(playlists, key = { it.id }) {
+                        PlaylistRow(it, it.id in state.moving, { onPlaylistClick(it) }, { viewModel.move(it) }, Modifier.animateItem())
+                    }
                 }
             }
         }
@@ -161,15 +165,16 @@ private fun CreationMessages(snackbar: SnackbarHostState, created: Flow<Result<S
     val resources = LocalResources.current
     LaunchedEffect(created) {
         created.collectLatest {
-            snackbar.showSnackbar(
-                it.fold({ title -> resources.getString(R.string.playlist_created, title) }, { resources.getString(R.string.playlist_not_created) }),
+            it.fold(
+                { title -> snackbar.showSnackbar(resources.getString(R.string.playlist_created, title)) },
+                { problem -> snackbar.showSnackbar(problem.creationProblem(resources), duration = SnackbarDuration.Long) },
             )
         }
     }
 }
 
 @Composable
-private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit, modifier: Modifier) {
+private fun PlaylistRow(playlist: Playlist, isMoving: Boolean, onClick: () -> Unit, onMove: () -> Unit, modifier: Modifier) {
     GlassCardSurface(onClick, smoothShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
         Row(
             Modifier.padding(8.dp),
@@ -191,9 +196,11 @@ private fun PlaylistRow(playlist: Playlist, onClick: () -> Unit, modifier: Modif
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(playlist.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                playlist.note?.let {
+                val note = if (playlist.isLocal) stringResource(R.string.playlist_local) else playlist.note
+                note?.let {
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodySmall)
                 }
+                if (playlist.isLocal) FilledTonalButton(onMove.felt(), enabled = !isMoving) { Text(stringResource(R.string.move_to_youtube)) }
             }
         }
     }

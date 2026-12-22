@@ -24,7 +24,7 @@ fun GlassSnackbar(data: SnackbarData) {
         style = denseGlass(),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 5)
             data.visuals.actionLabel?.let { label ->
                 TextButton(data::performAction.felt()) { Text(label, style = MaterialTheme.typography.labelLarge) }
             }

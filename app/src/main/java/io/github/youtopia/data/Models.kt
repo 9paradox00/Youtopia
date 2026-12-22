@@ -46,6 +46,7 @@ class FeedGroup(
 /**
  * @property id as YouTube names it when videos are put into it, see [WATCH_LATER]
  * @property browseId what to ask for its videos with, along with [params]
+ * @property isLocal whether it's on the phone only: YouTube hasn't taken it
  * @property note like "12 videos", as YouTube puts it
  */
 @Serializable
@@ -56,6 +57,7 @@ data class Playlist(
     val params: String? = null,
     val thumbnailUrl: String? = null,
     val note: String? = null,
+    val isLocal: Boolean = false,
 ) {
     companion object {
         /** Everybody has this one, named by YouTube. */

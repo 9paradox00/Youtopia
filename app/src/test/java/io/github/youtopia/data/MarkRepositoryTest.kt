@@ -1,12 +1,7 @@
 package io.github.youtopia.data
 
 import android.app.Application
-import com.liskovsoft.mediaserviceinterfaces.CommentsService
-import com.liskovsoft.mediaserviceinterfaces.ContentService
-import com.liskovsoft.mediaserviceinterfaces.LiveChatService
-import com.liskovsoft.mediaserviceinterfaces.MediaItemService
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account
-import io.reactivex.Observable
 import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
@@ -53,7 +48,6 @@ class MarkRepositoryTest {
             calls += "$playlistId $isIn"
             if (takes && playlistId in playlists) playlists = playlists + (playlistId to isIn)
         }
-        override suspend fun createPlaylist(title: String, video: Video?) {}
         override suspend fun playlistsFor(videoId: String) = playlists.map { (id, has) -> PlaylistMark(id, id, has) }
     }
 
@@ -177,32 +171,4 @@ class MarkRepositoryTest {
         assertEquals(true, marks.marks.value[Mark.InPlaylist("PL1", "v")])
         assertEquals(emptyList<MarkProblem>(), problems)
     }
-
-    @Test
-    fun titleCannotBreakTheRequest() {
-        assertEquals("a 'b' c/d e", newPlaylistTitle(" a \"b\" c\\d\n\te "))
-    }
-
-    @Test
-    fun newPlaylistGetsTheTitleGiven() = runTest {
-        val titles = mutableListOf<Any?>()
-        val repository = YouTubeRepository(
-            service<ContentService>(),
-            service<MediaItemService> { name, arguments ->
-                assertEquals("createPlaylistObserve", name)
-                titles += arguments.first()
-                Observable.empty<Void>()
-            },
-            service<CommentsService>(),
-            service<LiveChatService>(),
-        )
-        repository.createPlaylist("Music", video = null)
-        repository.createPlaylist("Films", Video("v", "V"))
-        assertEquals(listOf<Any?>("Music", "Films"), titles)
-    }
-
-    private inline fun <reified T> service(crossinline answer: (String, List<Any?>) -> Any? = { name, _ -> error(name) }): T =
-        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, arguments ->
-            answer(method.name, arguments?.toList().orEmpty())
-        } as T
 }
