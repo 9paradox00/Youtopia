@@ -211,6 +211,12 @@ private fun <T> Choice(
                     containerColor = Color.Transparent,
                     labelColor = MaterialTheme.colorScheme.onSurface,
                 ),
+                // The usual colour is lost on glass over something bright.
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = it == selected,
+                    borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                ),
             )
         }
     }
