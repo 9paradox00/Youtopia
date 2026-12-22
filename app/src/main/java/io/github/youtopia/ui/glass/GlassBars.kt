@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -235,6 +236,7 @@ fun GlassNavigationBar(
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "indicator",
     )
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     GlassSurface(
         modifier = modifier
             .windowInsetsPadding(sideInsets)
@@ -248,7 +250,7 @@ fun GlassNavigationBar(
                 .padding(ItemPadding)
                 .size(itemSize)
                 .graphicsLayer {
-                    if (isAtSide) translationY = indicator * size.height else translationX = indicator * size.width
+                    if (isAtSide) translationY = indicator * size.height else translationX = indicator * size.width * forward
                 }
                 .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), itemShape),
         )
