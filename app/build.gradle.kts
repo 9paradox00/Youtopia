@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -27,6 +28,13 @@ android {
         release {
             // R8. What it has to keep is in src/main/keepRules, what to compile ahead of time in baseline-prof.txt.
             optimization { enable = true }
+        }
+    }
+
+    // The builds the profile module runs are installed next to nothing else, with the debug key.
+    androidComponents.finalizeDsl { dsl ->
+        dsl.buildTypes.matching { it.name == "nonMinifiedRelease" || it.name == "benchmarkRelease" }.configureEach {
+            signingConfig = dsl.signingConfigs.getByName("debug")
         }
     }
 
@@ -70,6 +78,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
+    // Hands the profile in the APK to Android on the first start, as Google Play would at installation.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)

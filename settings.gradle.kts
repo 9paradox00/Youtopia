@@ -15,6 +15,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Youtopia"
 include(":app")
+include(":baselineprofile")
 
 // The modules of the core that the app needs. Their sources are in the submodules and stay unmodified; their build
 // scripts are ours, in core-build/: the core's own ones are written for AGP 4 and its kotlin-android plugin, which
