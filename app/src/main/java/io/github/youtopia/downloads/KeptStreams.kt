@@ -145,6 +145,7 @@ fun DashManifest.choices(voice: Voice?, playability: (Format) -> Int?): List<Str
 }
 
 /** @property bytes null until it's downloaded, if YouTube doesn't tell */
+@UnstableApi
 class Piece(val spec: DataSpec, val bytes: Long?)
 
 /**

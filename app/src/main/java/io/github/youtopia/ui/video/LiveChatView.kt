@@ -140,7 +140,9 @@ private fun LiveChatMessages(chat: LiveChat, bottom: Dp = 0.dp) {
         snapshotFlow { listState.isScrollInProgress }.collect { isScrolling -> if (!isScrolling) isFollowing = !listState.canScrollBackward }
     }
     // Otherwise it'd stay at the message it's at, and the new ones would come out of sight, under it.
-    remember(newestFirst) {
+    val shown = remember { arrayOf(newestFirst) }
+    if (shown[0] !== newestFirst) {
+        shown[0] = newestFirst
         if (isFollowing && !listState.isScrollInProgress) listState.requestScrollToItem(0)
     }
 

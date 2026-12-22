@@ -45,10 +45,7 @@ class AppContainer(val context: Context) {
     }
     val streams by lazy { StreamRepository(core) }
     /** Reads the streams. */
-    @get:OptIn(UnstableApi::class)
-    val http: DataSource.Factory by lazy {
-        DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
-    }
+    val http: DataSource.Factory by lazy(::createHttp)
     val downloads by lazy {
         DownloadRepository(context, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
@@ -73,4 +70,8 @@ class AppContainer(val context: Context) {
             tell = youTube::tellWatched,
         )
     }
+
+    @OptIn(UnstableApi::class)
+    private fun createHttp() =
+        DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
 }

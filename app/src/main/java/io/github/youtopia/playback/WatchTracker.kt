@@ -1,7 +1,9 @@
 package io.github.youtopia.playback
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -55,6 +57,7 @@ class WatchTracker(
     }
 
     /** By now the player has the next one already. */
+    @OptIn(UnstableApi::class)
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         val video = watched ?: return
         if (oldPosition.mediaItem?.mediaId != video.id || newPosition.mediaItem?.mediaId == video.id) return
