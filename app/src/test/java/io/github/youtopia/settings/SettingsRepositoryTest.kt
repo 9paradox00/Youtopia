@@ -3,6 +3,7 @@ package io.github.youtopia.settings
 import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
+import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.youtopia.data.SkipCategory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,24 @@ class SettingsRepositoryTest {
     @Test
     fun defaults() = runTest {
         assertEquals(PlayerSettings(), SettingsRepository(context).player.first())
+    }
+
+    @Test
+    fun aDamagedFileIsStartedAnew() = runTest {
+        context.preferencesDataStoreFile("settings").apply { parentFile!!.mkdirs() }.writeBytes(ByteArray(64) { -1 })
+        val settings = SettingsRepository(context)
+        assertEquals(PlayerSettings(), settings.player.first())
+        settings.setAutoplay(false)
+        assertEquals(false, settings.player.first().autoplay)
+    }
+
+    @Test
+    fun whatCannotBeWrittenIsNotKept() = runTest {
+        // A file where the folder should be.
+        context.preferencesDataStoreFile("settings").parentFile!!.apply { parentFile!!.mkdirs() }.writeText("")
+        val settings = SettingsRepository(context)
+        settings.setAutoplay(false)
+        assertEquals(PlayerSettings(), settings.player.first())
     }
 
     @Test

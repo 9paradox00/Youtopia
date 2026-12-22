@@ -3,7 +3,9 @@ package io.github.youtopia.settings
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.SharedPreferencesMigration
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -48,6 +50,8 @@ data class PlayerSettings(
 /** There must be one for the app: DataStore doesn't allow two on the same file. */
 class SettingsRepository(context: Context) {
     private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
+        // A damaged file couldn't be written to either, and no setting would ever change again.
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
         // The first versions kept the same keys in SharedPreferences.
         migrations = listOf(SharedPreferencesMigration(context, "player")),
         produceFile = { context.preferencesDataStoreFile("settings") },
@@ -105,40 +109,49 @@ class SettingsRepository(context: Context) {
         .map { it[OFFERED_UPDATE] ?: 0 }
         .distinctUntilChanged()
 
-    suspend fun setOfferedUpdate(versionCode: Int) = store.edit { it[OFFERED_UPDATE] = versionCode }
+    suspend fun setOfferedUpdate(versionCode: Int) = edit { it[OFFERED_UPDATE] = versionCode }
 
-    suspend fun setTouchFeedback(enabled: Boolean) = store.edit { it[TOUCH_FEEDBACK] = enabled }
+    suspend fun setTouchFeedback(enabled: Boolean) = edit { it[TOUCH_FEEDBACK] = enabled }
 
-    suspend fun setReduceTransparency(reduce: Boolean) = store.edit { it[REDUCE_TRANSPARENCY] = reduce }
+    suspend fun setReduceTransparency(reduce: Boolean) = edit { it[REDUCE_TRANSPARENCY] = reduce }
 
     /** @param lines null to let the player decide */
-    suspend fun setQuality(lines: Int?) = store.edit { it[QUALITY] = lines ?: 0 }
+    suspend fun setQuality(lines: Int?) = edit { it[QUALITY] = lines ?: 0 }
 
-    suspend fun setSkip(categories: Set<SkipCategory>) = store.edit {
+    suspend fun setSkip(categories: Set<SkipCategory>) = edit {
         it[SKIP_CATEGORIES] = categories.mapTo(HashSet()) { category -> category.id }
         it -= SKIP_SPONSORS
     }
 
-    suspend fun setAutoplay(enabled: Boolean) = store.edit { it[AUTOPLAY] = enabled }
+    suspend fun setAutoplay(enabled: Boolean) = edit { it[AUTOPLAY] = enabled }
 
-    suspend fun setPictureInPicture(enabled: Boolean) = store.edit { it[PICTURE_IN_PICTURE] = enabled }
+    suspend fun setPictureInPicture(enabled: Boolean) = edit { it[PICTURE_IN_PICTURE] = enabled }
 
-    suspend fun setPauseOnLeave(pause: Boolean) = store.edit { it[PAUSE_ON_LEAVE] = pause }
+    suspend fun setPauseOnLeave(pause: Boolean) = edit { it[PAUSE_ON_LEAVE] = pause }
 
-    suspend fun setAskedForNotifications() = store.edit { it[ASKED_FOR_NOTIFICATIONS] = true }
+    suspend fun setAskedForNotifications() = edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 
-    suspend fun setKeepHistory(keep: Boolean) = store.edit { it[KEEP_HISTORY] = keep }
+    suspend fun setKeepHistory(keep: Boolean) = edit { it[KEEP_HISTORY] = keep }
 
     /** @param voice null for the author's own sound */
-    suspend fun setVoice(voice: String?) = store.edit { if (voice != null) it[VOICE] = voice else it -= VOICE }
+    suspend fun setVoice(voice: String?) = edit { if (voice != null) it[VOICE] = voice else it -= VOICE }
 
-    suspend fun setShowSubtitles(show: Boolean) = store.edit { it[SHOW_SUBTITLES] = show }
+    suspend fun setShowSubtitles(show: Boolean) = edit { it[SHOW_SUBTITLES] = show }
 
     /** Shows them as well. */
-    suspend fun setSubtitles(language: String, isAutomatic: Boolean) = store.edit {
+    suspend fun setSubtitles(language: String, isAutomatic: Boolean) = edit {
         it[SHOW_SUBTITLES] = true
         it[SUBTITLE_LANGUAGE] = language
         it[AUTOMATIC_SUBTITLES] = isAutomatic
+    }
+
+    /** With no space left, say, the setting stays as it was. */
+    private suspend fun edit(change: (MutablePreferences) -> Unit) {
+        try {
+            store.edit { change(it) }
+        } catch (e: IOException) {
+            Log.e(TAG, "Couldn't keep a setting", e)
+        }
     }
 
     private companion object {
