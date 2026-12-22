@@ -37,6 +37,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * A sheet of glass that floats up from the bottom, over a dimmed screen. It's drawn in the screen's own window, so it
@@ -191,13 +194,29 @@ fun rememberRise(): () -> Float {
  * @param below how far below its place the sheet is besides, in pixels
  */
 @Composable
-fun Modifier.dragDown(drag: SheetDrag, below: () -> Float = { 0f }): Modifier = graphicsLayer { translationY = drag.offset + below() }
-    .nestedScroll(drag)
-    .draggable(
-        state = rememberDraggableState { drag.offset = (drag.offset + it).coerceAtLeast(0f) },
-        orientation = Orientation.Vertical,
-        onDragStopped = { drag.settle(it) },
-    )
+fun Modifier.dragDown(drag: SheetDrag, below: () -> Float = { 0f }): Modifier {
+    val currentBelow by rememberUpdatedState(below)
+    // What a move uncovers only gets its glass with the next one. If the last of them was a leap, as on a busy phone,
+    // all that it uncovered would stay without glass, so there's always one more, too small to be seen.
+    var last by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(drag) {
+        snapshotFlow { drag.offset + currentBelow() }.collectLatest {
+            last = LAST_MOVE
+            repeat(2) { withFrameNanos {} }
+            last = 0f
+        }
+    }
+    return graphicsLayer { translationY = drag.offset + currentBelow() + last }
+        .nestedScroll(drag)
+        .draggable(
+            state = rememberDraggableState { drag.offset = (drag.offset + it).coerceAtLeast(0f) },
+            orientation = Orientation.Vertical,
+            onDragStopped = { drag.settle(it) },
+        )
+}
+
+/** In pixels. */
+private const val LAST_MOVE = 0.01f
 
 @Composable
 fun rememberSheetDrag(onDismiss: () -> Unit): SheetDrag {
