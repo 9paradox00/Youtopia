@@ -34,8 +34,6 @@ data class PlayerSettings(
     val autoplay: Boolean = true,
     /** Whether the next Short comes by itself, or else each goes round until it's swiped away. */
     val shortsGoOn: Boolean = false,
-    /** Whether a video turns along with the phone even if the system's auto-rotation is off. */
-    val turnsWithPhone: Boolean = true,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
     /** Playback stops when the app is left or the screen turned off; a small window goes on playing. */
@@ -78,7 +76,6 @@ class SettingsRepository(context: Context) {
                     ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
                 autoplay = it[AUTOPLAY] ?: true,
                 shortsGoOn = it[SHORTS_GO_ON] ?: false,
-                turnsWithPhone = it[TURNS_WITH_PHONE] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 pauseOnLeave = it[PAUSE_ON_LEAVE] ?: false,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
@@ -152,8 +149,6 @@ class SettingsRepository(context: Context) {
 
     suspend fun setShortsGoOn(enabled: Boolean) = edit { it[SHORTS_GO_ON] = enabled }
 
-    suspend fun setTurnsWithPhone(enabled: Boolean) = edit { it[TURNS_WITH_PHONE] = enabled }
-
     suspend fun setPictureInPicture(enabled: Boolean) = edit { it[PICTURE_IN_PICTURE] = enabled }
 
     suspend fun setPauseOnLeave(pause: Boolean) = edit { it[PAUSE_ON_LEAVE] = pause }
@@ -195,7 +190,6 @@ class SettingsRepository(context: Context) {
         private val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")
         private val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
         private val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
-        private val TURNS_WITH_PHONE = booleanPreferencesKey("turns_with_phone")
         private val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         private val PAUSE_ON_LEAVE = booleanPreferencesKey("pause_on_leave")
         private val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")

@@ -137,7 +137,7 @@ fun VideoScreen(
     val storyboard by viewModel.storyboard.collectAsStateWithLifecycle()
     val isMinimized by viewModel.isMinimized.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
-    val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true, isMinimized, settings.turnsWithPhone)
+    val fullscreen = rememberFullscreen(isPortraitVideo = playerState?.isPortrait == true, isMinimized)
     val isInPictureInPicture = rememberIsInPictureInPicture()
     val fillsWindow = fullscreen.isFullscreen || isInPictureInPicture
     val place = rememberVideoPlace(isMinimized)

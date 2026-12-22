@@ -48,13 +48,6 @@ class AccountViewModel(
         viewModelScope.launch { settings.setPauseOnLeave(pause) }
     }
 
-    val turnsWithPhone: StateFlow<Boolean> =
-        settings.player.map { it.turnsWithPhone }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
-    fun setTurnsWithPhone(enabled: Boolean) {
-        viewModelScope.launch { settings.setTurnsWithPhone(enabled) }
-    }
-
     val homeColumns: StateFlow<Int> = settings.homeColumns.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1)
 
     fun setHomeColumns(columns: Int) {

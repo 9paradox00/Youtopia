@@ -5,11 +5,13 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Surface
 import android.view.OrientationEventListener
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,12 +38,14 @@ class FullscreenState(val isFullscreen: Boolean, val set: (Boolean) -> Unit)
  * the video, as that of a phone held sideways. Large screens don't let apps turn them, and neither does split screen, so
  * leaving full screen can't rely on turning.
  *
+ * Whether the screen turns along with the phone is up to the user's setting in the system: unless full screen is asked
+ * for, nothing is requested, and with auto-rotation off the system offers to turn with a button of its own.
+ *
  * @param isPortraitVideo such a video takes the whole screen without turning
  * @param isMinimized such a video leaves the screen to others, however the window is
- * @param turnsWithPhone whether the video turns along with the phone even if the system's own auto-rotation is off
  */
 @Composable
-fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean, turnsWithPhone: Boolean): FullscreenState {
+fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): FullscreenState {
     val activity = LocalActivity.current
     val isForVideoAlone = windowRoom().isForVideoAlone
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < LARGE_SCREEN_DP
@@ -73,26 +77,28 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean, turnsWith
 
     // Since full screen was asked for: only then turning it upright is meant to leave it.
     var wasSideways by rememberSaveable { mutableStateOf(false) }
-    val turnsItself = rememberTurnsItself()
+    val system = rememberSystemRotation()
     val isAsked = orientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    // The sensor is only on when there's something to do about the phone being turned.
-    if (isPhone && !isMinimized && (isAsked || turnsWithPhone && !turnsItself && !isPortraitVideo)) {
+    // The sensor is only on when there's something to do about the phone being turned, and never against the user's lock.
+    if (isPhone && !isMinimized && isAsked && system.isAutomatic) {
         OnPhoneTurned { hold ->
             if (activity?.isInMultiWindowMode == true) return@OnPhoneTurned
             when {
-                hold != PhoneHold.Upright -> {
-                    wasSideways = true
-                    if (!isAsked && turnsWithPhone && !turnsItself && !isPortraitVideo) orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                }
+                hold != PhoneHold.Upright -> wasSideways = true
                 // It was only held upright for the phone to be turned back.
                 orientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT -> orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                isAsked && wasSideways -> {
+                wasSideways -> {
                     choice = null
                     orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     wasSideways = false
                 }
             }
         }
+    }
+    // Locked sideways, as after the system's own offer to turn, it would turn back at once. Being turned upright the
+    // system moves the lock along.
+    if (orientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT && !system.isAutomatic && system.isLockedUpright) {
+        SideEffect { orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
     return FullscreenState(isFullscreen) { fullscreen ->
@@ -109,7 +115,8 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean, turnsWith
             // The phone may still be held sideways, so it has to be told.
             !fullscreen && isForVideoAlone -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             !fullscreen || isPortraitVideo -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            // To either side only if the system turns the screen at all.
+            else -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
         }
     }
 }
@@ -148,23 +155,35 @@ private fun OnPhoneTurned(onTurned: (PhoneHold) -> Unit) {
     }
 }
 
-/** Whether the system turns the screen along with the phone. */
+/**
+ * What the user has the system do about the phone being turned.
+ *
+ * @property isAutomatic whether the screen turns along. Otherwise the system offers it with a button of its own.
+ * @property isLockedUpright how the screen stays while it isn't
+ */
+private data class SystemRotation(val isAutomatic: Boolean, val isLockedUpright: Boolean)
+
 @Composable
-private fun rememberTurnsItself(): Boolean {
+private fun rememberSystemRotation(): SystemRotation {
     val resolver = LocalContext.current.contentResolver
-    fun read() = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) != 0
-    var turns by remember { mutableStateOf(read()) }
+    fun read() = SystemRotation(
+        isAutomatic = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) != 0,
+        isLockedUpright = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, Surface.ROTATION_0) == Surface.ROTATION_0,
+    )
+    var rotation by remember { mutableStateOf(read()) }
     DisposableEffect(resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                turns = read()
+                rotation = read()
             }
         }
-        resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, observer)
-        turns = read()
+        for (name in listOf(Settings.System.ACCELEROMETER_ROTATION, Settings.System.USER_ROTATION)) {
+            resolver.registerContentObserver(Settings.System.getUriFor(name), false, observer)
+        }
+        rotation = read()
         onDispose { resolver.unregisterContentObserver(observer) }
     }
-    return turns
+    return rotation
 }
 
 private const val HELD_FOR_MS = 350L

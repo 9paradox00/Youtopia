@@ -265,6 +265,4 @@
     <string name="lock_screen_player_notifications_off">Off: the app may not show notifications. Tap to allow them</string>
     <string name="lock_screen_player_hidden">Hidden: notifications are turned off on the lock screen. Tap to show them</string>
     <string name="pause_on_leave_hint">The video stops when you leave the app or turn the screen off. The small window goes on playing</string>
-    <string name="turns_with_phone">Turn videos with the phone</string>
-    <string name="turns_with_phone_hint">Even if auto-rotation is off in the system</string>
 </resources>
