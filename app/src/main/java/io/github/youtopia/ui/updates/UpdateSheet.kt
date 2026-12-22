@@ -60,7 +60,7 @@ fun BoxScope.UpdateSheet(visible: Boolean, state: UpdateState, viewModel: Update
                     is UpdateState.Installing -> stringResource(R.string.installing_update)
                     is UpdateState.Asking -> stringResource(R.string.confirm_update)
                     is UpdateState.Available if state.isFailed -> stringResource(R.string.update_failed)
-                    else -> stringResource(R.string.update_hint, Formatter.formatShortFileSize(LocalContext.current, update.sizeBytes))
+                    else -> stringResource(R.string.update_hint, Formatter.formatShortFileSize(LocalContext.current, update.downloadBytes(BuildConfig.VERSION_CODE)))
                 },
                 color = if (state is UpdateState.Available && state.isFailed) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,

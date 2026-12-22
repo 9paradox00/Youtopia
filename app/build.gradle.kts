@@ -54,6 +54,9 @@ android {
         jniLibs.excludes += "**/libcronet.*.so"
     }
 
+    // The tests check that the app can read what this makes.
+    sourceSets.getByName("test").java.directories += "../tools/release"
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {

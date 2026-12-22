@@ -127,4 +127,14 @@ class UpdateRepositoryTest {
         val text = """{"versionCode": 3, "versionName": "0.3.0", "sizeBytes": 10, "profileSizeBytes": 7}"""
         assertEquals(next.copy(profileSizeBytes = 7), ReleaseSource.parse(text))
     }
+
+    @Test
+    fun onlyChangesAreDownloadedWhenThereIsAPatch() {
+        val text = """{"versionCode": 3, "versionName": "0.3.0", "sizeBytes": 10, "patches": [{"from": 2, "sizeBytes": 4}]}"""
+        val update = ReleaseSource.parse(text)
+        assertEquals(AppUpdate.Patch(from = 2, sizeBytes = 4), update.patchFrom(installed = 2))
+        assertEquals(4, update.downloadBytes(installed = 2))
+        assertEquals(null, update.patchFrom(installed = 1))
+        assertEquals(10, update.downloadBytes(installed = 1))
+    }
 }

@@ -30,16 +30,28 @@ if [ -n "$(git status --porcelain)" ]; then
     git commit -qm "Version $name" -- $gradle
 fi
 
+# Those with one of the last versions only download what has changed since.
+mkdir "$work/patches"
+for tag in $(gh release list --repo "$repo" --exclude-drafts --limit 6 --json tagName --jq '.[].tagName'); do
+    old=$work/old-$tag
+    gh release download "$tag" --repo "$repo" --dir "$old" --pattern Youtopia.apk --pattern version.json
+    from=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["versionCode"])' "$old/version.json")
+    java tools/release/MakePatch.java "$old/Youtopia.apk" "$work/Youtopia.apk" "$work/patches/from-$from.patch"
+done
+ls -l "$work/patches"
+
 python3 -I - "$work" "$code" "$name" "$notes" <<'PY'
-import json, os, sys
+import json, os, re, sys
 work, code, name, notes = sys.argv[1:]
 version = dict(versionCode=int(code), versionName=name, sizeBytes=os.path.getsize(f"{work}/Youtopia.apk"),
                notes=open(notes, encoding="utf-8").read().strip(),
-               profileSizeBytes=os.path.getsize(f"{work}/Youtopia.dm"))
+               profileSizeBytes=os.path.getsize(f"{work}/Youtopia.dm"),
+               patches=[dict([("from", int(re.search(r"\d+", file)[0])), ("sizeBytes", os.path.getsize(f"{work}/patches/{file}"))])
+                        for file in sorted(os.listdir(f"{work}/patches"))])
 json.dump(version, open(f"{work}/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
-# It's a draft until both files are there.
-gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
+# It's a draft until all the files are there.
+gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" "$work"/patches/*.patch --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
 
 # As the app asks for them. GitHub takes a little while to show the new one as the latest.
 address="https://github.com/$repo/releases"
@@ -50,4 +62,5 @@ for i in $(seq 12); do
 done
 curl -sfL "$address/download/v$name/Youtopia.apk" | cmp - "$work/Youtopia.apk"
 curl -sfL "$address/download/v$name/Youtopia.dm" | cmp - "$work/Youtopia.dm"
+for patch in "$work"/patches/*.patch; do curl -sfL "$address/download/v$name/${patch##*/}" | cmp - "$patch"; done
 echo "$name ($code) is out"

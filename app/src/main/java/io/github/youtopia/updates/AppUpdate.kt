@@ -12,6 +12,7 @@ import kotlinx.serialization.json.Json
  *
  * @property notes what's new, for the user to read
  * @property profileSizeBytes of the profile that tells Android what to compile while installing, 0 if there's none
+ * @property patches what to download instead of the APK, for those who have one of the last versions
  */
 @Serializable
 data class AppUpdate(
@@ -20,7 +21,16 @@ data class AppUpdate(
     val sizeBytes: Long,
     val notes: String = "",
     val profileSizeBytes: Long = 0,
-)
+    val patches: List<Patch> = emptyList(),
+) {
+    /** @property from the versionCode of the APK it's applied to */
+    @Serializable
+    data class Patch(val from: Int, val sizeBytes: Long)
+
+    fun patchFrom(installed: Int): Patch? = patches.find { it.from == installed }
+
+    fun downloadBytes(installed: Int): Long = patchFrom(installed)?.sizeBytes ?: sizeBytes
+}
 
 /**
  * The releases on GitHub. They're in a repository of their own, open to everybody: the one with the code is not.
@@ -33,20 +43,27 @@ class ReleaseSource(private val address: String = "https://github.com/9paradox00
         open("$address/latest/download/version.json") { input, _ -> parse(input.readBytes().decodeToString()) }
 
     /** @param read gets the APK as it comes */
-    fun <T> download(update: AppUpdate, read: (InputStream) -> T): T =
-        open("$address/download/v${update.versionName}/Youtopia.apk") { input, size ->
-            if (size != update.sizeBytes) throw IOException("$size bytes instead of ${update.sizeBytes}")
-            read(input)
-        }
+    fun <T> download(update: AppUpdate, read: (InputStream) -> T): T = open(update, "Youtopia.apk", update.sizeBytes, read)
+
+    /** @param read gets the patch as it comes */
+    fun <T> download(update: AppUpdate, patch: AppUpdate.Patch, read: (InputStream) -> T): T =
+        open(update, "from-${patch.from}.patch", patch.sizeBytes, read)
 
     /**
      * The profile beside the APK, as Google Play hands it to Android with the APKs it installs. Small enough to be held
      * whole.
      */
     fun profile(update: AppUpdate): ByteArray =
-        open("$address/download/v${update.versionName}/Youtopia.dm") { input, size ->
-            if (size != update.profileSizeBytes) throw IOException("$size bytes instead of ${update.profileSizeBytes}")
-            input.readBytes().also { if (it.size.toLong() != size) throw IOException("${it.size} bytes instead of $size") }
+        open(update, "Youtopia.dm", update.profileSizeBytes) { input ->
+            input.readBytes().also {
+                if (it.size.toLong() != update.profileSizeBytes) throw IOException("${it.size} bytes instead of ${update.profileSizeBytes}")
+            }
+        }
+
+    private fun <T> open(update: AppUpdate, file: String, size: Long, read: (InputStream) -> T): T =
+        open("$address/download/v${update.versionName}/$file") { input, actual ->
+            if (actual != size) throw IOException("$file: $actual bytes instead of $size")
+            read(input)
         }
 
     private fun <T> open(url: String, read: (InputStream, size: Long) -> T): T {

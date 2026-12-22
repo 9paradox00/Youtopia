@@ -10,9 +10,14 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import io.github.youtopia.BuildConfig
 import io.github.youtopia.data.safeDescription
+import java.io.FileInputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -36,24 +41,39 @@ class UpdateInstaller(private val context: Context) {
      * With the APK goes its profile, if there's one: Android then compiles what the app runs most while installing it,
      * instead of some day later when the phone is idle and charging, and the new version is as fast from its first
      * start. Should anything go wrong with the profile, the APK is installed alone.
+     *
+     * If there's a patch for the installed version, it's downloaded instead of the APK, twenty times less. Should it
+     * not fit, the APK is downloaded whole.
      */
     suspend fun install(source: ReleaseSource, update: AppUpdate, onStep: (UpdateState) -> Unit) {
-        val profile = if (update.profileSizeBytes > 0) {
+        var profile = if (update.profileSizeBytes > 0) {
             withContext(Dispatchers.IO) {
                 runCatching { source.profile(update) }.onFailure { Log.w(TAG, "No profile: ${it.safeDescription}") }.getOrNull()
             }
         } else {
             null
         }
-        try {
-            install(source, update, profile, onStep)
-        } catch (e: ProfileRefusedException) {
-            Log.w(TAG, "Profile refused: ${e.message}")
-            install(source, update, profile = null, onStep)
+        var patch = update.patchFrom(BuildConfig.VERSION_CODE)
+        while (true) {
+            try {
+                return install(source, update, patch, profile, onStep)
+            } catch (e: BadPatchException) {
+                Log.w(TAG, "Bad patch: ${e.message}")
+                patch = null
+            } catch (e: ProfileRefusedException) {
+                Log.w(TAG, "Profile refused: ${e.message}")
+                profile = null
+            }
         }
     }
 
-    private suspend fun install(source: ReleaseSource, update: AppUpdate, profile: ByteArray?, onStep: (UpdateState) -> Unit) =
+    private suspend fun install(
+        source: ReleaseSource,
+        update: AppUpdate,
+        patch: AppUpdate.Patch?,
+        profile: ByteArray?,
+        onStep: (UpdateState) -> Unit,
+    ) =
         withContext(Dispatchers.IO) {
             // Left from the last time, if the app was closed amid it.
             installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -68,11 +88,22 @@ class UpdateInstaller(private val context: Context) {
             try {
                 installer.openSession(id).use { session ->
                     val job = coroutineContext
-                    source.download(update) { apk ->
-                        session.write(apk, update.sizeBytes) {
-                            job.ensureActive()
-                            onStep(UpdateState.Downloading(update, it))
+                    val onProgress = { progress: Float ->
+                        job.ensureActive()
+                        onStep(UpdateState.Downloading(update, progress))
+                    }
+                    session.openWrite("Youtopia.apk", 0, update.sizeBytes).use { output ->
+                        if (patch != null) {
+                            source.download(update, patch) {
+                                applyPatch(installedApk(), it.telling(patch.sizeBytes, onProgress), update.sizeBytes, output)
+                            }
+                        } else {
+                            source.download(update) {
+                                val written = it.telling(update.sizeBytes, onProgress).copyTo(output, BUFFER)
+                                if (written != update.sizeBytes) throw IOException("$written bytes instead of ${update.sizeBytes}")
+                            }
                         }
+                        session.fsync(output)
                     }
                     // Its name is the APK's, as Android pairs them.
                     if (profile != null) session.openWrite("Youtopia.dm", 0, profile.size.toLong()).use { output ->
@@ -89,20 +120,23 @@ class UpdateInstaller(private val context: Context) {
             }
         }
 
-    private fun PackageInstaller.Session.write(apk: InputStream, size: Long, onProgress: (Float) -> Unit) =
-        openWrite("Youtopia.apk", 0, size).use { output ->
-            val buffer = ByteArray(BUFFER)
-            var written = 0L
-            while (true) {
-                val count = apk.read(buffer)
-                if (count < 0) break
-                output.write(buffer, 0, count)
-                written += count
-                onProgress(written.toFloat() / size)
-            }
-            if (written != size) throw IOException("$written bytes instead of $size")
-            fsync(output)
+    /** Android keeps the APK just as it was installed. */
+    private fun installedApk(): ByteBuffer =
+        FileInputStream(context.applicationInfo.sourceDir).use { it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.channel.size()) }
+
+    /** Tells how much of it has been read. */
+    private fun InputStream.telling(size: Long, onProgress: (Float) -> Unit) = object : FilterInputStream(this) {
+        private var done = 0L
+
+        override fun read(): Int = super.read().also { if (it >= 0) tell(1) }
+        override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
+            super.read(bytes, offset, length).also { if (it > 0) tell(it) }
+
+        private fun tell(count: Int) {
+            done += count
+            onProgress(done.toFloat() / size)
         }
+    }
 
     private suspend fun PackageInstaller.Session.commitAndWait(id: Int, hasProfile: Boolean, onAsked: () -> Unit) {
         val answers = Channel<Intent>(Channel.UNLIMITED)
