@@ -4,6 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -207,7 +215,7 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
         touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
         val color = if (isLiked) colors.onPrimaryContainer else LocalContentColor.current
-        LikeIcon(isLiked, 23.dp, color)
+        LikeIcon(isLiked, 23.dp, color, isKnown = details != null)
         // As wide before it's loaded as with a usual count.
         Text(
             count ?: if (details == null) "      " else stringResource(R.string.like),
@@ -253,12 +261,45 @@ fun LikeIcon(
     isLiked: Boolean,
     size: Dp,
     tint: Color = if (isLiked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-) = Icon(
-    if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-    contentDescription = null,
-    Modifier.size(size),
-    tint = tint,
-)
+    isKnown: Boolean = true,
+) {
+    val pop = rememberLikePop(isLiked, isKnown)
+    Icon(
+        if (isLiked) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
+        contentDescription = null,
+        Modifier.size(size).graphicsLayer {
+            scaleX = 1 + 0.3f * pop.value
+            scaleY = scaleX
+            rotationZ = -12 * pop.value
+        },
+        tint = tint,
+    )
+}
+
+/**
+ * From 0 up to 1 and back as it's liked, to see at once that the tap has got there.
+ *
+ * @param isKnown whether it's known by now if it was liked before: learning that isn't a tap
+ */
+@Composable
+fun rememberLikePop(isLiked: Boolean, isKnown: Boolean = true): State<Float> {
+    val pop = remember { Animatable(0f) }
+    var last by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(isLiked, isKnown) {
+        if (!isKnown) {
+            // Another video.
+            last = null
+            return@LaunchedEffect
+        }
+        val isNew = last == false && isLiked
+        last = isLiked
+        if (isNew) {
+            pop.animateTo(1f, tween(110))
+            pop.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
+        } else pop.snapTo(0f)
+    }
+    return pop.asState()
+}
 
 fun Context.share(video: Video) {
     val link = Intent(Intent.ACTION_SEND)
@@ -345,19 +386,16 @@ private fun Description(text: String, modifier: Modifier) {
                 .animateContentSize()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            if (isExpanded) {
-                SelectionContainer { Text(linkedText(text), style = MaterialTheme.typography.bodyMedium) }
-            } else {
-                Text(
-                    // An empty line would take one of the two.
-                    remember(text) { text.replace(EmptyLines, "\n") },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { isLong = it.hasVisualOverflow },
-                )
-            }
-            if (isLong || isExpanded) MoreLabel(isExpanded, Modifier.padding(top = 6.dp))
+            Text(stringResource(R.string.description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                Modifier.size(20.dp).graphicsLayer { rotationZ = turn },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (isExpanded) SelectionContainer(Modifier.padding(bottom = 10.dp)) {
+            Text(linkedText(text), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

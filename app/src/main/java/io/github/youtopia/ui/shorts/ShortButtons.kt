@@ -2,9 +2,6 @@ package io.github.youtopia.ui.shorts
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
@@ -26,11 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +50,7 @@ import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.video.DownloadIcon
 import io.github.youtopia.ui.video.OverPicture
 import io.github.youtopia.ui.video.downloadText
+import io.github.youtopia.ui.video.rememberLikePop
 
 /** What can be done about a Short. */
 class ShortActions(
@@ -151,15 +144,7 @@ private fun Author(details: VideoDetails?, marks: Map<Mark, Boolean>, actions: S
 
 @Composable
 private fun Like(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Unit) {
-    val scale = remember { Animatable(1f) }
-    var wasLiked by remember { mutableStateOf(isLiked) }
-    LaunchedEffect(isLiked) {
-        if (isLiked && !wasLiked) {
-            scale.snapTo(0.5f)
-            scale.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
-        }
-        wasLiked = isLiked
-    }
+    val pop = rememberLikePop(isLiked, isKnown = details != null)
     PlainButton(
         stringResource(R.string.like),
         countWithMark(details?.likes, wasMarked = details?.isLiked == true, isMarked = isLiked),
@@ -171,8 +156,8 @@ private fun Like(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> 
         ShadedIcon(
             Icons.Default.Favorite,
             Modifier.graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
+                scaleX = 1 + 0.3f * pop.value
+                scaleY = scaleX
             },
             if (isLiked) LikedColor else Color.White,
         )
