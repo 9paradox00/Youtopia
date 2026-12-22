@@ -8,17 +8,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 
 /**
- * Buttons in rows that are filled from edge to edge: each gets as much as its text needs and an equal part of what's
- * left. A row that would have to grow too much for that keeps the buttons as they are.
+ * Buttons one after another, the last one at the far edge. What doesn't fit goes to further rows.
  *
  * @param short take the places of as many of the last buttons, one after another from the end, until all fit into one row
- * @param whole how many buttons at the very end stay as they are, the short ones come before them
  */
 @Composable
-fun FilledRows(
+fun ActionRows(
     gap: Dp,
     modifier: Modifier = Modifier,
-    whole: Int = 0,
     short: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) =
@@ -26,7 +23,7 @@ fun FilledRows(
         val space = gap.roundToPx()
         val width = constraints.maxWidth
         fun List<Measurable>.fit() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + space * (size - 1) <= width
-        val variants = (0..shorts.size).map { all.dropLast(whole + it) + shorts.takeLast(it) + all.takeLast(whole) }
+        val variants = (0..shorts.size).map { all.dropLast(1 + it) + shorts.takeLast(it) + all.last() }
         val buttons = variants.firstOrNull { it.fit() } ?: variants.last()
         val rows = mutableListOf<MutableList<Pair<Measurable, Int>>>()
         for (button in buttons) {
@@ -35,11 +32,14 @@ fun FilledRows(
             if (row != null) row += button to wanted else rows += mutableListOf(button to wanted)
         }
         val placeables = rows.map { row ->
-            val free = width - row.sumOf { it.second } - space * (row.size - 1)
-            val extra = if (free > width * MAX_GROWTH) 0 else free / row.size
             // An icon alone is lower than large text.
-            val height = row.maxOf { (button, wanted) -> button.minIntrinsicHeight(wanted + extra) }
-            row.map { (button, wanted) -> button.measure(Constraints.fixedWidth(wanted + extra).copy(minHeight = height)) }
+            val height = row.maxOf { (button, wanted) -> button.minIntrinsicHeight(wanted) }
+            val free = width - row.sumOf { it.second } - space * (row.size - 1)
+            row.map { (button, wanted) ->
+                // An icon at the edge stays round if there's room.
+                val own = if (button === buttons.last()) maxOf(wanted, minOf(height, wanted + free)) else wanted
+                button.measure(Constraints.fixedWidth(own).copy(minHeight = height))
+            }
         }
         val heights = placeables.map { row -> row.maxOf { it.height } }
         layout(width, heights.sum() + space * (heights.size - 1).coerceAtLeast(0)) {
@@ -47,12 +47,11 @@ fun FilledRows(
             placeables.forEachIndexed { index, row ->
                 var x = 0
                 row.forEach {
-                    it.placeRelative(x, y)
+                    val isLast = index == placeables.lastIndex && it === row.last()
+                    it.placeRelative(if (isLast) width - it.width else x, y)
                     x += it.width + space
                 }
                 y += heights[index] + space
             }
         }
     }
-
-private const val MAX_GROWTH = 0.4f

@@ -83,8 +83,8 @@ import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.data.countWithMark
 import io.github.youtopia.downloads.DownloadState
 import io.github.youtopia.downloads.VideoDownload
+import io.github.youtopia.ui.common.ActionRows
 import io.github.youtopia.ui.common.Avatar
-import io.github.youtopia.ui.common.FilledRows
 import io.github.youtopia.ui.common.SubscribeButton
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.downloads.percentText
@@ -128,11 +128,9 @@ fun VideoHeading(
         if (channel != null) {
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
-        FilledRows(
+        ActionRows(
             gap = 8.dp,
-            Modifier.padding(top = 4.dp, bottom = 6.dp),
-            // The like.
-            whole = 1,
+            Modifier.padding(top = 10.dp, bottom = 6.dp),
             short = {
                 if (!video.isLive) DownloadButton(download, onDownload, isShort = true)
                 GlassPill(onSave, sidePadding = ActionPadding) {
@@ -140,13 +138,13 @@ fun VideoHeading(
                 }
             },
         ) {
-            ShareButton(video)
+            LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
             if (!video.isLive) DownloadButton(download, onDownload)
             GlassPill(onSave, sidePadding = ActionPadding) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
-            LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
+            ShareButton(video)
         }
     }
 }
@@ -189,13 +187,13 @@ fun ChannelRow(channel: Channel, isSubscribed: Boolean, onClick: () -> Unit, onS
 @Composable
 fun ShareButton(video: Video) {
     val context = LocalContext.current
-    GlassPill({ context.share(video) }, sidePadding = 14.dp) {
+    GlassPill({ context.share(video) }, sidePadding = 10.dp) {
         Icon(Icons.Default.Share, stringResource(R.string.share), Modifier.size(20.dp))
     }
 }
 
 /**
- * Larger than the buttons beside it, and in colour once it's pressed.
+ * The only one of the buttons that's filled, and in colour once it's pressed.
  *
  * @param details null until it's known whether it's liked: until then there's nothing to change
  */
@@ -210,11 +208,11 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
             contentDescription = description
             toggleableState = ToggleableState(isLiked)
         },
-        color = if (isLiked) colors.primaryContainer else null,
+        color = if (isLiked) colors.primary else colors.onSurface,
         sidePadding = 14.dp,
         touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
-        val color = if (isLiked) colors.onPrimaryContainer else LocalContentColor.current
+        val color = if (isLiked) colors.onPrimary else colors.surface
         LikeIcon(isLiked, 23.dp, color, isKnown = details != null)
         // As wide before it's loaded as with a usual count.
         Text(

@@ -30,16 +30,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
-/** Colourful as long as there's something to do. */
+/** Colourful as long as there's something to do, and then only an outline. */
 @Composable
 fun SubscribeButton(channelName: String, isSubscribed: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     var isAsking by rememberSaveable { mutableStateOf(false) }
     if (isAsking) UnsubscribeDialog(channelName, onConfirm = { onChange(false) }, onDismiss = { isAsking = false })
-    GlassPill({ if (isSubscribed) isAsking = true else onChange(true) }, modifier, color = if (isSubscribed) null else colors.primary, touch = if (isSubscribed) Touch.Press else Touch.Done) {
+    GlassPill(
+        { if (isSubscribed) isAsking = true else onChange(true) },
+        modifier,
+        color = if (isSubscribed) null else colors.primary,
+        isOutlined = isSubscribed,
+        touch = if (isSubscribed) Touch.Press else Touch.Done,
+    ) {
         Text(
             stringResource(if (isSubscribed) R.string.subscribed else R.string.subscribe),
-            color = if (isSubscribed) colors.onSurface else colors.onPrimary,
+            color = if (isSubscribed) colors.onSurfaceVariant else colors.onPrimary,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
         )

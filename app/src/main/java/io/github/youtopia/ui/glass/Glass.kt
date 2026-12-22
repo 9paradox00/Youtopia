@@ -240,6 +240,7 @@ fun GlassButtonSurface(
  * background is too soft for refraction to show, while real glass is rendered anew for every card in every frame.
  *
  * @param fillsWidth whether the content has to be as wide as the surface, should that be wider
+ * @param isOutlined only with a line around it, no glass
  * @param longClickLabel what [onLongClick] does, for those who can't see
  */
 @Composable
@@ -248,6 +249,7 @@ fun GlassCardSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     fillsWidth: Boolean = false,
+    isOutlined: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
     touch: Touch = Touch.Press,
@@ -267,7 +269,13 @@ fun GlassCardSurface(
                 scaleX = scale.value
                 scaleY = scale.value
             }
-            .then(if (isPlain) Modifier.plainPanel(shape, overPicture = false) else Modifier.frostedPanel(shape))
+            .then(
+                when {
+                    isOutlined -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    isPlain -> Modifier.plainPanel(shape, overPicture = false)
+                    else -> Modifier.frostedPanel(shape)
+                },
+            )
             .clip(shape)
             .combinedClickable(
                 interactions,
@@ -286,6 +294,7 @@ fun GlassCardSurface(
  * A small button of any width, or a tab, that scrolls with the content.
  *
  * @param color instead of glass
+ * @param isOutlined without the glass, for what shouldn't draw the eye
  * @param sidePadding the least there is: more if the button is made wider than it needs to be
  */
 @Composable
@@ -293,10 +302,11 @@ fun GlassPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color? = null,
+    isOutlined: Boolean = false,
     sidePadding: Dp = 16.dp,
     touch: Touch = Touch.Press,
     content: @Composable RowScope.() -> Unit,
-) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, touch = touch) {
+) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, isOutlined = isOutlined, touch = touch) {
     Row(
         Modifier
             .then(if (color != null) Modifier.background(color) else Modifier)
