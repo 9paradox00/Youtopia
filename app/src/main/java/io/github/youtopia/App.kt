@@ -8,10 +8,12 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.ExperimentalCoilApi
+import coil3.network.ConnectivityChecker
 import coil3.network.NetworkFetcher
 import coil3.request.crossfade
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.sharedutils.rx.RxHelper
+import io.github.youtopia.data.PictureRetry
 import io.github.youtopia.data.UrlConnectionNetworkClient
 
 class App : Application(), SingletonImageLoader.Factory {
@@ -30,7 +32,11 @@ class App : Application(), SingletonImageLoader.Factory {
     @OptIn(ExperimentalCoilApi::class)
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(NetworkFetcher.Factory(networkClient = { UrlConnectionNetworkClient() })) }
+            .components {
+                add(PictureRetry(container.isOnline))
+                // Coil's own check would pass the lack of a network off as the server's refusal.
+                add(NetworkFetcher.Factory({ UrlConnectionNetworkClient() }, connectivityChecker = { ConnectivityChecker.ONLINE }))
+            }
             .crossfade(true)
             .build()
 }

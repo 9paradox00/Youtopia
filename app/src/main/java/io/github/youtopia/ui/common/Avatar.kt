@@ -1,10 +1,12 @@
 package io.github.youtopia.ui.common
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,7 +25,7 @@ fun Avatar(url: String?, contentDescription: String?, modifier: Modifier = Modif
         AsyncImage(
             model = url,
             contentDescription = contentDescription,
-            modifier = modifier.size(size).clip(CircleShape),
+            modifier = modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
             error = rememberVectorPainter(Icons.Default.AccountCircle),
             contentScale = ContentScale.Crop,
         )

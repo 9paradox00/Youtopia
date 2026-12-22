@@ -15,6 +15,7 @@ import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
+import io.github.youtopia.data.isOnline
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.updates.ReleaseSource
@@ -25,7 +26,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
@@ -34,6 +37,11 @@ class AppContainer(val context: Context) {
 
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
+
+    /** One listener for all who wait for the network: the system only lets an app have a hundred. */
+    val isOnline: Flow<Boolean> by lazy {
+        context.isOnline().shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+    }
 
     val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }) }
     private val guestHome by lazy { GuestHome(history::lastWatched, youTube::related, youTube::popular) }
