@@ -4,6 +4,7 @@ import android.util.Log
 import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle
+import com.liskovsoft.youtubeapi.formatbuilders.utils.MediaFormatUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -53,10 +54,10 @@ class StreamRepository(private val service: ServiceManager) {
     }
 
     private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
-        // For a stream that is on now the core makes a manifest that changes, which only Media3 itself can reload.
-        isLive && containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
-        isLive && containsDashUrl() -> StreamSource.DashUrl(dashManifestUrl)
-        isLive -> null
+        // For these the core makes a manifest that changes, which only Media3 itself can reload.
+        isInSegments() && containsHlsUrl() -> StreamSource.Hls(hlsManifestUrl)
+        isInSegments() && containsDashUrl() -> StreamSource.DashUrl(dashManifestUrl)
+        isInSegments() -> null
         containsDashFormats() -> StreamSource.DashManifest(
             xml = createMpdStream().use { it.readBytes() },
             subtitles = subtitleTracks(),
@@ -65,6 +66,10 @@ class StreamRepository(private val service: ServiceManager) {
         containsUrlFormats() -> createUrlList()?.firstOrNull()?.let(StreamSource::Progressive)
         else -> null
     }
+
+    /** So is a stream that is on now, and for some hours after its end too, until YouTube has made a usual video of it. */
+    private fun MediaItemFormatInfo.isInSegments(): Boolean =
+        isLive || adaptiveFormats.orEmpty().any { format -> format.url?.let(MediaFormatUtils::isLiveMedia) == true }
 
     private fun MediaItemFormatInfo.subtitleTracks(): List<SubtitleTrack> =
         subtitles.orEmpty().mapNotNull { it.toTrack() }
