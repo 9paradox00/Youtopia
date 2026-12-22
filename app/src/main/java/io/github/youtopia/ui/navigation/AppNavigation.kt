@@ -106,9 +106,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         backStack.open(if (hasAccounts) AccountKey else SignInKey)
     }
 
-    LaunchedEffect(link) {
-        if (link == null) return@LaunchedEffect
-        onLinkTaken()
+    val openLink: (YouTubeLink) -> Unit = { link ->
         focus.clearFocus()
         val current = openedVideo
         if (link is YouTubeLink.ToVideo && link.id == current?.id) {
@@ -119,6 +117,11 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
             if (backStack.lastOrNull() is LinkKey) backStack.pop()
             backStack.add(LinkKey(link))
         }
+    }
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        onLinkTaken()
+        openLink(link)
     }
     val openTarget = { key: LinkKey, target: LinkTarget ->
         backStack.close(key)
@@ -139,8 +142,8 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         }
         openedVideo?.let {
             when (val list = shorts) {
-                null -> VideoScreen(it, videos, openVideo, openChannel, signIn, onCovering = { isCovered = it })
-                else -> ShortsScreen(it, list, videos, openChannel, signIn, onCovering = { isCovered = it })
+                null -> VideoScreen(it, videos, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                else -> ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
             }
         }
     }

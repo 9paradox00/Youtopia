@@ -37,6 +37,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -92,6 +93,7 @@ import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
+import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.playback.closestTo
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
@@ -123,6 +125,7 @@ fun VideoScreen(
     viewModel: VideoViewModel,
     onVideoClick: (Video) -> Unit,
     onChannelClick: (channel: Channel, videoId: String) -> Unit,
+    onLink: (YouTubeLink) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
     onCovering: (Boolean) -> Unit,
 ) {
@@ -233,6 +236,7 @@ fun VideoScreen(
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
     val isOnlyWindow by remember(isMinimized) { derivedStateOf { isMinimized && place.minimized == 1f } }
     val cover = remember { GlassCover() }
+    val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
     GlassScreen(
         modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
         cover = cover,
@@ -273,7 +277,7 @@ fun VideoScreen(
                     )
                 },
                 info = { heading ->
-                    if (!isOnlyWindow) {
+                    if (!isOnlyWindow) CompositionLocalProvider(LocalTextLinks provides links) {
                         // Another video begins with its description collapsed.
                         key(video.id) {
                             VideoInfo(

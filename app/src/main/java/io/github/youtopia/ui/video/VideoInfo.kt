@@ -335,7 +335,7 @@ private fun Description(text: String, modifier: Modifier) {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             if (isExpanded) {
-                SelectionContainer { Text(text, style = MaterialTheme.typography.bodyMedium) }
+                SelectionContainer { Text(linkedText(text), style = MaterialTheme.typography.bodyMedium) }
             } else {
                 Text(
                     // An empty line would take one of the two.

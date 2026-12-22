@@ -276,7 +276,7 @@ private fun CommentRow(
                 ),
             ) {
                 Text(
-                    comment.text,
+                    linkedText(comment.text),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = if (isExpanded) Int.MAX_VALUE else 5,
                     overflow = TextOverflow.Ellipsis,

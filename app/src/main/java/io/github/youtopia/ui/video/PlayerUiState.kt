@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.observeState
@@ -41,6 +42,9 @@ class PlayerUiState(player: Player) {
     var videoHeight by mutableIntStateOf(0)
         private set
     val isPortrait: Boolean get() = videoHeight > videoWidth
+    /** Null until it's known, and of a stream that is on now. */
+    var durationMs by mutableStateOf<Long?>(null)
+        private set
     var speed by mutableFloatStateOf(1f)
         private set
     var hasNext by mutableStateOf(false)
@@ -81,6 +85,7 @@ class PlayerUiState(player: Player) {
         isPlaying = it.isPlaying
         isEnded = it.playbackState == Player.STATE_ENDED
         isLive = it.isCurrentMediaItemLive
+        durationMs = it.duration.takeIf { ms -> ms != C.TIME_UNSET && !isLive }
         if (it.videoSize.width > 0 && it.videoSize.height > 0) {
             videoWidth = it.videoSize.width
             videoHeight = it.videoSize.height

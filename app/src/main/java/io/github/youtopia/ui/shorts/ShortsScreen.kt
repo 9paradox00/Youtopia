@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +85,7 @@ import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
+import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.ui.common.FilledRows
@@ -105,6 +107,8 @@ import io.github.youtopia.ui.video.AutoPictureInPicture
 import io.github.youtopia.ui.video.ChannelRow
 import io.github.youtopia.ui.video.ChannelRowHeight
 import io.github.youtopia.ui.video.CommentsPanel
+import io.github.youtopia.ui.video.LocalTextLinks
+import io.github.youtopia.ui.video.rememberTextLinks
 import io.github.youtopia.ui.video.DownloadButton
 import io.github.youtopia.ui.video.DownloadSheets
 import io.github.youtopia.ui.video.HideVideoWhenUnseen
@@ -133,6 +137,7 @@ fun ShortsScreen(
     shorts: List<Video>,
     viewModel: VideoViewModel,
     onChannelClick: (channel: Channel, videoId: String) -> Unit,
+    onLink: (YouTubeLink) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
     onCovering: (Boolean) -> Unit,
 ) = DarkTheme {
@@ -187,6 +192,7 @@ fun ShortsScreen(
         )
     }
     LaunchedEffect(isInPictureInPicture) { if (isInPictureInPicture) isDownloadOpen = false }
+    val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
     BackHandler(enabled = !isDownloadOpen && !areCommentsOpen, onBack = viewModel::close)
 
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
@@ -257,20 +263,22 @@ fun ShortsScreen(
                     .statusBarsPadding().windowInsetsPadding(sideInsets)
                     .widthIn(max = side ?: MaxTextWidth).fillMaxWidth().fillMaxHeight(if (side != null) 1f else 0.7f),
             ) {
-                CommentsPanel(
-                    visible = areCommentsOpen,
-                    comments = comments,
-                    thread = thread,
-                    marks = marks,
-                    listState = commentsState,
-                    handlesBack = true,
-                    onReplies = viewModel::openReplies,
-                    onLike = viewModel::setLiked,
-                    onDismiss = {
-                        areCommentsOpen = false
-                        viewModel.openReplies(null)
-                    },
-                )
+                CompositionLocalProvider(LocalTextLinks provides links) {
+                    CommentsPanel(
+                        visible = areCommentsOpen,
+                        comments = comments,
+                        thread = thread,
+                        marks = marks,
+                        listState = commentsState,
+                        handlesBack = true,
+                        onReplies = viewModel::openReplies,
+                        onLike = viewModel::setLiked,
+                        onDismiss = {
+                            areCommentsOpen = false
+                            viewModel.openReplies(null)
+                        },
+                    )
+                }
             }
             SnackbarHost(
                 snackbar,
