@@ -41,8 +41,8 @@ interface MarkService {
 
     suspend fun setInPlaylist(playlistId: String, video: Video, isIn: Boolean)
 
-    /** @param video the first one in it */
-    suspend fun createPlaylist(title: String, video: Video)
+    /** @param video the first one in it, null to leave it empty */
+    suspend fun createPlaylist(title: String, video: Video?)
 
     /** The account's own playlists, null if they're not known. */
     suspend fun playlistsFor(videoId: String): List<PlaylistMark>?

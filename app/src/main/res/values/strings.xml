@@ -157,10 +157,12 @@
     <string name="new_playlist">New playlist</string>
     <string name="playlist_title">Title</string>
     <string name="create">Create</string>
+    <string name="playlist_created">“%1$s” is created</string>
+    <string name="playlist_not_created">Couldn\'t create the playlist. Check the connection and try again.</string>
     <string name="saved_to">Added to “%1$s”</string>
     <string name="removed_from">Removed from “%1$s”</string>
     <string name="already_in">Already in “%1$s”</string>
-    <string name="no_playlists">There are no playlists here yet. Hold a finger on a video to put it into one.</string>
+    <string name="no_playlists">There are no playlists here yet. Create one, or hold a finger on a video to put it into one.</string>
     <string name="playlist_empty">There are no videos in this playlist.</string>
     <string name="play_all">Play all</string>
     <string name="video_of">%1$d of %2$d</string>

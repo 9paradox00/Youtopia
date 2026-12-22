@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * Feeds, search and what else there is to know about a video, from the core.
  *
  * @param account the selected account's id, null without one: YouTube tells them different things
+ * @param hasNetwork whether the phone is connected to anything
  */
 class YouTubeRepository(
     private val content: ContentService,
@@ -38,6 +39,7 @@ class YouTubeRepository(
     private val comments: CommentsService,
     private val chats: LiveChatService,
     private val account: () -> Int? = { null },
+    private val hasNetwork: () -> Boolean = { true },
 ) : MarkService {
     private val detailsLock = Mutex()
     private val lastDetails = object : LinkedHashMap<Any, VideoDetails>() {
@@ -138,8 +140,10 @@ class YouTubeRepository(
         ).awaitCore()
     }
 
-    override suspend fun createPlaylist(title: String, video: Video) {
-        mediaItems.createPlaylistObserve(playlistTitle(title), video.toMediaItem()).awaitCore()
+    override suspend fun createPlaylist(title: String, video: Video?) {
+        // The core doesn't tell that it couldn't, and keeps the playlist to itself.
+        if (!hasNetwork()) throw AppException(AppError.Network)
+        mediaItems.createPlaylistObserve(newPlaylistTitle(title), video?.toMediaItem()).awaitCore()
     }
 
     /** Only for an account. YouTube doesn't tell whether it has taken it. */
@@ -425,7 +429,8 @@ class YouTubeRepository(
             browseId = browseId,
             params = params,
             thumbnailUrl = cardImageUrl,
-            note = badgeText?.takeIf { it.isNotBlank() },
+            // The core puts it like this, whatever the language, for one that's still empty.
+            note = badgeText?.takeIf { it.isNotBlank() && it != "0 videos" },
         )
     }
 
@@ -478,5 +483,5 @@ class YouTubeRepository(
 }
 
 /** The core puts it into its request as it is, where these would end the title or break the request. */
-internal fun playlistTitle(title: String): String =
+internal fun newPlaylistTitle(title: String): String =
     title.replace('"', '\'').replace('\\', '/').replace(Regex("\\p{Cntrl}+"), " ").trim()

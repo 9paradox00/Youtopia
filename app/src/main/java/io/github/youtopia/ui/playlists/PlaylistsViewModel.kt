@@ -12,8 +12,12 @@ import io.github.youtopia.data.toAppError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -30,12 +34,33 @@ class PlaylistsViewModel(private val accounts: AccountRepository, private val yo
     val state: StateFlow<PlaylistsState> = _state.asStateFlow()
     private var job: Job? = null
 
+    private val _created = MutableSharedFlow<Result<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The titles of new playlists, or why there's none. */
+    val created: SharedFlow<Result<String>> = _created.asSharedFlow()
+
     init {
         viewModelScope.launch {
             accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().collect {
                 _state.value = PlaylistsState()
                 refresh()
             }
+        }
+    }
+
+    fun create(title: String) {
+        viewModelScope.launch {
+            val result = try {
+                youTube.createPlaylist(title, video = null)
+                Result.success(title)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Playlists", "Couldn't create a playlist: ${e.safeDescription}")
+                Result.failure(e)
+            }
+            _created.tryEmit(result)
+            if (result.isSuccess) refresh()
         }
     }
 

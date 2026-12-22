@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,14 +17,25 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,13 +61,20 @@ import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.RefreshStringBox
 import io.github.youtopia.ui.glass.GlassCardSurface
+import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassScreen
+import io.github.youtopia.ui.glass.GlassSheet
+import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.GlassTopBar
 import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
 import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.touch.felt
+import io.github.youtopia.ui.video.SheetHeading
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 
 /** The account's own playlists and those it has saved. */
 @Composable
@@ -66,6 +88,11 @@ fun PlaylistsScreen(
     val bar = rememberHidingBarState()
     val padding = glassBarsPadding()
     val watchLater = stringResource(R.string.watch_later)
+    var isNaming by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    LaunchedEffect(isNaming) { if (!isNaming) focus.clearFocus() }
+    val snackbar = remember { SnackbarHostState() }
+    CreationMessages(snackbar, viewModel.created)
     // YouTube names it in the account's language rather than in the phone's.
     val playlists = remember(state.playlists, watchLater) {
         state.playlists.orEmpty().map { if (it.id == Playlist.WATCH_LATER) it.copy(title = watchLater) else it }
@@ -85,7 +112,9 @@ fun PlaylistsScreen(
                         when {
                             state.isLoading -> CircularWavyProgressIndicator()
                             error != null -> CenteredMessage(error.message()) { RetryButton(viewModel::refresh) }
-                            else -> CenteredMessage(stringResource(R.string.no_playlists))
+                            else -> CenteredMessage(stringResource(R.string.no_playlists)) {
+                                Button({ isNaming = true }.felt()) { Text(stringResource(R.string.create)) }
+                            }
                         }
                     }
                 } else LazyVerticalGrid(
@@ -105,7 +134,37 @@ fun PlaylistsScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             state = bar,
             navigation = { BackButton(onBack) },
-        )
+        ) {
+            GlassIconButton(Icons.Default.Add, stringResource(R.string.new_playlist), { isNaming = true })
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp)) { GlassSnackbar(it) }
+        GlassSheet(isNaming, onDismiss = { isNaming = false }, Modifier.imePadding()) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SheetHeading(stringResource(R.string.new_playlist))
+                NewPlaylist(
+                    onCreate = {
+                        viewModel.create(it)
+                        isNaming = false
+                    },
+                    onCancel = { isNaming = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreationMessages(snackbar: SnackbarHostState, created: Flow<Result<String>>) {
+    val resources = LocalResources.current
+    LaunchedEffect(created) {
+        created.collectLatest {
+            snackbar.showSnackbar(
+                it.fold({ title -> resources.getString(R.string.playlist_created, title) }, { resources.getString(R.string.playlist_not_created) }),
+            )
+        }
     }
 }
 

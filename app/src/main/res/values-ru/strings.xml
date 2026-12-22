@@ -155,10 +155,12 @@
     <string name="new_playlist">Новый плейлист</string>
     <string name="playlist_title">Название</string>
     <string name="create">Создать</string>
+    <string name="playlist_created">Плейлист «%1$s» создан</string>
+    <string name="playlist_not_created">Не удалось создать плейлист. Проверьте интернет и попробуйте ещё раз.</string>
     <string name="saved_to">Добавлено в «%1$s»</string>
     <string name="removed_from">Убрано из «%1$s»</string>
     <string name="already_in">Уже есть в «%1$s»</string>
-    <string name="no_playlists">Плейлистов пока нет. Задержите палец на видео, чтобы сохранить его в плейлист.</string>
+    <string name="no_playlists">Плейлистов пока нет. Создайте первый или задержите палец на видео, чтобы сохранить его в плейлист.</string>
     <string name="playlist_empty">В этом плейлисте нет видео.</string>
     <string name="play_all">Смотреть всё</string>
     <string name="video_of">%1$d из %2$d</string>

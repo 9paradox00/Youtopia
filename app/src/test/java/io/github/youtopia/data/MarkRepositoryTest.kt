@@ -1,7 +1,12 @@
 package io.github.youtopia.data
 
 import android.app.Application
+import com.liskovsoft.mediaserviceinterfaces.CommentsService
+import com.liskovsoft.mediaserviceinterfaces.ContentService
+import com.liskovsoft.mediaserviceinterfaces.LiveChatService
+import com.liskovsoft.mediaserviceinterfaces.MediaItemService
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account
+import io.reactivex.Observable
 import java.io.IOException
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
@@ -10,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -49,7 +53,7 @@ class MarkRepositoryTest {
             calls += "$playlistId $isIn"
             if (takes && playlistId in playlists) playlists = playlists + (playlistId to isIn)
         }
-        override suspend fun createPlaylist(title: String, video: Video) {}
+        override suspend fun createPlaylist(title: String, video: Video?) {}
         override suspend fun playlistsFor(videoId: String) = playlists.map { (id, has) -> PlaylistMark(id, id, has) }
     }
 
@@ -176,6 +180,29 @@ class MarkRepositoryTest {
 
     @Test
     fun titleCannotBreakTheRequest() {
-        assertEquals("a 'b' c/d e", playlistTitle(" a \"b\" c\\d\n\te "))
+        assertEquals("a 'b' c/d e", newPlaylistTitle(" a \"b\" c\\d\n\te "))
     }
+
+    @Test
+    fun newPlaylistGetsTheTitleGiven() = runTest {
+        val titles = mutableListOf<Any?>()
+        val repository = YouTubeRepository(
+            service<ContentService>(),
+            service<MediaItemService> { name, arguments ->
+                assertEquals("createPlaylistObserve", name)
+                titles += arguments.first()
+                Observable.empty<Void>()
+            },
+            service<CommentsService>(),
+            service<LiveChatService>(),
+        )
+        repository.createPlaylist("Music", video = null)
+        repository.createPlaylist("Films", Video("v", "V"))
+        assertEquals(listOf<Any?>("Music", "Films"), titles)
+    }
+
+    private inline fun <reified T> service(crossinline answer: (String, List<Any?>) -> Any? = { name, _ -> error(name) }): T =
+        Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, arguments ->
+            answer(method.name, arguments?.toList().orEmpty())
+        } as T
 }

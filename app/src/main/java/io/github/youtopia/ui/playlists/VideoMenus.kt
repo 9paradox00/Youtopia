@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -30,13 +25,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -52,8 +45,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,8 +52,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,7 +73,6 @@ import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.smoothShape
-import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.feltAsSwitch
 import io.github.youtopia.ui.video.SheetHeading
@@ -357,28 +345,6 @@ private fun PlaylistRow(title: String, hasVideo: Boolean, onChange: (Boolean) ->
 }
 
 @Composable
-private fun ColumnScope.NewPlaylist(onCreate: (String) -> Unit, onCancel: () -> Unit) {
-    val text = rememberTextFieldState()
-    val focus = remember { FocusRequester() }
-    val create = { if (text.text.isNotBlank()) onCreate(text.text.toString().trim()) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    OutlinedTextField(
-        state = text,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).focusRequester(focus),
-        label = { Text(stringResource(R.string.playlist_title)) },
-        inputTransformation = InputTransformation.maxLength(MAX_TITLE),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        onKeyboardAction = { create() },
-        lineLimits = TextFieldLineLimits.SingleLine,
-        shape = smoothShape(20.dp),
-    )
-    Row(Modifier.align(Alignment.End).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onCancel.felt()) { Text(stringResource(R.string.cancel)) }
-        Button(onClick = create.felt(Touch.Done), enabled = text.text.isNotBlank()) { Text(stringResource(R.string.create)) }
-    }
-}
-
-@Composable
 private fun ChangeMessages(
     snackbar: SnackbarHostState,
     messages: Flow<VideoMenuViewModel.Message>,
@@ -414,5 +380,3 @@ private fun ChangeMessages(
         }
     }
 }
-
-private const val MAX_TITLE = 100
