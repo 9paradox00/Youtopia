@@ -223,5 +223,9 @@
     <string name="skip_nonmusic_hint">In music videos and concerts: talk and scenes without music</string>
     <string name="skip_filler_hint">Jokes and stories off the topic. Marked unevenly, something wanted may be skipped</string>
     <string name="pause_on_leave">Pause when leaving</string>
+    <string name="lock_screen_player">Player on the lock screen</string>
+    <string name="lock_screen_player_hint">If it isn\'t there, allow notifications on the lock screen in the notification settings: some phones, such as vivo, have them off at first</string>
+    <string name="lock_screen_player_notifications_off">Off: the app may not show notifications. Tap to allow them</string>
+    <string name="lock_screen_player_hidden">Hidden: notifications are turned off on the lock screen. Tap to show them</string>
     <string name="pause_on_leave_hint">The video stops when you leave the app or turn the screen off. The small window goes on playing</string>
 </resources>

@@ -47,6 +47,7 @@ import io.github.youtopia.data.UserAccount
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.BackButton
 import io.github.youtopia.ui.common.MaxTextWidth
+import io.github.youtopia.ui.common.LockScreenRow
 import io.github.youtopia.ui.common.SwitchRow
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.glass.GlassScreen
@@ -176,6 +177,7 @@ fun AccountScreen(
                         checked = pauseOnLeave,
                         onChange = viewModel::setPauseOnLeave,
                     )
+                    LockScreenRow()
                 }
             }
             SectionTitle(stringResource(R.string.links))

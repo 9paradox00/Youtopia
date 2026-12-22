@@ -175,8 +175,10 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private companion object {
-        const val SEEK_MS = 10_000L
+    companion object {
+        private const val SEEK_MS = 10_000L
+
+        /** The notification channel of the player. */
         const val CHANNEL = "playback"
     }
 }
