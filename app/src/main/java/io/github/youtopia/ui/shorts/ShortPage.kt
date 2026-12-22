@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -81,6 +82,7 @@ import coil3.compose.AsyncImage
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Mark
+import io.github.youtopia.data.QrCode
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.VideoDetails
@@ -92,8 +94,10 @@ import io.github.youtopia.ui.video.OverPicture
 import io.github.youtopia.ui.video.PictureSurface
 import io.github.youtopia.ui.video.PlayerError
 import io.github.youtopia.ui.video.PlayerUiState
+import io.github.youtopia.ui.video.QrButton
 import io.github.youtopia.ui.video.SeekBar
 import io.github.youtopia.ui.video.Seeking
+import io.github.youtopia.ui.video.StillPicture
 import io.github.youtopia.ui.video.TextLinks
 import io.github.youtopia.ui.video.formatTime
 import io.github.youtopia.ui.video.linkedText
@@ -117,6 +121,8 @@ class ShortLook(val isAlone: Boolean, val isClear: Boolean, val isDrawn: Boolean
  * @param isOpen whether it's the player's
  * @param isLoaded whether the player shows this one by now
  * @param details null until loaded
+ * @param still where to take the frame of the open one from
+ * @param codes in the frame it stands at
  * @param onAttached see [PictureSurface]
  */
 @OptIn(UnstableApi::class)
@@ -135,6 +141,9 @@ fun ShortPage(
     look: ShortLook,
     actions: ShortActions,
     links: TextLinks,
+    still: StillPicture,
+    codes: List<QrCode>,
+    onCodes: () -> Unit,
     onShowAll: () -> Unit,
     onSeeking: (Boolean) -> Unit,
     onRetry: () -> Unit,
@@ -174,7 +183,7 @@ fun ShortPage(
         val area = Modifier.align(Alignment.TopCenter).offset(y = top).height(height)
 
         Picture(
-            short, isOpen, isLoaded, player, look,
+            short, isOpen, isLoaded, player, look, still,
             Size(width.value, height.value),
             onAttached,
             area.fillMaxWidth().onGloballyPositioned { if (isOpen) onBounds(it.boundsInWindow()) },
@@ -219,6 +228,11 @@ fun ShortPage(
             }
         }
 
+        // Between the button that leads back and the edge.
+        if (isOpen && codes.isNotEmpty() && !isSeeking && look.commentsShare == 0f) {
+            QrButton(codes, onCodes, Modifier.align(Alignment.TopCenter).padding(top = status + 16.dp).widthIn(max = maxWidth - 128.dp))
+        }
+
         AnimatedVisibility(touch.isFast, Modifier.align(Alignment.TopCenter).padding(top = status + 16.dp), fadeIn(), exit = fadeOut()) {
             Text(
                 stringResource(R.string.double_speed),
@@ -257,6 +271,7 @@ private fun Picture(
     isLoaded: Boolean,
     player: Player?,
     look: ShortLook,
+    still: StillPicture,
     /** What the picture is to fill, in dp. */
     room: Size,
     onAttached: () -> Unit,
@@ -283,6 +298,7 @@ private fun Picture(
                 if (shown != null && factor != null) Modifier.requiredSize((shown.width * factor.scaleX).dp, (shown.height * factor.scaleY).dp)
                 else Modifier.fillMaxSize(),
                 isActive = isOpen,
+                still = still,
                 onAttached = onAttached,
             )
         } else {

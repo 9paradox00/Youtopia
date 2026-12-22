@@ -93,11 +93,14 @@ import io.github.youtopia.ui.video.CommentsPanel
 import io.github.youtopia.ui.video.DownloadSheets
 import io.github.youtopia.ui.video.HideVideoWhenUnseen
 import io.github.youtopia.ui.video.LocalTextLinks
+import io.github.youtopia.ui.video.QrSheet
 import io.github.youtopia.ui.video.SkipMessages
 import io.github.youtopia.ui.video.SleepMessages
+import io.github.youtopia.ui.video.StillPicture
 import io.github.youtopia.ui.video.VideoViewModel
 import io.github.youtopia.ui.video.rememberIsInPictureInPicture
 import io.github.youtopia.ui.video.rememberPlayerUiState
+import io.github.youtopia.ui.video.rememberQrCodes
 import io.github.youtopia.ui.video.rememberTextLinks
 import io.github.youtopia.ui.video.share
 import io.github.youtopia.ui.video.speedText
@@ -139,6 +142,9 @@ fun ShortsScreen(
     val menu = remember { VideoMenuState() }
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
+    var areCodesOpen by remember(video.id) { mutableStateOf(false) }
+    val still = remember { StillPicture() }
+    val codes = rememberQrCodes(player, playerState, still, isEnabled = !isInPictureInPicture && loadedId == video.id)
     var isClear by rememberSaveable { mutableStateOf(false) }
     var isSeeking by remember { mutableStateOf(false) }
     val commentsState = key(video.id) { rememberLazyListState() }
@@ -172,14 +178,15 @@ fun ShortsScreen(
     LaunchedEffect(isInPictureInPicture) {
         if (isInPictureInPicture) {
             isDownloadOpen = false
+            areCodesOpen = false
             menu.close()
         }
     }
     val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
-    BackHandler(enabled = !isDownloadOpen && !areCommentsOpen && !menu.isOpen, onBack = viewModel::close)
+    BackHandler(enabled = !isDownloadOpen && !areCodesOpen && !areCommentsOpen && !menu.isOpen, onBack = viewModel::close)
 
     // What's being looked at isn't taken away.
-    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || isSeeking
+    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || areCodesOpen || isSeeking
     LaunchedEffect(isBusy) { viewModel.setShortHeld(isBusy) }
     if (settings.shortsGoOn && !isBusy && playerState?.isPlaying == true) player?.let { GoOn(it, pager, video.id) }
 
@@ -269,6 +276,9 @@ fun ShortsScreen(
                         openMenu = { menu.open(short) },
                     ),
                     links = links,
+                    still = still,
+                    codes = codes,
+                    onCodes = { areCodesOpen = true },
                     onShowAll = { isClear = false },
                     onSeeking = { isSeeking = it },
                     onRetry = viewModel::retry,
@@ -315,6 +325,7 @@ fun ShortsScreen(
             }
         }
         DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
+        QrSheet(areCodesOpen, codes, links.open, onDismiss = { areCodesOpen = false })
     }
 }
 

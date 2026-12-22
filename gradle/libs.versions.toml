@@ -16,6 +16,7 @@ datastore = "1.3.0"
 browser = "1.10.0"
 coil = "3.7.0"
 haze = "2.3.0"
+zxing = "3.2.2"
 media3 = "1.11.1"
 serialization = "1.13.0"
 rxjava = "2.2.21"
@@ -50,6 +51,7 @@ coil-network-core = { module = "io.coil-kt.coil3:coil-network-core", version.ref
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 haze-glass = { module = "dev.chrisbanes.haze:haze-glass", version.ref = "haze" }
+zxing = { module = "io.github.zxing-cpp:android", version.ref = "zxing" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-dash", version.ref = "media3" }
 media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }

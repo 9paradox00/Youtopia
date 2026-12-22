@@ -17,6 +17,7 @@ What else is inside the app
 Under the Apache License 2.0 (text 2):
 
   AndroidX, Jetpack Compose, Media3   The Android Open Source Project   https://github.com/androidx
+  zxing-cpp                           ZXing authors, Axel Waggershauser https://github.com/zxing-cpp/zxing-cpp
   Kotlin, coroutines, serialization   JetBrains and contributors        https://github.com/Kotlin
   Compose Multiplatform               JetBrains and contributors        https://github.com/JetBrains/compose-multiplatform
   Coil                                Coil Contributors                 https://github.com/coil-kt/coil

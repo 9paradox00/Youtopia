@@ -1,0 +1,2 @@
+# It can read from CameraX as well, which the app doesn't have.
+-dontwarn androidx.camera.core.ImageProxy

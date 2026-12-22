@@ -105,6 +105,8 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.haze.glass)
+    // Reads QR codes. Only from bitmaps: what it has for the camera isn't needed.
+    implementation(libs.zxing) { exclude(group = "androidx.camera") }
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.rx2)

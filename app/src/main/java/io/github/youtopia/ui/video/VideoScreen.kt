@@ -147,6 +147,7 @@ fun VideoScreen(
     val fillsWindow = fullscreen.isFullscreen || isInPictureInPicture
     val place = rememberVideoPlace(isMinimized)
     val zoom = remember { PictureZoom() }
+    val still = remember { StillPicture() }
     var areSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var areVoicesOpen by rememberSaveable { mutableStateOf(false) }
     var isSleepOpen by rememberSaveable { mutableStateOf(false) }
@@ -154,6 +155,7 @@ fun VideoScreen(
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     val isSoundOnly = settings.soundOnly || video.isSoundOnly
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
+    var areCodesOpen by remember(video.id) { mutableStateOf(false) }
     var isUnsubscribing by rememberSaveable(video.id) { mutableStateOf(false) }
     val copies by viewModel.copies.collectAsStateWithLifecycle()
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
@@ -228,12 +230,13 @@ fun VideoScreen(
             areRelatedOpen = false
             isDownloadOpen = false
             isUnsubscribing = false
+            areCodesOpen = false
             menus.close()
         }
     }
     // Each sheet over the video belongs here: Back closes it first, and the controls and the next video wait for it.
     val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen ||
-        isDownloadOpen || isUnsubscribing || menus.isOpen
+        isDownloadOpen || isUnsubscribing || areCodesOpen || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
         (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isDescriptionShown || isPlaylistShown || isQueueShown))
@@ -253,6 +256,7 @@ fun VideoScreen(
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
     val isOnlyWindow by remember(isMinimized) { derivedStateOf { isMinimized && place.minimized == 1f } }
     val cover = remember { GlassCover() }
+    val codes = rememberQrCodes(player, playerState, still, isEnabled = !isMinimized && !isInPictureInPicture && !isSoundOnly)
     val links = rememberTextLinks(playerState?.durationMs, viewModel::reopen, onLink)
     GlassScreen(
         modifier = if (isActive && !isSoundOnly) Modifier.keepScreenOn() else Modifier,
@@ -275,7 +279,7 @@ fun VideoScreen(
                 picture = {
                     val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
                     val isShaped by remember { derivedStateOf { place.hasCorners || place.minimized > 0f } }
-                    PlayerPicture(player, ratio, zoom, isShaped, instead = video.thumbnailUrl.takeIf { isSoundOnly })
+                    PlayerPicture(player, ratio, zoom, isShaped, still, instead = video.thumbnailUrl.takeIf { isSoundOnly })
                 },
                 heading = {
                     if (!isOnlyWindow) VideoHeading(
@@ -394,6 +398,8 @@ fun VideoScreen(
                             viewModel.setSoundOnly(false)
                             if (video.isSoundOnly) viewModel.open(video.copy(isSoundOnly = false))
                         }.takeIf { isSoundOnly },
+                        codes = codes,
+                        onCodes = { areCodesOpen = true },
                     ) }
                 },
                 mini = {
@@ -489,6 +495,7 @@ fun VideoScreen(
                 onDismiss = { isSleepOpen = false },
             )
             DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
+            QrSheet(areCodesOpen, codes, links.open, onDismiss = { areCodesOpen = false })
             UnsubscribeQuestion(
                 isUnsubscribing, details?.channel?.name.orEmpty(),
                 onConfirm = { viewModel.setSubscribed(false) },

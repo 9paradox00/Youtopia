@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
@@ -67,12 +68,13 @@ import coil3.compose.AsyncImage
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Chapter
+import io.github.youtopia.data.QrCode
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.glass.GlassButtonSurface
-import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassCover
+import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassStyles
 import io.github.youtopia.ui.glass.LocalGlassCover
 import io.github.youtopia.ui.glass.glassContent
@@ -132,6 +134,7 @@ class PlayerHints {
  * Only the picture: it goes to the small window and back.
  *
  * @param isShaped whether it's drawn with rounded corners
+ * @param still where to take the frame from
  * @param instead the address of what to show while only the sound is played, null to show the video
  */
 @OptIn(UnstableApi::class)
@@ -141,6 +144,7 @@ fun PlayerPicture(
     videoRatio: Float,
     zoom: PictureZoom,
     isShaped: Boolean,
+    still: StillPicture,
     modifier: Modifier = Modifier,
     instead: String? = null,
 ) {
@@ -172,6 +176,7 @@ fun PlayerPicture(
                         translationY = zoom.offset.y
                     }
                     .resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
+                still = still,
             )
             if (presentation.coverSurface) Box(Modifier.matchParentSize().background(Color.Black))
         }
@@ -199,6 +204,7 @@ fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this
  * @param onStay not to go on by itself
  * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
+ * @param codes in the frame the video stands at
  * @param onPicture brings the picture back, null unless only the sound is played
  */
 @OptIn(UnstableApi::class)
@@ -230,6 +236,8 @@ fun PlayerOverlay(
     onRelated: () -> Unit,
     onRetry: () -> Unit,
     onPicture: (() -> Unit)?,
+    codes: List<QrCode>,
+    onCodes: () -> Unit,
 ) {
     val hints = remember { PlayerHints() }
     hints.ClearInTime()
@@ -324,17 +332,18 @@ fun PlayerOverlay(
             }
             if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
         }
-        if (onPicture != null && areControlsVisible && !isSeeking && state?.isEnded != true && hints.note == null) {
-            GlassButtonSurface(
-                onPicture,
-                // At the top in full screen there's the title.
-                if (isFullscreen) {
-                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(bottom = sizes.bar + ControlsPadding * 3)
-                } else {
-                    Modifier.align(Alignment.TopCenter).padding(ControlsPadding)
-                },
-                style = GlassStyles.Clear,
-            ) {
+        if (areControlsVisible && !isSeeking && state?.isEnded != true && hints.note == null) {
+            // At the top in full screen there's the title.
+            val place = if (isFullscreen) {
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(bottom = sizes.bar + ControlsPadding * 3)
+            } else {
+                Modifier.align(Alignment.TopCenter).padding(ControlsPadding)
+            }
+            // Without the picture there are no codes in it.
+            if (codes.isNotEmpty()) {
+                // The buttons in the corners take their room, at most three of them.
+                QrButton(codes, onCodes, place.widthIn(max = maxWidth - (sizes.corner + 8.dp) * 6))
+            } else if (onPicture != null) GlassButtonSurface(onPicture, place, style = GlassStyles.Clear) {
                 Text(
                     stringResource(R.string.show_picture),
                     // Clear glass alone wouldn't keep it readable over a bright picture.

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  *
  * @param isDrawn whether the picture is drawn by the app
  * @param isActive whether the player's picture is here. Otherwise the last frame stays, and a texture is kept ready.
+ * @param still where to take the frame from, for those who need it
  * @param onAttached called once the player has this place for its picture
  */
 @Composable
@@ -49,6 +51,7 @@ fun PictureSurface(
     isDrawn: Boolean,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
+    still: StillPicture? = null,
     onAttached: () -> Unit = {},
 ) {
     var surface by remember { mutableStateOf<PictureSurfaceView?>(null) }
@@ -67,6 +70,19 @@ fun PictureSurface(
             onRelease = { if (texture === it) texture = null },
             update = { texture = it },
         )
+    }
+
+    if (still != null && isActive) {
+        SideEffect {
+            still.surface = surface
+            still.texture = texture.takeIf { hasTexture }
+        }
+        DisposableEffect(still) {
+            onDispose {
+                still.surface = null
+                still.texture = null
+            }
+        }
     }
 
     LaunchedEffect(player, isDrawn, isActive) {
