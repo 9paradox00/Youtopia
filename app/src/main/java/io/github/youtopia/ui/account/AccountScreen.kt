@@ -74,7 +74,6 @@ import io.github.youtopia.ui.video.skipText
 fun AccountScreen(
     onBack: () -> Unit,
     onAddAccount: () -> Unit,
-    onHistoryClick: () -> Unit,
     onPlaylistClick: (Playlist) -> Unit,
     onPlaylistsClick: () -> Unit,
     viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
@@ -149,20 +148,12 @@ fun AccountScreen(
                 }
                 SectionTitle(stringResource(R.string.history))
                 GlassSurface(Modifier.fillMaxWidth()) {
-                    Column {
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.open_history)) },
-                            modifier = Modifier.clickable(onClick = onHistoryClick.felt()),
-                            leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_history), contentDescription = null) },
-                            colors = onGlass(),
-                        )
-                        SwitchRow(
-                            title = stringResource(R.string.keep_history),
-                            hint = stringResource(R.string.keep_history_hint),
-                            checked = keepHistory,
-                            onChange = viewModel::setKeepHistory,
-                        )
-                    }
+                    SwitchRow(
+                        title = stringResource(R.string.keep_history),
+                        hint = stringResource(R.string.keep_history_hint),
+                        checked = keepHistory,
+                        onChange = viewModel::setKeepHistory,
+                    )
                 }
             }
             SectionTitle(stringResource(R.string.playback))

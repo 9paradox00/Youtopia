@@ -82,9 +82,11 @@ fun HomeScreen(
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
     onChannelClick: (Channel, videoId: String) -> Unit,
+    onHistoryClick: () -> Unit,
     accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
+    val keepsHistory by accountViewModel.keepHistory.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     // Here rather than in the tabs, so that each keeps its place.
     val grids = Tab.entries.associateWith { rememberLazyGridState() }
@@ -149,11 +151,15 @@ fun HomeScreen(
                             AccountFeedViewModel(app.accounts, source = app.youTube::subscriptions)
                         },
                         channels = channels,
+                        history = if (!keepsHistory) null else appViewModel("history") { app, _ ->
+                            AccountFeedViewModel(app.accounts, source = app.youTube::history)
+                        },
                         gridState = grids.getValue(tab),
                         channelGridState = channelGrid,
                         contentPadding = padding,
                         onVideoClick = onVideoClick,
                         onChannelClick = onChannelClick,
+                        onHistoryClick = onHistoryClick,
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {

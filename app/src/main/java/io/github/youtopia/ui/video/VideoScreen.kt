@@ -513,7 +513,7 @@ fun BoxScope.DownloadSheets(viewModel: VideoViewModel, isOpen: Boolean, onDismis
 private val PlayerCorner = 24.dp
 
 /** Keeps the touches from the screens under this one. */
-private fun Modifier.blockTouches() = pointerInput(Unit) {
+fun Modifier.blockTouches() = pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
 }
 

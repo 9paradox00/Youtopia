@@ -198,6 +198,7 @@ private fun Screens(
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },
                     onChannelClick = openChannel,
+                    onHistoryClick = { backStack.open(HistoryKey) },
                 )
             }
             entry<SearchKey> {
@@ -207,7 +208,6 @@ private fun Screens(
                 AccountScreen(
                     onBack = { backStack.close(AccountKey) },
                     onAddAccount = { backStack.open(SignInKey) },
-                    onHistoryClick = { backStack.open(HistoryKey) },
                     onPlaylistClick = { backStack.open(PlaylistKey(it)) },
                     onPlaylistsClick = { backStack.open(PlaylistsKey) },
                 )
