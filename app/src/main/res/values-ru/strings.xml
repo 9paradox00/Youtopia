@@ -103,6 +103,9 @@
     <string name="videos">Видео</string>
     <string name="channel_empty">На этом канале нет видео.</string>
     <string name="mark_needs_account">Для этого нужен аккаунт</string>
+    <string name="unsubscribe">Отписаться</string>
+    <string name="unsubscribe_question">Хотите отписаться от канала «%1$s»?</string>
+    <string name="description">Описание</string>
     <string name="mark_not_saved">YouTube не сохранил изменение. Попробуйте ещё раз</string>
     <string name="downloads">Загрузки</string>
     <string name="download">Скачать</string>

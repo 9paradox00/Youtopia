@@ -153,7 +153,7 @@ private fun ChannelHeader(channel: Channel, isSubscribed: Boolean, onSubscribe: 
             channel.subscribers?.let {
                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
-            SubscribeButton(isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
+            SubscribeButton(channel.name, isSubscribed, onSubscribe, Modifier.padding(top = 4.dp))
         }
     }
 }

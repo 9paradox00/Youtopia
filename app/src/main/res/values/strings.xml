@@ -105,6 +105,9 @@
     <string name="videos">Videos</string>
     <string name="channel_empty">This channel has no videos.</string>
     <string name="mark_needs_account">This needs an account</string>
+    <string name="unsubscribe">Unsubscribe</string>
+    <string name="unsubscribe_question">Do you want to unsubscribe from “%1$s”?</string>
+    <string name="description">Description</string>
     <string name="mark_not_saved">YouTube hasn\'t saved it. Try again</string>
     <string name="downloads">Downloads</string>
     <string name="download">Download</string>
