@@ -81,9 +81,20 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
 }
 
-/** In one line, for lists where the order matters more than the pictures. @param isOpen whether it's the one being played */
+/**
+ * In one line, for lists where the order matters more than the pictures.
+ *
+ * @param isOpen whether it's the one being played
+ * @param button at the end of the line
+ */
 @Composable
-fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, isOpen: Boolean = false) {
+fun VideoRow(
+    video: Video,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isOpen: Boolean = false,
+    button: (@Composable () -> Unit)? = null,
+) {
     GlassCardSurface(
         onClick = onClick,
         onLongClick = rememberVideoMenu(video),
@@ -112,6 +123,7 @@ fun VideoRow(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, i
                     )
                 }
             }
+            button?.invoke()
         }
     }
 }

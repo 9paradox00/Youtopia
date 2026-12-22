@@ -33,6 +33,7 @@ import io.github.youtopia.ui.history.HistoryScreen
 import io.github.youtopia.ui.home.HomeScreen
 import io.github.youtopia.ui.links.LinkScreen
 import io.github.youtopia.ui.links.LinkTarget
+import io.github.youtopia.ui.playlists.LocalEnqueue
 import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.playlists.PlaylistScreen
 import io.github.youtopia.ui.playlists.PlaylistsScreen
@@ -134,7 +135,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
 
     Box {
         val isInFront = openedVideo == null || isMinimized
-        CompositionLocalProvider(LocalIsInFront provides isInFront) {
+        CompositionLocalProvider(LocalIsInFront provides isInFront, LocalEnqueue provides videos::enqueue) {
             Screens(
                 backStack, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
                 if (isCovered) Modifier.unseen() else Modifier,
@@ -142,7 +143,9 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         }
         openedVideo?.let {
             when (val list = shorts) {
-                null -> VideoScreen(it, videos, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue) {
+                    VideoScreen(it, videos, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                }
                 else -> ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
             }
         }

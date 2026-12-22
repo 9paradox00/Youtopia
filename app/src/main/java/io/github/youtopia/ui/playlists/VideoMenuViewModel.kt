@@ -61,6 +61,7 @@ class VideoMenuViewModel(
         /** @property playlist its title, null for "Watch later" */
         class InPlaylist(val change: Change, val playlist: String?) : Message
         data object DownloadStarted : Message
+        class Queued(val isFirst: Boolean) : Message
         class Dismissed(val videoId: String) : Message
     }
 
@@ -144,6 +145,10 @@ class VideoMenuViewModel(
                 marks.tellNotSaved()
             }
         }
+    }
+
+    fun tellQueued(isFirst: Boolean) {
+        _messages.tryEmit(Message.Queued(isFirst))
     }
 
     fun loadDownloadOptions(video: Video) = optionsLoader.load(video.id)

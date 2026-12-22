@@ -42,6 +42,7 @@ import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.playback.PlaybackCommands
 import io.github.youtopia.playback.PlaybackService
 import io.github.youtopia.playback.PlaybackStatus
+import io.github.youtopia.playback.QueueChange
 import io.github.youtopia.playback.Sleep
 import io.github.youtopia.playback.VideoItems
 import io.github.youtopia.playback.Voice
@@ -217,10 +218,12 @@ class VideoViewModel(
             // The one from the feed has more told about it than the player has.
             if (mediaItem != null && _video.value != null && mediaItem.mediaId != _video.value?.id) {
                 val listed = (_shorts.value ?: _playlist.value?.videos)?.find { it.id == mediaItem.mediaId }
-                val video = listed ?: VideoItems.video(mediaItem)
-                if (listed == null) {
-                    setPlaylist(null)
+                val queued = _status.value.queued.find { it.id == mediaItem.mediaId }
+                val video = listed ?: queued ?: VideoItems.video(mediaItem)
+                // A playlist isn't over with a queued video: it goes on after it.
+                if (listed == null && _playlist.value == null) {
                     setShorts(shortsOf(video))
+                    _player.value?.repeatMode = repeatMode
                 }
                 setVideo(video)
             }
@@ -447,6 +450,36 @@ class VideoViewModel(
         (_player.value as? MediaController)?.sendCustomCommand(PlaybackCommands.STAY, Bundle.EMPTY)
     }
 
+    /**
+     * Puts a video after the open one, or opens it in the small window if there's none.
+     *
+     * @param isFirst whether it goes before the others in the queue
+     * @return whether it's in the queue now
+     */
+    fun enqueue(video: Video, isFirst: Boolean): Boolean {
+        if (_video.value == null) {
+            open(video)
+            setMinimized(true)
+            return false
+        }
+        change(QueueChange(if (isFirst) QueueChange.Action.PlayNext else QueueChange.Action.Add, video))
+        return true
+    }
+
+    fun playQueued(video: Video) = change(QueueChange(QueueChange.Action.Play, video))
+
+    fun removeQueued(video: Video) = change(QueueChange(QueueChange.Action.Remove, video))
+
+    fun clearQueued() = change(null)
+
+    private fun change(change: QueueChange?) {
+        // Right after the first video is opened the service may still be starting.
+        viewModelScope.launch {
+            val controller = _player.filterNotNull().first() as? MediaController
+            controller?.sendCustomCommand(PlaybackCommands.QUEUE, PlaybackCommands.queueArgs(change))
+        }
+    }
+
     /** The sleep timer has stopped the video too early. */
     fun sleepLater(minutes: Int) {
         setSleep(Sleep.After(minutes))
@@ -525,12 +558,14 @@ class VideoViewModel(
         }
     }
 
+    /** Shorts are so short that one often wants to see them again. */
+    private val repeatMode: Int get() = if (_shorts.value != null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+
     /** Plays the open video, unless it's playing already. */
     private fun play(controller: Player) {
         val video = _video.value ?: return
         val shorts = _shorts.value
-        // They're so short that one often wants to see them again.
-        controller.repeatMode = if (shorts != null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        controller.repeatMode = repeatMode
         val isPlaying = controller.currentMediaItem?.mediaId == video.id
         val start = startMs
         startMs = null

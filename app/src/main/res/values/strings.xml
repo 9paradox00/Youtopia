@@ -147,6 +147,13 @@
     <string name="video_number">Video %1$d</string>
     <string name="up_next">Next: %1$s</string>
     <string name="open_playlist">Show the playlist</string>
+    <string name="play_next">Play next</string>
+    <string name="add_to_queue">Add to queue</string>
+    <string name="remove_from_queue">Remove from the queue</string>
+    <string name="plays_next">Plays next</string>
+    <string name="added_to_queue">Added to the queue</string>
+    <string name="queue">Queue</string>
+    <string name="open_queue">Show the queue</string>
     <string name="video_actions">What to do with the video</string>
 
     <string name="links">Links</string>

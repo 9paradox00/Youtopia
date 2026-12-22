@@ -8,6 +8,7 @@ import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +34,15 @@ class PlaybackStatusTest {
             PlaybackStatus(next = Video("a", "A", author = "B", badge = "3:07", watched = WatchPosition(1, 2, 3)), nextAtMs = 5_000),
             PlaybackStatus(sleep = Sleep.After(15, 900_123)),
             PlaybackStatus(segments = segments, sleep = Sleep.AtEnd),
+            PlaybackStatus(queued = listOf(Video("a", "A", subtitle = "B"), Video("c", "C"))),
         ).forEach { assertEquals(it, PlaybackStatus.from(it.toBundle())) }
+    }
+
+    @Test
+    fun queueChangeGoesThroughBundle() {
+        val change = QueueChange(QueueChange.Action.PlayNext, Video("a", "A", thumbnailUrl = "https://a"))
+        assertEquals(change, PlaybackCommands.queueChange(PlaybackCommands.queueArgs(change)))
+        assertNull(PlaybackCommands.queueChange(PlaybackCommands.queueArgs(null)))
     }
 
     @Test

@@ -145,6 +145,13 @@
     <string name="video_number">Видео %1$d</string>
     <string name="up_next">Далее: %1$s</string>
     <string name="open_playlist">Показать плейлист</string>
+    <string name="play_next">Включить следующим</string>
+    <string name="add_to_queue">Добавить в очередь</string>
+    <string name="remove_from_queue">Убрать из очереди</string>
+    <string name="plays_next">Включится следующим</string>
+    <string name="added_to_queue">Добавлено в очередь</string>
+    <string name="queue">Очередь</string>
+    <string name="open_queue">Показать очередь</string>
     <string name="video_actions">Что сделать с видео</string>
 
     <string name="links">Ссылки</string>

@@ -29,20 +29,24 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
 
     /** What comes after the current video, null if there's nothing or it isn't known yet. */
     val next: StateFlow<Next?> = _next.asStateFlow()
+    private val _queued = MutableStateFlow(emptyList<Video>())
+
+    /** See [WatchQueue.queued]. */
+    val queued: StateFlow<List<Video>> = _queued.asStateFlow()
 
     init {
         val handler = Handler(player.applicationLooper)
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 // Only once the others have learned that this one is over.
-                if (playbackState == STATE_ENDED) handler.post(::goOnWithList)
+                if (playbackState == STATE_ENDED) handler.post(::goOnWithChosen)
             }
         })
     }
 
-    /** A list is played in a row. After other videos it's up to [UpNext]. */
-    private fun goOnWithList() {
-        if (player.playbackState == STATE_ENDED && player.playWhenReady && queue.isList) goOn()
+    /** What the user has chosen is played in a row. Before what's only suggested it's up to [UpNext]. */
+    private fun goOnWithChosen() {
+        if (player.playbackState == STATE_ENDED && player.playWhenReady && queue.isNextChosen) goOn()
     }
 
     /** Plays the next video, if there's any. */
@@ -57,10 +61,28 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         invalidateState()
     }
 
+    fun change(change: QueueChange) {
+        when (change.action) {
+            QueueChange.Action.PlayNext -> queue.enqueue(change.video, isFirst = true)
+            QueueChange.Action.Add -> queue.enqueue(change.video, isFirst = false)
+            QueueChange.Action.Remove -> queue.remove(change.video.id)
+            QueueChange.Action.Play -> play(queue.goToQueued(change.video.id))
+        }
+        // Perhaps it's just what the player was waiting for.
+        goOnWithChosen()
+        invalidateState()
+    }
+
+    fun clearQueued() {
+        queue.clearQueued()
+        invalidateState()
+    }
+
     override fun getState(): State {
         val state = super.getState()
         // Asked for whenever anything has changed.
-        _next.value = queue.next?.let { Next(it, isInList = queue.isList) }
+        _next.value = queue.next?.let { Next(it, isChosen = queue.isNextChosen) }
+        _queued.value = queue.queued
         val commands = state.availableCommands.buildUpon()
             .removeAll(*NEXT, *PREVIOUS)
             .apply { if (queue.next != null) addAll(*NEXT) }
@@ -117,8 +139,8 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
 
     private fun positionOf(video: Video): Long = resumeMs(video) ?: C.TIME_UNSET
 
-    /** @property isInList whether it's from the same list as the current one, and not a suggestion */
-    data class Next(val video: Video, val isInList: Boolean)
+    /** @property isChosen see [WatchQueue.isNextChosen] */
+    data class Next(val video: Video, val isChosen: Boolean)
 
     private companion object {
         /** A position is a little late by the time it gets here. */

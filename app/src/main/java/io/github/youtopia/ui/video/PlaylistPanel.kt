@@ -48,9 +48,9 @@ import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.touch.felt
 import kotlinx.coroutines.flow.first
 
-/** What playlist the video is from, what comes next, and the way to the others. */
+/** What playlist is being gone through, what comes next, and the way to the others. @param isNext whether it goes on right after the video */
 @Composable
-fun PlaylistCard(list: PlayingList, video: Video, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaylistCard(list: PlayingList, video: Video, isNext: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val state by list.pager.state.collectAsStateWithLifecycle()
     val videos = state.videos()
     val index = videos.indexOfFirst { it.id == video.id }
@@ -72,9 +72,11 @@ fun PlaylistCard(list: PlayingList, video: Video, onClick: () -> Unit, modifier:
                     // How many there are isn't known until all are loaded.
                     else -> stringResource(R.string.video_number, index + 1)
                 }
-                val next = videos.getOrNull(index + 1)?.takeIf { index >= 0 }?.let { stringResource(R.string.up_next, it.title) }
-                Text(
-                    listOfNotNull(place, next).joinToString(" • "),
+                val next = videos.getOrNull(index + 1)?.takeIf { index >= 0 && isNext }?.let { stringResource(R.string.up_next, it.title) }
+                // Neither while a queued video is being played.
+                val about = listOfNotNull(place, next)
+                if (about.isNotEmpty()) Text(
+                    about.joinToString(" • "),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

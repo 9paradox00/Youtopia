@@ -161,6 +161,10 @@ fun VideoScreen(
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
     var isPlaylistOpen by rememberSaveable(playlist?.playlist?.id) { mutableStateOf(false) }
     val isPlaylistShown = isPlaylistOpen && playlist != null
+    var isQueueOpen by rememberSaveable { mutableStateOf(false) }
+    val isQueueShown = isQueueOpen && status.queued.isNotEmpty()
+    // Not to come up by itself with the next one queued.
+    LaunchedEffect(status.queued.isEmpty()) { if (status.queued.isEmpty()) isQueueOpen = false }
     val menus = remember { VideoMenuState() }
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
@@ -219,7 +223,7 @@ fun VideoScreen(
         isDownloadOpen || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
-        (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown))
+        (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown || isQueueShown))
     LaunchedEffect(isBusy, status.nextAtMs) { if (isBusy && status.nextAtMs != null) viewModel.stay() }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
@@ -228,7 +232,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !isSheetOpen && (!areCommentsShown && !isPlaylistShown && !isChatShown || fillsWindow)) {
+        BackHandler(enabled = !isSheetOpen && (!areCommentsShown && !isPlaylistShown && !isQueueShown && !isChatShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -283,7 +287,10 @@ fun VideoScreen(
                             VideoInfo(
                                 details, comments, { areCommentsOpen = true }, onVideoClick, infoState,
                                 heading = heading,
-                                playlist = playlist?.let { list -> { modifier -> PlaylistCard(list, video, { isPlaylistOpen = true }, modifier) } },
+                                playlist = playlist?.let { list -> { modifier -> PlaylistCard(list, video, isNext = status.queued.isEmpty(), { isPlaylistOpen = true }, modifier) } },
+                                queue = status.queued.takeIf { it.isNotEmpty() }?.let { queued ->
+                                    { modifier -> QueueCard(queued, { isQueueOpen = true }, modifier) }
+                                },
                                 chat = chat?.let { chat -> { modifier -> LiveChatCard(chat, { isChatOpen = true }, modifier) } },
                             )
                         }
@@ -294,6 +301,15 @@ fun VideoScreen(
                             handlesBack = !isMinimized && !fillsWindow,
                             onVideoClick = viewModel::showInPlaylist,
                             onDismiss = { isPlaylistOpen = false },
+                        )
+                        QueuePanel(
+                            visible = isQueueShown,
+                            queued = status.queued,
+                            handlesBack = !isMinimized && !fillsWindow,
+                            onVideoClick = viewModel::playQueued,
+                            onRemove = viewModel::removeQueued,
+                            onClear = viewModel::clearQueued,
+                            onDismiss = { isQueueOpen = false },
                         )
                         LiveChatPanel(
                             visible = isChatShown && !isMinimized,

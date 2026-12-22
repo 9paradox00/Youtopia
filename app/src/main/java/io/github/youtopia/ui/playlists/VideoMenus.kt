@@ -116,6 +116,9 @@ class VideoMenuState {
     }
 }
 
+/** Puts a video after the open one, see [io.github.youtopia.ui.video.VideoViewModel.enqueue]. */
+val LocalEnqueue = staticCompositionLocalOf<(video: Video, isFirst: Boolean) -> Boolean> { { _, _ -> false } }
+
 /** The menu that a long press on a video opens, null where there's none. */
 val LocalVideoMenu = staticCompositionLocalOf<VideoMenuState?> { null }
 
@@ -208,6 +211,18 @@ private fun Actions(
             // The duration would cover half of so small a picture.
             Thumbnail(video.copy(badge = null, isLive = false), Modifier.width(96.dp).aspectRatio(16f / 9), smoothShape(12.dp))
             Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        }
+        // Shorts have a way through them of their own.
+        if (!video.isShorts) GlassGroup {
+            val enqueue = LocalEnqueue.current
+            ActionRow(ImageVector.vectorResource(R.drawable.ic_queue_play_next), stringResource(R.string.play_next)) {
+                if (enqueue(video, true)) viewModel.tellQueued(isFirst = true)
+                state.close()
+            }
+            ActionRow(ImageVector.vectorResource(R.drawable.ic_add_to_queue), stringResource(R.string.add_to_queue)) {
+                if (enqueue(video, false)) viewModel.tellQueued(isFirst = false)
+                state.close()
+            }
         }
         GlassGroup {
             ActionRow(
@@ -372,6 +387,8 @@ private fun ChangeMessages(
                     }
                     snackbar.showSnackbar(resources.getString(text, it.playlist ?: resources.getString(R.string.watch_later)))
                 }
+                is VideoMenuViewModel.Message.Queued ->
+                    snackbar.showSnackbar(resources.getString(if (it.isFirst) R.string.plays_next else R.string.added_to_queue))
                 VideoMenuViewModel.Message.DownloadStarted -> snackbar.showSnackbar(resources.getString(R.string.download_started))
                 is VideoMenuViewModel.Message.Dismissed -> {
                     // Gone as soon as it's too late.

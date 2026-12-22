@@ -269,6 +269,7 @@ fun Context.share(video: Video) {
  * @param details null until loaded
  * @param heading null if it's elsewhere
  * @param playlist what the video is played from, null if from nothing
+ * @param queue what the user has put after it, null if nothing
  */
 @Composable
 fun VideoInfo(
@@ -280,6 +281,7 @@ fun VideoInfo(
     modifier: Modifier = Modifier,
     heading: (@Composable () -> Unit)? = null,
     playlist: (@Composable (Modifier) -> Unit)? = null,
+    queue: (@Composable (Modifier) -> Unit)? = null,
     chat: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val fullWidth: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
@@ -299,6 +301,7 @@ fun VideoInfo(
         ) {
             heading?.let { item(key = "heading", span = fullWidth) { it() } }
             playlist?.let { item(key = "playlist", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
+            queue?.let { item(key = "queue", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
             chat?.let { item(key = "chat", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
             if (details == null) {
                 item(key = "loading", span = fullWidth) {

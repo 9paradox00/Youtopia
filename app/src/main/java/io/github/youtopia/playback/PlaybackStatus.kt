@@ -9,6 +9,7 @@ import io.github.youtopia.data.AppError
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
+import kotlinx.serialization.Serializable
 
 /**
  * What the playback service knows beyond the player's own state. It reaches the screens as the session's extras.
@@ -19,6 +20,7 @@ import io.github.youtopia.data.Video
  * @property sleep when playback stops by itself, null if it doesn't
  * @property nextAtMs when [next] begins by itself, by [android.os.SystemClock.elapsedRealtime]. Null unless it's about to
  * @property next what the player goes on to when asked for the next one, null if there's none or it isn't known yet
+ * @property queued those the user has queued, in order
  */
 data class PlaybackStatus(
     val error: AppError? = null,
@@ -26,6 +28,7 @@ data class PlaybackStatus(
     val sleep: Sleep? = null,
     val next: Video? = null,
     val nextAtMs: Long? = null,
+    val queued: List<Video> = emptyList(),
 ) {
     fun toBundle(): Bundle = bundleOf(
         ERROR to when (error) {
@@ -43,6 +46,7 @@ data class PlaybackStatus(
         SLEEP_AT to (sleep as? Sleep.After)?.atMs,
         NEXT to next?.let { encodeToSavedState(it) },
         NEXT_AT to nextAtMs,
+        QUEUED to encodeToSavedState(queued),
     )
 
     companion object {
@@ -59,6 +63,7 @@ data class PlaybackStatus(
         private const val SLEEP_AT = "sleep_at"
         private const val NEXT = "next"
         private const val NEXT_AT = "next_at"
+        private const val QUEUED = "queued"
 
         fun from(bundle: Bundle): PlaybackStatus {
             val starts = bundle.getLongArray(SEGMENT_STARTS) ?: LongArray(0)
@@ -82,9 +87,16 @@ data class PlaybackStatus(
                 },
                 next = bundle.getBundle(NEXT)?.let { decodeFromSavedState<Video>(it) },
                 nextAtMs = bundle.getLong(NEXT_AT).takeIf { it > 0 },
+                queued = bundle.getBundle(QUEUED)?.let { decodeFromSavedState<List<Video>>(it) }.orEmpty(),
             )
         }
     }
+}
+
+/** What a screen asks to do with a [video] and the queue, see [WatchQueue.queued]. */
+@Serializable
+data class QueueChange(val action: Action, val video: Video) {
+    enum class Action { PlayNext, Add, Remove, Play }
 }
 
 /** Commands between the playback service and the app's own screens. */
@@ -98,6 +110,9 @@ object PlaybackCommands {
     /** From a screen: not to go on with the next video by itself this time. */
     val STAY = SessionCommand("io.github.youtopia.STAY", Bundle.EMPTY)
 
+    /** From a screen: see [queueArgs]. */
+    val QUEUE = SessionCommand("io.github.youtopia.QUEUE", Bundle.EMPTY)
+
     /** From the service: it was time to sleep, and playback has stopped. */
     val SLEPT = SessionCommand("io.github.youtopia.SLEPT", Bundle.EMPTY)
 
@@ -109,6 +124,12 @@ object PlaybackCommands {
 
     fun sleepArgs(sleep: Sleep?) = PlaybackStatus(sleep = sleep).toBundle()
     fun sleep(args: Bundle): Sleep? = PlaybackStatus.from(args).sleep
+
+    /** @param change null to empty the queue */
+    fun queueArgs(change: QueueChange?): Bundle = bundleOf(CHANGE to change?.let { encodeToSavedState(it) })
+    fun queueChange(args: Bundle): QueueChange? = args.getBundle(CHANGE)?.let { decodeFromSavedState<QueueChange>(it) }
+    private const val CHANGE = "change"
+
     fun skippedArgs(segment: SkipSegment) = PlaybackStatus(segments = listOf(segment)).toBundle()
     fun skippedSegment(args: Bundle): SkipSegment? = PlaybackStatus.from(args).segments.singleOrNull()
 }

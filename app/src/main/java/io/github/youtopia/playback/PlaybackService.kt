@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
     private var session: MediaSession? = null
+    private lateinit var queue: QueuePlayer
     private lateinit var playback: VideoPlayback
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
@@ -70,7 +71,7 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SEEK_MS)
             .build()
 
-        val queue = QueuePlayer(player, app.history::resumeMs)
+        queue = QueuePlayer(player, app.history::resumeMs)
         tracker = WatchTracker(player, scope, app.history::keep, app.history::tellYouTube).also(player::addListener)
         val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
@@ -87,7 +88,7 @@ class PlaybackService : MediaSessionService() {
         sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
             .also(player::addListener)
         upNext = UpNext(
-            hasNext = queue.next.map { it != null && !it.isInList },
+            hasNext = queue.next.map { it != null && !it.isChosen },
             isEnabled = app.settings.player.map { it.autoplay },
             isSeen = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
             scope = scope,
@@ -96,8 +97,8 @@ class PlaybackService : MediaSessionService() {
         scope.launch { app.settings.player.collect { pausesOnLeave = it.pauseOnLeave } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(leaving)
         scope.launch {
-            combine(playback.status, sleepTimer.sleep, queue.next, upNext.startsAtMs) { status, sleep, next, nextAt ->
-                status.copy(sleep = sleep, next = next?.video, nextAtMs = nextAt)
+            combine(playback.status, sleepTimer.sleep, queue.next, upNext.startsAtMs, queue.queued) { status, sleep, next, nextAt, queued ->
+                status.copy(sleep = sleep, next = next?.video, nextAtMs = nextAt, queued = queued)
             }
                 .collect { session.setSessionExtras(it.toBundle()) }
         }
@@ -147,6 +148,7 @@ class PlaybackService : MediaSessionService() {
                         .add(PlaybackCommands.RETRY)
                         .add(PlaybackCommands.SLEEP)
                         .add(PlaybackCommands.STAY)
+                        .add(PlaybackCommands.QUEUE)
                         .build(),
                 )
                 .build()
@@ -170,6 +172,7 @@ class PlaybackService : MediaSessionService() {
                 PlaybackCommands.RETRY.customAction -> playback.retry()
                 PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
                 PlaybackCommands.STAY.customAction -> upNext.stay()
+                PlaybackCommands.QUEUE.customAction -> PlaybackCommands.queueChange(args)?.let(queue::change) ?: queue.clearQueued()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
