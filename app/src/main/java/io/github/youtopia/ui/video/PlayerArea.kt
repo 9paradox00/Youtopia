@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,17 +45,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toRect
 import androidx.compose.ui.unit.toSize
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.ContentFrame
-import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.rememberPresentationState
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Chapter
@@ -61,8 +68,9 @@ import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.glass.GlassIconButton
+import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassStyles
-import io.github.youtopia.ui.glass.glassContent
+import io.github.youtopia.ui.glass.LocalGlassCover
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.play
 import kotlin.math.abs
@@ -115,26 +123,52 @@ class PlayerHints {
     }
 }
 
-/** Only the picture: it goes to the small window and back. */
+/**
+ * Only the picture: it goes to the small window and back.
+ *
+ * @param isShaped whether it's drawn with rounded corners
+ */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, modifier: Modifier = Modifier) {
+fun PlayerPicture(player: Player?, videoRatio: Float, zoom: PictureZoom, isShaped: Boolean, modifier: Modifier = Modifier) {
+    val cover = LocalGlassCover.current
     Box(
-        modifier.background(Color.Black).glassContent().onSizeChanged { zoom.fit(it.toSize(), videoRatio) },
+        modifier
+            .background(Color.Black)
+            .onSizeChanged { zoom.fit(it.toSize(), videoRatio) }
+            .then(if (cover == null) Modifier else Modifier.onLayoutRectChanged(0, 0) { cover.placePicture(it.boundsInWindow.toRect()) }),
         contentAlignment = Alignment.Center,
     ) {
         if (player != null) {
-            // A texture, unlike a surface of its own, can be refracted by the glass over it.
-            ContentFrame(
+            val presentation = rememberPresentationState(player)
+            // The glass sees the picture only if it's drawn, and only then it gets the corners and the zoom.
+            val isDrawn = isShaped || zoom.isZoomed || cover == null || cover.isCovered || cover.isTouched
+            PictureSurface(
                 player,
-                Modifier.graphicsLayer {
-                    scaleX = zoom.scale
-                    scaleY = zoom.scale
-                    translationX = zoom.offset.x
-                    translationY = zoom.offset.y
-                },
-                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                isDrawn,
+                Modifier
+                    .graphicsLayer {
+                        scaleX = zoom.scale
+                        scaleY = zoom.scale
+                        translationX = zoom.offset.x
+                        translationY = zoom.offset.y
+                    }
+                    .resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
             )
+            if (presentation.coverSurface) Box(Modifier.matchParentSize().background(Color.Black))
+        }
+    }
+}
+
+/** Tells the [cover] while a finger is on the picture, so that the picture is ready for the glass a touch brings. */
+private fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this else pointerInput(cover) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        cover.isTouched = true
+        try {
+            while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) continue
+        } finally {
+            cover.isTouched = false
         }
     }
 }
@@ -213,7 +247,8 @@ fun PlayerOverlay(
         onRelated = onRelated,
     )
     val edge = with(LocalDensity.current) { if (isFullscreen) 30.dp.toPx() else 0f }
-    BoxWithConstraints(Modifier.fillMaxSize().playerGestures(gestures, edge, isEnabled = !isSeeking)) {
+    val cover = LocalGlassCover.current
+    BoxWithConstraints(Modifier.fillMaxSize().tellTouches(cover).playerGestures(gestures, edge, isEnabled = !isSeeking)) {
         val sizes = remember(maxHeight) { ControlSizes(maxHeight) }
         // In full screen the picture goes under the camera cutout and the corners of the screen, the buttons don't.
         val insets = if (isFullscreen) {

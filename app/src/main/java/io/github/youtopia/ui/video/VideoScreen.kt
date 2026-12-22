@@ -95,6 +95,7 @@ import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.windowRoom
 import io.github.youtopia.ui.downloads.DownloadSheets
+import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.sideInsets
@@ -224,8 +225,10 @@ fun VideoScreen(
 
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
     val isOnlyWindow by remember(isMinimized) { derivedStateOf { isMinimized && place.minimized == 1f } }
+    val cover = remember { GlassCover() }
     GlassScreen(
         modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
+        cover = cover,
         background = {
             when {
                 fillsWindow -> Box(Modifier.fillMaxSize().background(Color.Black).blockTouches())
@@ -243,7 +246,8 @@ fun VideoScreen(
                 fillsWindow = fillsWindow,
                 picture = {
                     val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
-                    PlayerPicture(player, ratio, zoom)
+                    val isShaped by remember { derivedStateOf { place.hasCorners || place.minimized > 0f } }
+                    PlayerPicture(player, ratio, zoom, isShaped)
                 },
                 heading = {
                     if (!isOnlyWindow) VideoHeading(
@@ -585,6 +589,7 @@ private fun VideoLayout(
         val corner = if (playerWidth == width) 0.dp else PlayerCorner
         val playerShape = if (corner == 0.dp) RectangleShape else smoothShape(corner)
         place.full = Rect(playerPlace.toOffset(), playerSize.toSize())
+        place.hasCorners = corner != 0.dp
 
         val under = playerPlace.y + playerSize.height + gap
         val paneWidth = if (hasTwoPanes) playerWidth + gap * 2 else minOf(width, MaxPaneWidth.roundToPx())

@@ -108,16 +108,20 @@ fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) 
 
 /**
  * A screen with glass: its own sources, and a [background] for the glass to show. The content goes over it.
+ *
+ * @param cover told where the glass is, if there's a picture under it
  */
 @Composable
 fun GlassScreen(
     modifier: Modifier = Modifier,
+    cover: GlassCover? = null,
     background: @Composable BoxScope.() -> Unit = { AmbientBackground() },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberHazeState()
     CompositionLocalProvider(
         LocalHazeState provides state,
+        LocalGlassCover provides cover,
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
         Box(modifier.fillMaxSize()) {
@@ -180,6 +184,7 @@ fun Modifier.glass(
         }
     }
     return hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
+        .coverWith(LocalGlassCover.current)
 }
 
 @Composable

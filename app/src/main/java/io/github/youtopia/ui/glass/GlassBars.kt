@@ -204,7 +204,7 @@ fun StatusBarBlur(modifier: Modifier = Modifier) {
             if (LocalPlainPanels.current) {
                 Modifier.background(plain)
             } else {
-                Modifier.hazeBlur(HazeInput.Backdrop(LocalHazeState.current), style)
+                Modifier.hazeBlur(HazeInput.Backdrop(LocalHazeState.current), style).coverWith(LocalGlassCover.current)
             },
         ),
     )

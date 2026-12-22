@@ -29,6 +29,9 @@ class VideoPlace(isMinimized: Boolean, private val scope: CoroutineScope) {
     var full by mutableStateOf(Rect.Zero)
     var fillsWindow by mutableStateOf(false)
 
+    /** Whether it has rounded corners on the video's own screen. */
+    var hasCorners by mutableStateOf(false)
+
     private var minimizing by mutableFloatStateOf(if (isMinimized) 1f else 0f)
 
     /** From 0, on the video's own screen, to 1, in the small window. */
