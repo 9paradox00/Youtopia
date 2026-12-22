@@ -1,7 +1,10 @@
 package io.github.youtopia.ui.video
 
 import android.Manifest
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -658,8 +661,8 @@ fun SkipMessages(snackbar: SnackbarHostState, skipped: Flow<SkipSegment>, onUndo
 
 /**
  * Out of sight only the sound goes on: the picture would only waste traffic. Closing the small window stops the video,
- * since there's a setting for the sound alone. Follows the lifecycle directly, since nothing is recomposed while the
- * app is out of sight.
+ * since there's a setting for the sound alone; the screen going off doesn't close it. Follows the lifecycle directly,
+ * since nothing is recomposed while the app is out of sight.
  */
 @Composable
 fun HideVideoWhenUnseen(player: Player?) {
@@ -667,7 +670,8 @@ fun HideVideoWhenUnseen(player: Player?) {
     val activity = LocalActivity.current
     DisposableEffect(player, owner, activity) {
         val observer = LifecycleEventObserver { source, event ->
-            if (event == Lifecycle.Event.ON_STOP && activity?.isInPictureInPictureMode == true) player?.pause()
+            val isLeft = event == Lifecycle.Event.ON_STOP && activity?.isInPictureInPictureMode == true
+            if (isLeft && !activity.isScreenOffOrLocked()) player?.pause()
             player?.setVideoHidden(!source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
         // Also tells the current state right away.
@@ -675,6 +679,10 @@ fun HideVideoWhenUnseen(player: Player?) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 }
+
+/** The small window then goes out of sight by itself and comes back later. Nobody can close it meanwhile. */
+private fun Context.isScreenOffOrLocked(): Boolean =
+    !getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
 private fun Player.setVideoHidden(hidden: Boolean) {
     val parameters = trackSelectionParameters
