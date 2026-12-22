@@ -123,21 +123,22 @@ fun VideoHeading(
         FilledRows(
             gap = 8.dp,
             Modifier.padding(top = 4.dp, bottom = 6.dp),
+            // The like.
+            whole = 1,
             short = {
                 if (!video.isLive) DownloadButton(download, onDownload, isShort = true)
                 GlassPill(onSave, sidePadding = ActionPadding) {
                     Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save), Modifier.size(18.dp))
                 }
-                ShareButton(video)
             },
         ) {
-            LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
+            ShareButton(video)
             if (!video.isLive) DownloadButton(download, onDownload)
             GlassPill(onSave, sidePadding = ActionPadding) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
                 Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
-            ShareButton(video)
+            LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
         }
     }
 }

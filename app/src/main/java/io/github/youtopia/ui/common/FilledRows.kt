@@ -12,14 +12,21 @@ import androidx.compose.ui.unit.Dp
  * left. A row that would have to grow too much for that keeps the buttons as they are.
  *
  * @param short take the places of as many of the last buttons, one after another from the end, until all fit into one row
+ * @param whole how many buttons at the very end stay as they are, the short ones come before them
  */
 @Composable
-fun FilledRows(gap: Dp, modifier: Modifier = Modifier, short: @Composable () -> Unit, content: @Composable () -> Unit) =
+fun FilledRows(
+    gap: Dp,
+    modifier: Modifier = Modifier,
+    whole: Int = 0,
+    short: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) =
     Layout(listOf(content, short), modifier) { (all, shorts), constraints ->
         val space = gap.roundToPx()
         val width = constraints.maxWidth
         fun List<Measurable>.fit() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) } + space * (size - 1) <= width
-        val variants = (0..shorts.size).map { all.dropLast(it) + shorts.takeLast(it) }
+        val variants = (0..shorts.size).map { all.dropLast(whole + it) + shorts.takeLast(it) + all.takeLast(whole) }
         val buttons = variants.firstOrNull { it.fit() } ?: variants.last()
         val rows = mutableListOf<MutableList<Pair<Measurable, Int>>>()
         for (button in buttons) {
