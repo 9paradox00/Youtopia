@@ -32,11 +32,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Video
+import io.github.youtopia.ui.common.RetryButton
+import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.VideoRow
@@ -114,8 +117,21 @@ fun PlaylistPanel(
             flingBehavior = rememberDeviceFling(),
         ) {
             items(videos, key = { it.id }) { VideoRow(it, onClick = { onVideoClick(it) }, isOpen = it.id == video.id) }
-            if (state.status == FeedStatus.LoadingMore) item {
-                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+            when (val status = state.status) {
+                FeedStatus.LoadingMore -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+                }
+                is FeedStatus.Failed -> item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(status.error.message(), textAlign = TextAlign.Center)
+                        RetryButton(list.pager::retry)
+                    }
+                }
+                else -> {}
             }
         }
     }
