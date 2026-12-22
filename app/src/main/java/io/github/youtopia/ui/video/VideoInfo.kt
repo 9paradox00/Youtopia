@@ -220,24 +220,31 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
 
 @Composable
 fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boolean = false) {
-    val state = download?.state
-    val text = when (state) {
-        null -> stringResource(R.string.download)
-        DownloadState.Done -> stringResource(R.string.downloaded)
-        is DownloadState.Failed -> stringResource(R.string.download_failed_short)
-        is DownloadState.Running -> percentText(state.progress)
-        is DownloadState.Waiting -> stringResource(R.string.download_waits)
-    }
+    val text = downloadText(download?.state)
     GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, sidePadding = ActionPadding) {
-        val size = Modifier.size(18.dp)
-        when (state) {
-            null -> Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, size)
-            DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, size, MaterialTheme.colorScheme.primary)
-            is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, size, MaterialTheme.colorScheme.error)
-            is DownloadState.Running -> CircularProgressIndicator({ state.progress }, size, strokeWidth = 2.dp)
-            is DownloadState.Waiting -> CircularProgressIndicator(size, strokeWidth = 2.dp)
-        }
+        DownloadIcon(download?.state, 18.dp)
         if (!isShort) Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun downloadText(state: DownloadState?) = when (state) {
+    null -> stringResource(R.string.download)
+    DownloadState.Done -> stringResource(R.string.downloaded)
+    is DownloadState.Failed -> stringResource(R.string.download_failed_short)
+    is DownloadState.Running -> percentText(state.progress)
+    is DownloadState.Waiting -> stringResource(R.string.download_waits)
+}
+
+@Composable
+fun DownloadIcon(state: DownloadState?, size: Dp) {
+    val modifier = Modifier.size(size)
+    when (state) {
+        null -> Icon(ImageVector.vectorResource(R.drawable.ic_download), contentDescription = null, modifier)
+        DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, modifier, MaterialTheme.colorScheme.primary)
+        is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, modifier, MaterialTheme.colorScheme.error)
+        is DownloadState.Running -> CircularProgressIndicator({ state.progress }, modifier, strokeWidth = 2.dp)
+        is DownloadState.Waiting -> CircularProgressIndicator(modifier, strokeWidth = 2.dp)
     }
 }
 
