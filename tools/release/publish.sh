@@ -14,6 +14,9 @@ cd "$(dirname "$(readlink -f "$0")")/../.."
 [ -z "$(git status --porcelain)" ] || { echo "Commit the changes first" >&2; exit 1; }
 if gh release view "v$name" --repo "$repo" >/dev/null 2>&1; then echo "$name is out already" >&2; exit 1; fi
 
+# Nothing goes out untested. What has to reach YouTube is run on demand, see README.
+if ! ./gradlew -q :app:testDebugUnitTest :app:lintRelease; then echo "The tests or Lint have failed, nothing is published" >&2; exit 1; fi
+
 gradle=app/build.gradle.kts
 current=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' $gradle)
 code=$(sed -n 's/.*versionCode = //p' $gradle)
