@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
@@ -81,7 +83,8 @@ import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.data.countWithMark
 import io.github.youtopia.downloads.DownloadState
 import io.github.youtopia.downloads.VideoDownload
-import io.github.youtopia.ui.common.ActionRows
+import io.github.youtopia.ui.common.ActionButton
+import io.github.youtopia.ui.common.ActionRow
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.SubscribeButton
 import io.github.youtopia.ui.common.rememberDeviceFling
@@ -128,44 +131,47 @@ fun VideoHeading(
                 .padding(horizontal = TitleMargin, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     video.title,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = TitleLineHeight, fontWeight = FontWeight.Medium),
                 )
-                // The channel is named below.
-                val subtitle = if (channel == null) video.subtitle else video.subtitle?.removePrefix(channel.name)?.trimStart(' ', '•')
-                subtitle?.takeIf { it.isNotEmpty() }?.let {
+                remember(video, details) { viewsAndAge(video, details) }?.let {
                     Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+            // In the middle of the first line, however many there are and however large the text is.
+            Box(Modifier.height(with(LocalDensity.current) { TitleLineHeight.toDp() }), Alignment.Center) {
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    Modifier.requiredSize(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         // Its place is kept until it's loaded.
         if (details == null) Spacer(Modifier.height(ChannelRowHeight))
         if (channel != null) {
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
-        ActionRows(
+        ActionRow(
+            buttons = listOfNotNull(
+                // Its number is always there.
+                ActionButton(weight = 1f) {
+                    LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
+                },
+                if (video.isLive) null else ActionButton(1.3f, short = { DownloadButton(download, onDownload, isShort = true) }) {
+                    DownloadButton(download, onDownload)
+                },
+                ActionButton(1.5f, short = { SaveButton(onSave, isShort = true) }) { SaveButton(onSave) },
+            ),
             gap = 8.dp,
-            Modifier.padding(top = 10.dp, bottom = 6.dp),
-            short = {
-                if (!video.isLive) DownloadButton(download, onDownload, isShort = true)
-                GlassPill(onSave, look = PillLook.Flat, sidePadding = IconPadding) {
-                    Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.save), Modifier.size(18.dp))
-                }
-            },
-        ) {
-            LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
-            if (!video.isLive) DownloadButton(download, onDownload)
-            GlassPill(onSave, look = PillLook.Flat, sidePadding = ActionPadding) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), contentDescription = null, Modifier.size(18.dp))
-                Text(stringResource(R.string.save), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
-            ShareButton(video)
-        }
+            // Along with the margins of the channel and of the cards below, 12 dp and 16 dp.
+            Modifier.padding(top = 6.dp, bottom = 10.dp),
+        ) { ShareButton(video) }
     }
 }
 
@@ -248,6 +254,7 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
             color = color,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -257,7 +264,16 @@ fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boole
     val text = downloadText(download?.state)
     GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, look = PillLook.Flat, sidePadding = if (isShort) IconPadding else ActionPadding) {
         DownloadIcon(download?.state, 18.dp)
-        if (!isShort) Text(text, maxLines = 1, style = MaterialTheme.typography.labelLarge)
+        if (!isShort) Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun SaveButton(onClick: () -> Unit, isShort: Boolean = false) {
+    val text = stringResource(R.string.save)
+    GlassPill(onClick, look = PillLook.Flat, sidePadding = if (isShort) IconPadding else ActionPadding) {
+        Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), text.takeIf { isShort }, Modifier.size(18.dp))
+        if (!isShort) Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
     }
 }
 
@@ -404,10 +420,11 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
     style = MaterialTheme.typography.labelLarge,
 )
 
-val ChannelRowHeight = 56.dp
+/** With 6 dp over the avatar and under it. */
+private val ChannelRowHeight = 52.dp
+private val TitleLineHeight = 24.sp
 
-/** Small enough for all the buttons to fit into a row on a usual phone. */
-val ActionPadding = 12.dp
+private val ActionPadding = 12.dp
 /** Makes an icon alone as wide as it's high. */
 private val IconPadding = 9.dp
 /** How far beyond the title the place to tap goes. */

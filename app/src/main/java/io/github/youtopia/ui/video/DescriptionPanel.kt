@@ -138,19 +138,8 @@ fun figures(video: Video, details: VideoDetails): List<Figure> = listOfNotNull(
     },
 )
 
-/** Like "3 days ago", which only feeds tell, as the last part of the subtitle. */
-private fun Video.age(details: VideoDetails): String? {
-    val parts = subtitle?.split(" • ").orEmpty()
-    return parts.lastOrNull()?.takeIf {
-        !isLive && parts.size > 2 && it != details.published && details.views?.startsWith(it) != true && it.any(Char::isDigit)
-    }
-}
-
 private operator fun MatchResult.component1() = value
 private operator fun MatchResult.component2() = groupValues[1].trim()
 private operator fun MatchResult.component3() = groupValues[2]
 
 private val VIEWS = Regex("""(\d[\d.,\s\u00A0\u202F]*(?:[KMB]\b|тыс\.|млн|млрд)?)[\s\u00A0]+(\D+)""")
-
-/** "5 окт. 2017 г." or "Oct 5, 2017". */
-private val DATE = Regex("""(?:\d{1,2}[\s\u00A0]\p{L}{3,}\.?|\p{L}{3,}\.?[\s\u00A0]\d{1,2},)[\s\u00A0]\d{4}.*""")
