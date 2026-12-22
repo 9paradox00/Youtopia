@@ -158,15 +158,14 @@ fun VideoHeading(
             ChannelRow(channel, marks[Mark.Subscription(channel.id)] ?: channel.isSubscribed, { onChannelClick(channel) }, onSubscribe)
         }
         ActionRow(
-            buttons = listOfNotNull(
-                // Its number is always there.
-                ActionButton(weight = 1f) {
-                    LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike)
-                },
-                if (video.isLive) null else ActionButton(1.3f, short = { DownloadButton(download, onDownload, isShort = true) }) {
+            // Its number is always there.
+            main = { LikeButton(details, marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true), onLike) },
+            leastMain = 96.dp,
+            others = listOfNotNull(
+                if (video.isLive) null else ActionButton(short = { DownloadButton(download, onDownload, isShort = true) }) {
                     DownloadButton(download, onDownload)
                 },
-                ActionButton(1.5f, short = { SaveButton(onSave, isShort = true) }) { SaveButton(onSave) },
+                ActionButton(short = { SaveButton(onSave, isShort = true) }) { SaveButton(onSave) },
             ),
             gap = 8.dp,
             // Along with the margins of the channel and of the cards below, 12 dp and 16 dp.
@@ -226,7 +225,7 @@ fun ShareButton(video: Video) {
 }
 
 /**
- * The only one of the buttons that's filled, and in colour once it's pressed.
+ * Filled once it's pressed. Until then it looks like the others.
  *
  * @param details null until it's known whether it's liked: until then there's nothing to change
  */
@@ -241,12 +240,11 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
             contentDescription = description
             toggleableState = ToggleableState(isLiked)
         },
-        color = if (isLiked) colors.primary else colors.onSurface,
+        color = colors.onSurface.takeIf { isLiked },
         look = PillLook.Flat,
-        sidePadding = 14.dp,
         touch = if (isLiked) Touch.Off else Touch.Done,
     ) {
-        val color = if (isLiked) colors.onPrimary else colors.surface
+        val color = if (isLiked) colors.surface else LocalContentColor.current
         LikeIcon(isLiked, 18.dp, color, isKnown = details != null)
         // As wide before it's loaded as with a usual count.
         Text(
@@ -262,7 +260,7 @@ fun LikeButton(details: VideoDetails?, isLiked: Boolean, onLike: (Boolean) -> Un
 @Composable
 fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boolean = false) {
     val text = downloadText(download?.state)
-    GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, look = PillLook.Flat, sidePadding = if (isShort) IconPadding else ActionPadding) {
+    GlassPill(onClick, Modifier.semantics { if (isShort) contentDescription = text }, look = PillLook.Flat) {
         DownloadIcon(download?.state, 18.dp)
         if (!isShort) Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
     }
@@ -271,7 +269,7 @@ fun DownloadButton(download: VideoDownload?, onClick: () -> Unit, isShort: Boole
 @Composable
 private fun SaveButton(onClick: () -> Unit, isShort: Boolean = false) {
     val text = stringResource(R.string.save)
-    GlassPill(onClick, look = PillLook.Flat, sidePadding = if (isShort) IconPadding else ActionPadding) {
+    GlassPill(onClick, look = PillLook.Flat) {
         Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), text.takeIf { isShort }, Modifier.size(18.dp))
         if (!isShort) Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
     }
@@ -424,7 +422,6 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
 private val ChannelRowHeight = 52.dp
 private val TitleLineHeight = 24.sp
 
-private val ActionPadding = 12.dp
 /** Makes an icon alone as wide as it's high. */
 private val IconPadding = 9.dp
 /** How far beyond the title the place to tap goes. */

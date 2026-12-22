@@ -4,18 +4,25 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ActionRowTest {
-    private val weights = listOf(1f, 1.3f, 1.5f)
+    private fun inFull(room: Int, least: Int = 96) = fittingInFull(room, least, full = listOf(110, 126), short = listOf(50, 50))
 
     @Test
-    fun `the width is divided by the weights, to the last pixel`() {
-        assertEquals(listOf(100, 130, 150), shares(380, weights, listOf(80, 36, 36)))
-        assertEquals(1001, shares(1001, weights, listOf(0, 0, 0)).sum())
+    fun `the last one gets short first, then the one before`() {
+        assertEquals(2, inFull(400))
+        assertEquals(1, inFull(300))
+        assertEquals(0, inFull(260))
+        assertEquals("no room at all", 0, inFull(100))
     }
 
     @Test
-    fun `one that needs more gets it from the others`() {
-        assertEquals(listOf(100, 65, 75), shares(240, weights, listOf(100, 36, 36)))
-        assertEquals(listOf(100, 40, 36), shares(176, weights, listOf(100, 40, 36)))
-        assertEquals("no room at all", listOf(100, 40, 36), shares(90, weights, listOf(100, 40, 36)))
+    fun `the main one stays the widest, and as wide as it has to be`() {
+        assertEquals("126 are left", 2, inFull(362))
+        assertEquals("125 are left", 1, inFull(361))
+        assertEquals("140 are needed", 1, inFull(362, least = 140))
+        assertEquals("110 are left", 1, inFull(270))
+        assertEquals("109 are left", 0, inFull(269))
     }
+
+    @Test
+    fun `without others`() = assertEquals(0, fittingInFull(300, 96, emptyList(), emptyList()))
 }
