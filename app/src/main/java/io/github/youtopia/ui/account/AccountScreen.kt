@@ -85,6 +85,8 @@ fun AccountScreen(
     val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
     var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
+    val turnsWithPhone by viewModel.turnsWithPhone.collectAsStateWithLifecycle()
+    val homeColumns by viewModel.homeColumns.collectAsStateWithLifecycle()
     var isExplainingLinks by remember { mutableStateOf(false) }
     val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
     val update by updates.state.collectAsStateWithLifecycle()
@@ -179,6 +181,12 @@ fun AccountScreen(
                     )
                     LockScreenRow()
                 }
+                    SwitchRow(
+                        title = stringResource(R.string.turns_with_phone),
+                        hint = stringResource(R.string.turns_with_phone_hint),
+                        checked = turnsWithPhone,
+                        onChange = viewModel::setTurnsWithPhone,
+                    )
             }
             SectionTitle(stringResource(R.string.links))
             GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }

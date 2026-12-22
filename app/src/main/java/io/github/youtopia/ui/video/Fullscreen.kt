@@ -1,6 +1,11 @@
 package io.github.youtopia.ui.video
 
 import android.content.pm.ActivityInfo
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.OrientationEventListener
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -9,13 +14,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.youtopia.ui.common.windowRoom
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 
 class FullscreenState(val isFullscreen: Boolean, val set: (Boolean) -> Unit)
 
@@ -26,9 +38,10 @@ class FullscreenState(val isFullscreen: Boolean, val set: (Boolean) -> Unit)
  *
  * @param isPortraitVideo such a video takes the whole screen without turning
  * @param isMinimized such a video leaves the screen to others, however the window is
+ * @param turnsWithPhone whether the video turns along with the phone even if the system's own auto-rotation is off
  */
 @Composable
-fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): FullscreenState {
+fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean, turnsWithPhone: Boolean): FullscreenState {
     val activity = LocalActivity.current
     val isForVideoAlone = windowRoom().isForVideoAlone
     val isPhone = LocalConfiguration.current.smallestScreenWidthDp < LARGE_SCREEN_DP
@@ -58,8 +71,33 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
     }
     DisposableEffect(bars) { onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) } }
 
+    // Since full screen was asked for: only then turning it upright is meant to leave it.
+    var wasSideways by rememberSaveable { mutableStateOf(false) }
+    val turnsItself = rememberTurnsItself()
+    val isAsked = orientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    // The sensor is only on when there's something to do about the phone being turned.
+    if (isPhone && !isMinimized && (isAsked || turnsWithPhone && !turnsItself && !isPortraitVideo)) {
+        OnPhoneTurned { hold ->
+            if (activity?.isInMultiWindowMode == true) return@OnPhoneTurned
+            when {
+                hold != PhoneHold.Upright -> {
+                    wasSideways = true
+                    if (!isAsked && turnsWithPhone && !turnsItself && !isPortraitVideo) orientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+                // It was only held upright for the phone to be turned back.
+                orientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT -> orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                isAsked && wasSideways -> {
+                    choice = null
+                    orientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    wasSideways = false
+                }
+            }
+        }
+    }
+
     return FullscreenState(isFullscreen) { fullscreen ->
         val canTurn = isPhone && activity?.isInMultiWindowMode != true
+        wasSideways = fullscreen && isForVideoAlone
         choice = when {
             fullscreen -> true
             // Only such a window would otherwise stay in full screen. A phone leaves it by turning.
@@ -75,6 +113,61 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
         }
     }
 }
+
+/** How a phone is held. */
+internal enum class PhoneHold { Upright, Sideways }
+
+/** Null if it's in between, so as not to change back and forth. @param angle clockwise from upright, in degrees */
+internal fun phoneHold(angle: Int): PhoneHold? = when (angle) {
+    in 0..30, in 330..359 -> PhoneHold.Upright
+    in 60..120, in 240..300 -> PhoneHold.Sideways
+    // Lying flat it has none, and upside down is no way to hold it.
+    else -> null
+}
+
+/** Tells how the phone is held once it has been for a moment, and each time that changes. */
+@Composable
+private fun OnPhoneTurned(onTurned: (PhoneHold) -> Unit) {
+    val context = LocalContext.current
+    val currentOnTurned by rememberUpdatedState(onTurned)
+    val hold = remember { MutableStateFlow<PhoneHold?>(null) }
+    LifecycleResumeEffect(context) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(angle: Int) {
+                phoneHold(angle)?.let { hold.value = it }
+            }
+        }
+        listener.enable()
+        onPauseOrDispose { listener.disable() }
+    }
+    LaunchedEffect(hold) {
+        hold.filterNotNull().collectLatest {
+            delay(HELD_FOR_MS)
+            currentOnTurned(it)
+        }
+    }
+}
+
+/** Whether the system turns the screen along with the phone. */
+@Composable
+private fun rememberTurnsItself(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    fun read() = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) != 0
+    var turns by remember { mutableStateOf(read()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                turns = read()
+            }
+        }
+        resolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, observer)
+        turns = read()
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return turns
+}
+
+private const val HELD_FOR_MS = 350L
 
 /** From this smallest width on Android ignores the orientation that apps ask for. */
 private const val LARGE_SCREEN_DP = 600

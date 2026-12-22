@@ -34,6 +34,8 @@ data class PlayerSettings(
     val autoplay: Boolean = true,
     /** Whether the next Short comes by itself, or else each goes round until it's swiped away. */
     val shortsGoOn: Boolean = false,
+    /** Whether a video turns along with the phone even if the system's auto-rotation is off. */
+    val turnsWithPhone: Boolean = true,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
     /** Playback stops when the app is left or the screen turned off; a small window goes on playing. */
@@ -76,6 +78,7 @@ class SettingsRepository(context: Context) {
                     ?: if (it[SKIP_SPONSORS] == false) emptySet() else setOf(SkipCategory.Sponsor),
                 autoplay = it[AUTOPLAY] ?: true,
                 shortsGoOn = it[SHORTS_GO_ON] ?: false,
+                turnsWithPhone = it[TURNS_WITH_PHONE] ?: true,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 pauseOnLeave = it[PAUSE_ON_LEAVE] ?: false,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
@@ -149,6 +152,8 @@ class SettingsRepository(context: Context) {
     /** @param voice null for the author's own sound */
     suspend fun setVoice(voice: String?) = edit { if (voice != null) it[VOICE] = voice else it -= VOICE }
 
+    suspend fun setTurnsWithPhone(enabled: Boolean) = edit { it[TURNS_WITH_PHONE] = enabled }
+
     suspend fun setShowSubtitles(show: Boolean) = edit { it[SHOW_SUBTITLES] = show }
 
     /** Shows them as well. */
@@ -167,24 +172,27 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    private companion object {
-        const val TAG = "Settings"
-        val QUALITY = intPreferencesKey("quality")
-        val SOUND_ONLY = booleanPreferencesKey("sound_only")
-        val AUTOPLAY = booleanPreferencesKey("autoplay")
-        val SHORTS_GO_ON = booleanPreferencesKey("shorts_go_on")
-        val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
-        val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")
-        val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
-        val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
-        val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
-        val PAUSE_ON_LEAVE = booleanPreferencesKey("pause_on_leave")
-        val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
-        val OFFERED_UPDATE = intPreferencesKey("offered_update")
-        val KEEP_HISTORY = booleanPreferencesKey("keep_history")
-        val VOICE = stringPreferencesKey("voice")
-        val SHOW_SUBTITLES = booleanPreferencesKey("show_subtitles")
-        val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
-        val AUTOMATIC_SUBTITLES = booleanPreferencesKey("automatic_subtitles")
+    companion object {
+        const val MAX_HOME_COLUMNS = 3
+        private const val TAG = "Settings"
+        private val HOME_COLUMNS = intPreferencesKey("home_columns")
+        private val QUALITY = intPreferencesKey("quality")
+        private val SOUND_ONLY = booleanPreferencesKey("sound_only")
+        private val AUTOPLAY = booleanPreferencesKey("autoplay")
+        private val SHORTS_GO_ON = booleanPreferencesKey("shorts_go_on")
+        private val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
+        private val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")
+        private val REDUCE_TRANSPARENCY = booleanPreferencesKey("reduce_transparency")
+        private val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
+        private val TURNS_WITH_PHONE = booleanPreferencesKey("turns_with_phone")
+        private val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
+        private val PAUSE_ON_LEAVE = booleanPreferencesKey("pause_on_leave")
+        private val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
+        private val OFFERED_UPDATE = intPreferencesKey("offered_update")
+        private val KEEP_HISTORY = booleanPreferencesKey("keep_history")
+        private val VOICE = stringPreferencesKey("voice")
+        private val SHOW_SUBTITLES = booleanPreferencesKey("show_subtitles")
+        private val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
+        private val AUTOMATIC_SUBTITLES = booleanPreferencesKey("automatic_subtitles")
     }
 }
