@@ -4,7 +4,12 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.database.DatabaseProvider
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
@@ -53,10 +58,17 @@ class AppContainer(val context: Context) {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
     val streams by lazy { StreamRepository(core) }
+    /** One for all that keeps streams: they share a file. */
+    private val database by lazy(::createDatabase)
     /** Reads the streams. */
     val http: DataSource.Factory by lazy(::createHttp)
+    /**
+     * The same for Shorts. They go round, and one goes back to them: without this the player would load them each time
+     * from the start. What was seen the longest ago makes room for the new.
+     */
+    val shortsHttp: DataSource.Factory by lazy(::createShortsHttp)
     val downloads by lazy {
-        DownloadRepository(context, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        DownloadRepository(context, database, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
@@ -84,6 +96,19 @@ class AppContainer(val context: Context) {
     }
 
     @OptIn(UnstableApi::class)
+    private fun createDatabase(): DatabaseProvider = StandaloneDatabaseProvider(context)
+
+    @OptIn(UnstableApi::class)
+    private fun createShortsHttp(): DataSource.Factory {
+        val cache = SimpleCache(context.cacheDir.resolve("shorts"), LeastRecentlyUsedCacheEvictor(SHORTS_CACHE_BYTES), database)
+        return CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    @OptIn(UnstableApi::class)
     private fun createHttp() =
         DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
+
+    private companion object {
+        const val SHORTS_CACHE_BYTES = 100L * 1024 * 1024
+    }
 }

@@ -42,12 +42,16 @@ class ResolvedVideo(
     val isLive: Boolean,
     /** Empty if there's no choice. */
     val voices: List<Voice>,
+    /** The best first, empty if it's only known once it's loaded. The device may not play them all. */
+    val qualities: List<Quality> = emptyList(),
 )
 
 /**
  * Plays [VideoItems]: from the device if the video is downloaded, or else looks up the streams of each once the player gets to it. Meanwhile the player is buffering, and
  * if they can't be found, it fails with an [AppException] among the causes.
  *
+ * @param http where the streams are read from
+ * @param kept the same, but what has been read once is kept for a while: Shorts go round
  * @param scope where to look them up, on the main thread
  * @param onResolved called on the main thread once they're found, before the player gets them
  */
@@ -57,12 +61,14 @@ class YouTubeMediaSourceFactory(
     private val downloads: DownloadRepository,
     private val scope: CoroutineScope,
     http: DataSource.Factory,
+    kept: DataSource.Factory,
     private val onResolved: (MediaItem, ResolvedVideo) -> Unit,
 ) : MediaSource.Factory {
     private val dash = DashMediaSource.Factory(http).setLoadErrorHandlingPolicy(SubtitlesMayFail())
+    private val keptDash = DashMediaSource.Factory(kept).setLoadErrorHandlingPolicy(SubtitlesMayFail())
     private val hls = HlsMediaSource.Factory(http)
     private val progressive = ProgressiveMediaSource.Factory(http)
-    private val factories = listOf(dash, hls, progressive)
+    private val factories = listOf(dash, keptDash, hls, progressive)
 
     override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider) = apply {
         factories.forEach { it.setDrmSessionManagerProvider(provider) }
@@ -135,19 +141,21 @@ class YouTubeMediaSourceFactory(
         private suspend fun resolveOnline(): MediaSource {
             val found = streams.streams(item.mediaId)
             var voices = emptyList<Voice>()
+            var qualities = emptyList<Quality>()
             val source = when (val source = found.source) {
                 is StreamSource.DashManifest -> {
                     val manifest = withContext(Dispatchers.Default) {
                         DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream()).withSubtitles(source.subtitles)
                     }
                     voices = manifest.voices()
-                    dash.createMediaSource(manifest, item)
+                    qualities = manifest.qualities()
+                    (if (VideoItems.video(item).isShorts) keptDash else dash).createMediaSource(manifest, item)
                 }
                 is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
                 is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))
                 is StreamSource.Progressive -> progressive.createMediaSource(item.withUri(source.url))
             }
-            onResolved(item, ResolvedVideo(found.isLive, voices))
+            onResolved(item, ResolvedVideo(found.isLive, voices, qualities))
             return source
         }
 

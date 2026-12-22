@@ -1,7 +1,11 @@
 package io.github.youtopia.playback
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.dash.manifest.DashManifest
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -24,6 +28,16 @@ fun qualityLines(width: Int, height: Int): Int {
 fun Tracks.qualities(): List<Quality> = groups
     .filter { it.type == C.TRACK_TYPE_VIDEO }
     .flatMap { group -> (0 until group.length).filter(group::isTrackSupported).map(group::getTrackFormat) }
+    .qualities()
+
+/** All there are, whether or not the device can play them. */
+@OptIn(UnstableApi::class)
+fun DashManifest.qualities(): List<Quality> = (0 until periodCount).flatMap { getPeriod(it).adaptationSets }
+    .filter { it.type == C.TRACK_TYPE_VIDEO }
+    .flatMap { set -> set.representations.map { it.format } }
+    .qualities()
+
+private fun List<Format>.qualities() = this
     .filter { it.width > 0 && it.height > 0 }
     .map { Quality(qualityLines(it.width, it.height), it.width, it.height, it.frameRate.roundToInt().coerceAtLeast(0)) }
     .bestOfEach()

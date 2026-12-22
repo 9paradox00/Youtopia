@@ -21,9 +21,14 @@ import kotlinx.coroutines.flow.asStateFlow
  * by itself and ask YouTube for its streams in advance.
  *
  * @param resumeMs where to go on with a video, null to start from the beginning
+ * @param open gives the player a video, from this position or [C.TIME_UNSET]
  */
 @OptIn(UnstableApi::class)
-class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : ForwardingSimpleBasePlayer(player) {
+class QueuePlayer(
+    player: Player,
+    private val resumeMs: (Video) -> Long?,
+    private val open: (MediaItem, positionMs: Long) -> Unit = player::setMediaItem,
+) : ForwardingSimpleBasePlayer(player) {
     private val queue = WatchQueue()
     private val _next = MutableStateFlow<Next?>(null)
 
@@ -33,6 +38,9 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
 
     /** See [WatchQueue.queued]. */
     val queued: StateFlow<List<Video>> = _queued.asStateFlow()
+
+    private val _around = MutableStateFlow(Around())
+    val around: StateFlow<Around> = _around.asStateFlow()
 
     init {
         val handler = Handler(player.applicationLooper)
@@ -83,6 +91,7 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         // Asked for whenever anything has changed.
         _next.value = queue.next?.let { Next(it, isChosen = queue.isNextChosen) }
         _queued.value = queue.queued
+        _around.value = Around(queue.current, queue.ahead(AHEAD), queue.previous)
         val commands = state.availableCommands.buildUpon()
             .removeAll(*NEXT, *PREVIOUS)
             .apply { if (queue.next != null) addAll(*NEXT) }
@@ -109,7 +118,9 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
         // Only what's around it has changed.
         if (item != null && isPlayingAt(item, startPositionMs)) return Futures.immediateVoidFuture()
         val position = if (startPositionMs == C.TIME_UNSET && item != null) positionOf(VideoItems.video(item)) else startPositionMs
-        return super.handleSetMediaItems(listOfNotNull(item), 0, position)
+        if (item == null) return super.handleSetMediaItems(emptyList(), 0, position)
+        open(item, position)
+        return Futures.immediateVoidFuture()
     }
 
     /** The rest of a list may come once it's known. */
@@ -130,7 +141,7 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
 
     private fun play(video: Video?): ListenableFuture<*> {
         if (video != null) {
-            player.setMediaItem(VideoItems.create(video), positionOf(video))
+            open(VideoItems.create(video), positionOf(video))
             player.prepare()
             player.play()
         }
@@ -142,10 +153,13 @@ class QueuePlayer(player: Player, private val resumeMs: (Video) -> Long?) : Forw
     /** @property isChosen see [WatchQueue.isNextChosen] */
     data class Next(val video: Video, val isChosen: Boolean)
 
-    private companion object {
+    companion object {
+        /** How many of the next ones [around] tells. */
+        const val AHEAD = 2
+
         /** A position is a little late by the time it gets here. */
-        const val SAME_PLACE_MS = 2_000L
-        val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-        val PREVIOUS = intArrayOf(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+        private const val SAME_PLACE_MS = 2_000L
+        private val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+        private val PREVIOUS = intArrayOf(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
     }
 }

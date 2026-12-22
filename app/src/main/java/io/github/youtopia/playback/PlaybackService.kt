@@ -11,8 +11,14 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
+import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.trackselection.TrackSelector
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -38,6 +44,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = MainScope()
     private var session: MediaSession? = null
     private lateinit var queue: QueuePlayer
+    private lateinit var ahead: ShortsAhead
     private lateinit var playback: VideoPlayback
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
@@ -56,10 +63,23 @@ class PlaybackService : MediaSessionService() {
         val app = appContainer
         useOwnNotificationChannel()
 
-        val player = ExoPlayer.Builder(this)
+        val control = ShortsAheadControl()
+        val loading = ShortsLoadControl()
+        val selectors = mutableListOf<TrackSelector>()
+        val builder = DefaultPreloadManager.Builder(this, ShortsAheadOrder(), control)
+            .setLoadControl(loading)
             .setBandwidthMeter(SpeedMeter.create(this))
-            .setTrackSelector(DefaultTrackSelector(this, SpeedTrackSelection.Factory()))
-            .setMediaSourceFactory(YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http) { item, video -> playback.onResolved(item, video) })
+            .setTrackSelectorFactory { context -> DefaultTrackSelector(context, SpeedTrackSelection.Factory()).also(selectors::add) }
+            .setMediaSourceFactorySupplier(
+                OwnSources(
+                    YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http, app.shortsHttp) { item, video ->
+                        playback.onResolved(item, video)
+                    },
+                ),
+            )
+        val manager = builder.build()
+        val aheadSelector = selectors.single()
+        val player = builder.buildExoPlayer(ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
                 /* handleAudioFocus= */ true,
@@ -68,10 +88,11 @@ class PlaybackService : MediaSessionService() {
             // Keeps loading with the screen off.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(SEEK_MS)
-            .setSeekForwardIncrementMs(SEEK_MS)
-            .build()
+            .setSeekForwardIncrementMs(SEEK_MS))
+        ahead = ShortsAhead(player, manager, control, loading, scope)
 
-        queue = QueuePlayer(player, app.history::resumeMs)
+        queue = QueuePlayer(player, app.history::resumeMs, open = { item, positionMs -> playback.open(item, positionMs) })
+        ahead.follow(queue.around)
         tracker = WatchTracker(player, scope, app.history::keep, app.history::tellYouTube).also(player::addListener)
         val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
@@ -83,6 +104,8 @@ class PlaybackService : MediaSessionService() {
             player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
             onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
+            ahead = ahead,
+            aheadSelector = aheadSelector,
             onRelated = queue::suggest,
         )
         sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
@@ -130,6 +153,7 @@ class PlaybackService : MediaSessionService() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(leaving)
         tracker.stopped()
         scope.cancel()
+        ahead.release()
         session?.run {
             player.release()
             release()
@@ -177,6 +201,13 @@ class PlaybackService : MediaSessionService() {
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
+    }
+
+    /** They read from where they've been told already. */
+    private class OwnSources(private val factory: MediaSource.Factory) : MediaSourceFactorySupplier {
+        override fun get() = factory
+        override fun setCache(cache: Cache?) = this
+        override fun setDataSourceFactory(dataSourceFactory: DataSource.Factory?) = this
     }
 
     companion object {

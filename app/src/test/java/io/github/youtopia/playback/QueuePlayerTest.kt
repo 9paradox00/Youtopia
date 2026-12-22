@@ -27,7 +27,7 @@ class QueuePlayerTest {
     private val videos = FakeVideos()
     private val player = videos.player()
     private val left = mutableMapOf<String, Long>()
-    private val queue = QueuePlayer(player) { left[it.id] }
+    private val queue = QueuePlayer(player, { left[it.id] })
 
     @After
     fun tearDown() = player.release()
@@ -132,5 +132,15 @@ class QueuePlayerTest {
         assertEquals(listOf("a"), videos.opened)
         queue.seekToPrevious()
         assertEquals("b", queue.currentMediaItem?.mediaId)
+    }
+
+    @Test
+    fun whatIsAroundTheOpenOneIsTold() {
+        open(a, b, c, d, at = 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(Around(b, listOf(c, d), a), queue.around.value)
+        queue.seekToNext()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(Around(c, listOf(d), b), queue.around.value)
     }
 }

@@ -7,7 +7,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.database.DatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.RendererCapabilities
@@ -58,12 +58,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 @OptIn(UnstableApi::class, ExperimentalCoroutinesApi::class)
 class DownloadRepository(
     private val context: Context,
+    database: DatabaseProvider,
     private val streams: StreamRepository,
     private val http: DataSource.Factory,
     segments: suspend (videoId: String) -> List<SkipSegment>,
     private val scope: CoroutineScope,
 ) {
-    private val database = StandaloneDatabaseProvider(context)
     private val files = DownloadFiles(context.filesDir.resolve("downloads"), database)
     private val index = DefaultDownloadIndex(database)
 

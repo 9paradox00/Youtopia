@@ -20,6 +20,10 @@ class WatchQueue {
     val previous: Video? get() = before.lastOrNull()
     val next: Video? get() = _queued.firstOrNull() ?: after.lastOrNull() ?: suggested
 
+    /** The first [count] of what comes, one after another. */
+    fun ahead(count: Int): List<Video> =
+        (_queued + after.asReversed()).ifEmpty { listOfNotNull(suggested) }.take(count)
+
     /** Those the user has put before all others, in order. They stay when another video or list is opened. */
     val queued: List<Video> get() = _queued.toList()
 

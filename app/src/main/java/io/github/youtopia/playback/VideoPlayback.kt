@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -16,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.exoplayer.trackselection.TrackSelector
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
 import io.github.youtopia.data.SkipSegment
@@ -54,6 +56,8 @@ class VideoPlayback(
     private val scope: CoroutineScope,
     onSkipped: (SkipSegment) -> Unit,
     private val onSubtitlesRefused: () -> Unit,
+    private val ahead: ShortsAhead,
+    private val aheadSelector: TrackSelector,
     private val onRelated: (videoId: String, related: List<Video>) -> Unit,
 ) {
     private val _status = MutableStateFlow(PlaybackStatus())
@@ -69,6 +73,10 @@ class VideoPlayback(
     private var recoveryJob: Job? = null
     private var failures = 0
     private var voices = emptyList<Voice>()
+    /** What's known of the last videos, those loaded ahead among them. */
+    private val resolved = object : LinkedHashMap<String, ResolvedVideo>() {
+        override fun removeEldestEntry(eldest: Map.Entry<String, ResolvedVideo>) = size > MAX_RESOLVED
+    }
     /** Subtitles of the current video that YouTube hasn't given. */
     private val refused = mutableSetOf<Subtitles>()
     /** Translations it refuses all at once, for any video and for some time. */
@@ -107,17 +115,36 @@ class VideoPlayback(
 
     /** See [YouTubeMediaSourceFactory]. */
     fun onResolved(item: MediaItem, video: ResolvedVideo) {
-        if (item.mediaId != videoId) return
-        voices = video.voices
-        applyVoice()
+        resolved[item.mediaId] = video
+        if (item.mediaId == videoId) {
+            voices = video.voices
+            player.trackSelectionParameters = parametersFor(video)
+        } else {
+            // Loaded ahead. It has to be what the player will want, or it'd be loaded again.
+            aheadSelector.parameters = parametersFor(video).buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        }
+    }
+
+    private fun parametersFor(video: ResolvedVideo): TrackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setVoice(video.voices)
+        .setQuality(video.qualities)
+        .build()
+
+    /** Gives the player a video, with whatever has been loaded of it already. */
+    fun open(item: MediaItem, positionMs: Long) {
+        val source = ahead.open(item) ?: return player.setMediaItem(item, positionMs)
+        // Before it's there, for the player to take what has been loaded.
+        resolved[item.mediaId]?.let { player.trackSelectionParameters = parametersFor(it) }
+        player.setMediaSource(source, positionMs)
     }
 
     private fun applyVoice() {
-        // Left to itself, the player would take a dub in the phone's language.
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(voices.choose(settings.voice?.let(::Voice))?.tag)
-            .build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setVoice(voices).build()
     }
+
+    /** Left to itself, the player would take a dub in the phone's language. */
+    private fun TrackSelectionParameters.Builder.setVoice(voices: List<Voice>) =
+        setPreferredAudioLanguage(voices.choose(settings.voice?.let(::Voice))?.tag)
 
     /** Tries the current video again after an error, from where it was. */
     fun retry() {
@@ -131,7 +158,7 @@ class VideoPlayback(
         videoId = newId
         failures = 0
         lastFailurePositionMs = 0
-        voices = emptyList()
+        voices = resolved[newId]?.voices.orEmpty()
         refused.clear()
         recoveryJob?.cancel()
         _status.value = PlaybackStatus()
@@ -210,25 +237,25 @@ class VideoPlayback(
     }
 
     private fun applyQuality(tracks: Tracks) {
-        val qualities = tracks.qualities()
-        // Between two sources there are no tracks.
-        if (qualities.isEmpty()) return
-        val selected = settings.quality?.let(qualities::closestTo)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setQuality(tracks.qualities()).build()
+    }
 
-        val parameters = player.trackSelectionParameters.buildUpon()
+    private fun TrackSelectionParameters.Builder.setQuality(qualities: List<Quality>) = apply {
+        // Between two sources there are no tracks.
+        if (qualities.isEmpty()) return@apply
+        val selected = settings.quality?.let(qualities::closestTo)
         if (selected == null) {
             // By the speed of the network, see SpeedTrackSelection. What's above Full HD has to be asked for.
             val best = qualities.closestTo(AUTO_MAX_LINES)
-            parameters.setMinVideoSize(0, 0)
+            setMinVideoSize(0, 0)
                 .setMaxVideoSize(best?.width ?: Int.MAX_VALUE, best?.height ?: Int.MAX_VALUE)
                 .setViewportSizeToPhysicalDisplaySize(/* viewportOrientationMayChange= */ true)
         } else {
             // Among the codecs of this size the player knows better.
-            parameters.setMinVideoSize(selected.width, selected.height)
+            setMinVideoSize(selected.width, selected.height)
                 .setMaxVideoSize(selected.width, selected.height)
                 .clearViewportSizeConstraints()
         }
-        player.trackSelectionParameters = parameters.build()
     }
 
     private fun loadSegments() {
@@ -299,6 +326,7 @@ class VideoPlayback(
     private fun reload(positionMs: Long?) {
         val item = player.currentMediaItem ?: return
         _status.update { it.copy(error = null) }
+        ahead.forget(item.mediaId)
         player.setMediaItem(VideoItems.playable(item), positionMs ?: C.TIME_UNSET)
         player.prepare()
         skipper.arm()
@@ -312,6 +340,7 @@ class VideoPlayback(
         const val TAG = "Playback"
         const val AUTO_MAX_LINES = 1080
         const val MAX_FAILURES = 4
+        const val MAX_RESOLVED = 8
         const val NO_TRANSLATIONS_MS = 30 * 60_000L
         const val ENOUGH_PLAYED_MS = 60_000L
     }

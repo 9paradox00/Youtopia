@@ -174,4 +174,14 @@ class WatchQueueTest {
         assertEquals(listOf(b, c), List(2) { queue.goToNext() })
         assertNull(queue.next)
     }
+
+    @Test
+    fun severalOnesAheadAreKnown() {
+        queue.open(listOf(a, b, c), 0)
+        assertEquals(listOf(b), queue.ahead(1))
+        assertEquals(listOf(b, c), queue.ahead(5))
+        queue.open(c)
+        queue.suggest("c", listOf(b, a))
+        assertEquals(listOf(b), queue.ahead(5))
+    }
 }

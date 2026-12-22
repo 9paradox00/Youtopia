@@ -4,8 +4,11 @@ import android.app.Application
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.test.utils.FakeDataSource
 import androidx.media3.test.utils.robolectric.RobolectricUtil.runMainLooperUntil
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService
@@ -48,16 +51,22 @@ class VideoPlaybackTest {
     private var segments = emptyList<SponsorSegment>()
     private val skipped = mutableListOf<SkipSegment>()
 
+    private val ahead = ShortsAheadControl().let {
+        ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, ShortsLoadControl(), scope)
+    }
+
     private val playback = VideoPlayback(
         player, core.streams,
         YouTubeRepository(stub(), stub<MediaItemService>("getSponsorSegmentsObserve" to { Observable.just(segments) }), stub(), stub()),
-        DownloadRepository(RuntimeEnvironment.getApplication(), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
-        settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {}, onRelated = { _, _ -> },
+        DownloadRepository(RuntimeEnvironment.getApplication(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
+        settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {},
+        ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onRelated = { _, _ -> },
     )
 
     @After
     fun tearDown() {
         scope.cancel()
+        ahead.release()
         player.release()
     }
 
