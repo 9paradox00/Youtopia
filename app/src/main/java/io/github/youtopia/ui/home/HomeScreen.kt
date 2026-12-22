@@ -105,7 +105,7 @@ fun HomeScreen(
     var isUpdating by rememberSaveable { mutableStateOf(false) }
     val isInFront = LocalIsInFront.current
     LaunchedEffect(isUpdateNew, isInFront) {
-        if (isUpdateNew && isInFront) {
+        if (isUpdateNew) {
             isUpdating = true
             updates.setOffered()
         }
@@ -152,9 +152,9 @@ fun HomeScreen(
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, source = app::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app.streams::getReady, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.youTube::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.streams::getReady, app.youTube::shorts)
                             }
                         },
                         gridState = grids.getValue(tab),

@@ -5,6 +5,7 @@ import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle
 import com.liskovsoft.youtubeapi.formatbuilders.utils.MediaFormatUtils
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -16,11 +17,31 @@ import kotlinx.coroutines.withContext
  * clients until one gets something else. The core goes on with the client that worked.
  */
 class StreamRepository(private val service: ServiceManager) {
+    private val hasLooked = AtomicBoolean()
+
+    /**
+     * The first lookup of all takes a few times longer than the next ones: the core has to get ready for it, and to find
+     * a client that works. This does it in advance, once, with a video that's likely to be opened.
+     */
+    suspend fun getReady(videoId: String) {
+        if (!hasLooked.compareAndSet(false, true)) return
+        try {
+            find(videoId, toKeep = false)
+        } catch (e: AppException) {
+            Log.w(TAG, "Not ready: ${e.safeDescription}")
+        }
+    }
+
     /**
      * @param toKeep for a download: then only what can be kept as it is, which a stream that is on now can't
      * @throws AppException with [AppError.VideoUnavailable] if YouTube refuses to play it
      */
     suspend fun streams(videoId: String, toKeep: Boolean = false): VideoStreams {
+        hasLooked.set(true)
+        return find(videoId, toKeep)
+    }
+
+    private suspend fun find(videoId: String, toKeep: Boolean): VideoStreams {
         var progressive: VideoStreams? = null
         repeat(CLIENTS) {
             val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitCore()

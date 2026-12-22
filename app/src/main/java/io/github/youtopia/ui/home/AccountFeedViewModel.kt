@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,11 +27,13 @@ import kotlinx.coroutines.launch
  * A feed that belongs to the account, loaded anew whenever another one is selected.
  *
  * @param isForShorts whether there's nothing else in it
+ * @param getReady told of the first video once it's there
  */
 class AccountFeedViewModel(
     accounts: AccountRepository,
     isForShorts: Boolean = false,
     dismissed: DismissedVideos? = null,
+    getReady: suspend (videoId: String) -> Unit = {},
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
     val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
@@ -43,6 +47,7 @@ class AccountFeedViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
+        viewModelScope.launch { getReady(pager.state.mapNotNull { it.videos().firstOrNull()?.id }.first()) }
         // For good only when they can't come back.
         if (dismissed != null) viewModelScope.launch {
             combine(pager.state, dismissed.told) { state, told -> state.videos().map { it.id }.filter { it in told } }
