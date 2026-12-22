@@ -197,26 +197,26 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape, i
             modifier = Modifier.matchParentSize(),
             contentScale = ContentScale.Crop,
         )
-        when {
-            video.isLive -> Badge(stringResource(R.string.live), LiveColor, isSmall)
-            video.badge != null -> Badge(video.badge, Color.Black.copy(alpha = 0.6f), isSmall)
-        }
         // Of all the cards only the one whose video goes on is drawn anew.
         val positions = LocalWatchPositions.current
         val watched by remember(video, positions) {
             derivedStateOf { laterPosition(positions.value[video.id], video.watched)?.share?.takeIf { it > 0 } }
+        }
+        when {
+            video.isLive -> Badge(stringResource(R.string.live), LiveColor, isSmall, isOverLine = watched != null)
+            video.badge != null -> Badge(video.badge, Color.Black.copy(alpha = 0.6f), isSmall, isOverLine = watched != null)
         }
         watched?.let { share ->
             Box(
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .height(4.dp)
+                    .padding(horizontal = 12.dp, vertical = LineTop - LineHeight)
+                    .height(LineHeight)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.4f)),
             ) {
-                Box(Modifier.fillMaxWidth(share).height(4.dp).background(ProgressColor, CircleShape))
+                Box(Modifier.fillMaxWidth(share).height(LineHeight).background(ProgressColor, CircleShape))
             }
         }
     }
@@ -224,12 +224,13 @@ fun Thumbnail(video: Video, modifier: Modifier, shape: Shape = ThumbnailShape, i
 
 /** On a photo the glass would be lost: a dark capsule keeps the text readable on any picture. */
 @Composable
-private fun BoxScope.Badge(text: String, color: Color, isSmall: Boolean) {
+private fun BoxScope.Badge(text: String, color: Color, isSmall: Boolean, isOverLine: Boolean) {
     Text(
         text = text,
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(if (isSmall) 4.dp else 8.dp)
+            .padding(bottom = if (!isOverLine) 0.dp else if (isSmall) LineTop - 1.dp else LineTop - 4.dp)
             .background(color, CircleShape)
             .padding(horizontal = if (isSmall) 5.dp else 8.dp, vertical = if (isSmall) 1.dp else 3.dp),
         color = Color.White,
@@ -240,6 +241,9 @@ private fun BoxScope.Badge(text: String, color: Color, isSmall: Boolean) {
 
 private val LiveColor = Color(0xFFD9262B)
 private val ProgressColor = Color(0xFFFF3B30)
+private val LineHeight = 4.dp
+/** How far over the picture's edge the line of what's been watched reaches. */
+private val LineTop = 12.dp
 
 private const val FIRST_FRAME = "/frame0.jpg"
 private const val CHOSEN_FRAME = "/oar2.webp"
