@@ -99,10 +99,13 @@ class DownloadRepository(
     val downloads: StateFlow<List<VideoDownload>?> = changes
         .transformLatest {
             val current = manager.currentDownloads.associateBy { it.request.id }
-            val stored = withContext(Dispatchers.IO) { storedDownloads() }
+            // Read once: only how far they've got changes until the next time.
+            val all = withContext(Dispatchers.IO) {
+                // Of the current ones the manager knows more than what's stored: they're being downloaded.
+                storedDownloads().map { current[it.request.id] ?: it }.filter { it.state !in GOING }.map { it to info(it) }
+            }
             do {
-                // Of these the manager knows more than what's stored: they're being downloaded.
-                emit(stored.map { current[it.request.id] ?: it }.filter { it.state !in GOING }.map(::toVideoDownload))
+                emit(all.map { (download, info) -> toVideoDownload(download, info) })
                 delay(PROGRESS_MS)
             } while (current.values.any { it.state == Download.STATE_DOWNLOADING })
         }
@@ -202,11 +205,16 @@ class DownloadRepository(
         buildList { while (cursor.moveToNext()) add(cursor.download) }
     }.sortedByDescending { it.startTimeMs }
 
-    private fun toVideoDownload(download: Download): VideoDownload {
+    /** With the picture that's on the device, if it's there already. */
+    private fun info(download: Download): DownloadInfo {
         val info = DownloadInfo.from(download.request.data)
         val thumbnail = files.thumbnail(info.video.id)
-        return VideoDownload(
-            info = if (thumbnail.exists()) info.copy(video = info.video.copy(thumbnailUrl = thumbnail.toUri().toString())) else info,
+        return if (thumbnail.exists()) info.copy(video = info.video.copy(thumbnailUrl = thumbnail.toUri().toString())) else info
+    }
+
+    private fun toVideoDownload(download: Download, info: DownloadInfo) =
+        VideoDownload(
+            info = info,
             state = when (download.state) {
                 Download.STATE_COMPLETED -> DownloadState.Done
                 Download.STATE_FAILED -> DownloadState.Failed(errors[download.request.id])
@@ -216,7 +224,6 @@ class DownloadRepository(
             totalBytes = download.contentLength.takeIf { it != C.LENGTH_UNSET.toLong() },
             downloadedBytes = download.bytesDownloaded,
         )
-    }
 
     private fun playability(format: Format): Int? {
         val support = MediaCodecVideoRenderer.supportsFormat(context, MediaCodecSelector.DEFAULT, format)
