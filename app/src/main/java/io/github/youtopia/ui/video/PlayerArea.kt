@@ -178,7 +178,7 @@ fun PlayerPicture(
 }
 
 /** Tells the [cover] while a finger is on the picture, so that the picture is ready for the glass a touch brings. */
-private fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this else pointerInput(cover) {
+fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this else pointerInput(cover) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         cover.isTouched = true

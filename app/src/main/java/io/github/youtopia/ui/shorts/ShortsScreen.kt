@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollable
@@ -49,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,24 +62,27 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toRect
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.ContentFrame
-import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import coil3.compose.AsyncImage
 import io.github.youtopia.R
@@ -85,21 +91,21 @@ import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
-import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.data.VideoDetails
+import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.ui.common.FilledRows
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.MaxTextWidth
-import io.github.youtopia.ui.glass.GlassIconButton
+import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSnackbar
-import io.github.youtopia.ui.glass.GlassStyles
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.sideInsets
 import io.github.youtopia.ui.theme.DarkTheme
 import io.github.youtopia.ui.touch.Touch
+import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
 import io.github.youtopia.ui.video.ActionPadding
 import io.github.youtopia.ui.video.AskForNotifications
@@ -107,12 +113,12 @@ import io.github.youtopia.ui.video.AutoPictureInPicture
 import io.github.youtopia.ui.video.ChannelRow
 import io.github.youtopia.ui.video.ChannelRowHeight
 import io.github.youtopia.ui.video.CommentsPanel
-import io.github.youtopia.ui.video.LocalTextLinks
-import io.github.youtopia.ui.video.rememberTextLinks
 import io.github.youtopia.ui.video.DownloadButton
 import io.github.youtopia.ui.video.DownloadSheets
 import io.github.youtopia.ui.video.HideVideoWhenUnseen
 import io.github.youtopia.ui.video.LikeButton
+import io.github.youtopia.ui.video.LocalTextLinks
+import io.github.youtopia.ui.video.PictureSurface
 import io.github.youtopia.ui.video.PlayerError
 import io.github.youtopia.ui.video.PlayerSpinner
 import io.github.youtopia.ui.video.PlayerUiState
@@ -124,6 +130,8 @@ import io.github.youtopia.ui.video.SleepMessages
 import io.github.youtopia.ui.video.VideoViewModel
 import io.github.youtopia.ui.video.rememberIsInPictureInPicture
 import io.github.youtopia.ui.video.rememberPlayerUiState
+import io.github.youtopia.ui.video.rememberTextLinks
+import io.github.youtopia.ui.video.tellTouches
 import kotlin.math.abs
 import kotlinx.coroutines.flow.drop
 
@@ -196,13 +204,15 @@ fun ShortsScreen(
     BackHandler(enabled = !isDownloadOpen && !areCommentsOpen, onBack = viewModel::close)
 
     val isActive = playerState != null && (playerState.isPlaying || playerState.isBuffering) && status.error == null
+    val cover = remember { GlassCover() }
     GlassScreen(
-        modifier = if (isActive) Modifier.keepScreenOn() else Modifier,
+        modifier = Modifier.tellTouches(cover).then(if (isActive) Modifier.keepScreenOn() else Modifier),
+        cover = cover,
         background = { Box(Modifier.fillMaxSize().background(Color.Black)) },
     ) {
         VerticalPager(
             state = pager,
-            modifier = Modifier.fillMaxSize().glassContent(),
+            modifier = Modifier.fillMaxSize().onLayoutRectChanged(0, 0) { cover.placePicture(it.boundsInWindow.toRect()) },
             beyondViewportPageCount = 1,
             key = { shorts[it].id },
             userScrollEnabled = !isInPictureInPicture,
@@ -216,19 +226,17 @@ fun ShortsScreen(
                 isLoaded = isOpen && loadedId == short.id,
                 error = status.error.takeIf { isOpen },
                 fillsWindow = isInPictureInPicture,
+                // The glass sees the picture only if it's drawn, and a surface of its own may lag behind a swipe.
+                isDrawn = cover.isCovered || cover.isTouched || pager.isScrollInProgress,
                 onRetry = viewModel::retry,
                 onBounds = { if (isOpen) pictureBounds = it },
             )
         }
 
         if (!isInPictureInPicture) {
-            GlassIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                onClick = viewModel::close,
-                modifier = Modifier.statusBarsPadding().windowInsetsPadding(sideInsets).padding(horizontal = 12.dp, vertical = 8.dp),
-                style = GlassStyles.Clear,
-                tint = Color.White,
+            BackButton(
+                viewModel::close,
+                Modifier.statusBarsPadding().windowInsetsPadding(sideInsets).padding(horizontal = 12.dp, vertical = 8.dp),
             )
             val side = roomBesidePicture()
             // It belongs to the screen rather than to the page, which is what the glass shows, and goes while another one comes.
@@ -293,6 +301,7 @@ fun ShortsScreen(
  * The picture itself. On a phone taller than the video it's at the top, which leaves the room under it to the texts.
  *
  * @param player null unless it's the open one
+ * @param isDrawn see [PictureSurface]
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -303,6 +312,7 @@ private fun ShortPicture(
     isLoaded: Boolean,
     error: AppError?,
     fillsWindow: Boolean,
+    isDrawn: Boolean,
     onRetry: () -> Unit,
     onBounds: (Rect) -> Unit,
 ) {
@@ -315,7 +325,11 @@ private fun ShortPicture(
             Modifier.fillMaxWidth().height(height).onGloballyPositioned { onBounds(it.boundsInWindow()) },
             contentAlignment = Alignment.Center,
         ) {
-            if (player != null) ContentFrame(player, surfaceType = SURFACE_TYPE_TEXTURE_VIEW, shutter = { Cover(short) })
+            if (player != null) {
+                val presentation = rememberPresentationState(player)
+                PictureSurface(player, isDrawn, Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp))
+                if (presentation.coverSurface) Cover(short)
+            }
             // Until then the player may still have the picture of the one before.
             if (!isLoaded) Cover(short)
             when {
@@ -333,11 +347,23 @@ private fun ShortPicture(
     }
 }
 
+/** Only looks like glass: real glass, always over the picture, would have the app draw every frame of it. */
+@Composable
+private fun BackButton(onClick: () -> Unit, modifier: Modifier) = Box(
+    modifier.size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).border(1.dp, ButtonRim, CircleShape).clip(CircleShape)
+        .clickable(role = Role.Button, onClick = onClick.felt()),
+    Alignment.Center,
+) {
+    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
+}
+
+private val ButtonRim = Brush.verticalGradient(listOf(Color(0x59FFFFFF), Color(0x1FFFFFFF), Color(0x40FFFFFF)))
+
 @Composable
 private fun Cover(short: Video) = AsyncImage(
     model = short.thumbnailUrl,
     contentDescription = null,
-    modifier = Modifier.fillMaxSize().background(Color.Black),
+    modifier = Modifier.fillMaxSize().glassContent().background(Color.Black),
     contentScale = ContentScale.Fit,
 )
 
@@ -449,7 +475,7 @@ private fun ShortInfo(
 @OptIn(UnstableApi::class)
 @Composable
 private fun Progress(player: Player, segments: List<SkipSegment>) {
-    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 100)
+    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 200)
     val duration = progress.durationMs.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
     val seeking = remember(player) { Seeking(player) }
     SeekBar(
