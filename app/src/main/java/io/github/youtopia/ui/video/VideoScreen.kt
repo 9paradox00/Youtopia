@@ -204,15 +204,19 @@ fun VideoScreen(
             areSettingsOpen = false
             areVoicesOpen = false
             isSleepOpen = false
+            isSkipOpen = false
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
             menus.close()
         }
     }
+    // Each sheet over the video belongs here: Back closes it first, and the controls and the next video wait for it.
+    val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen ||
+        isDownloadOpen || menus.isOpen
     // What's being read or chosen would close along with this video.
-    val isBusy = !isMinimized && !isInPictureInPicture && (areSettingsOpen || areVoicesOpen || isSleepOpen || areSubtitlesOpen ||
-        areRelatedOpen || isDownloadOpen || menus.isOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown))
+    val isBusy = !isMinimized && !isInPictureInPicture &&
+        (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isPlaylistShown))
     LaunchedEffect(isBusy, status.nextAtMs) { if (isBusy && status.nextAtMs != null) viewModel.stay() }
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
@@ -221,7 +225,7 @@ fun VideoScreen(
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
     // Comes anew each time, or else a screen opened since would be asked first.
     if (!isMinimized) {
-        BackHandler(enabled = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen && !isDownloadOpen && !menus.isOpen && (!areCommentsShown && !isPlaylistShown && !isChatShown || fillsWindow)) {
+        BackHandler(enabled = !isSheetOpen && (!areCommentsShown && !isPlaylistShown && !isChatShown || fillsWindow)) {
             if (fullscreen.isFullscreen) fullscreen.set(false) else viewModel.setMinimized(true)
         }
     }
@@ -323,7 +327,7 @@ fun VideoScreen(
                         zoom = zoom,
                         isFullscreen = fullscreen.isFullscreen,
                         areControlsVisible = areControlsVisible,
-                        canHideControls = !areSettingsOpen && !areVoicesOpen && !isSleepOpen && !areSubtitlesOpen && !areRelatedOpen,
+                        canHideControls = !isSheetOpen,
                         // Otherwise it's below the picture.
                         heading = video.copy(author = details?.channel?.name ?: video.author).takeIf { fullscreen.isFullscreen },
                         isLiked = marks[Mark.VideoLike(video.id)] ?: (details?.isLiked == true),
