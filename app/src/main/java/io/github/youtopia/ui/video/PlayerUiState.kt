@@ -15,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.observeState
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.playback.Quality
+import io.github.youtopia.playback.qualityLines
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.playback.playingVoice
 import io.github.youtopia.playback.voices
@@ -50,6 +51,10 @@ class PlayerUiState(player: Player) {
     /** The device can play them, the best first. Empty until the streams are loaded. */
     var qualities by mutableStateOf(emptyList<Quality>())
         private set
+
+    /** The one on the screen now. */
+    val playingQuality: Quality?
+        get() = qualityLines(videoWidth, videoHeight).let { lines -> qualities.find { it.lines == lines } }
 
     var voices by mutableStateOf(emptyList<Voice>())
         private set

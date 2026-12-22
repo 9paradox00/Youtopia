@@ -206,7 +206,10 @@ class VideoPlayback(
 
         val parameters = player.trackSelectionParameters.buildUpon()
         if (selected == null) {
-            parameters.setMinVideoSize(0, 0).clearVideoSizeConstraints()
+            // By the speed of the network, see SpeedTrackSelection. What's above Full HD has to be asked for.
+            val best = qualities.closestTo(AUTO_MAX_LINES)
+            parameters.setMinVideoSize(0, 0)
+                .setMaxVideoSize(best?.width ?: Int.MAX_VALUE, best?.height ?: Int.MAX_VALUE)
                 .setViewportSizeToPhysicalDisplaySize(/* viewportOrientationMayChange= */ true)
         } else {
             // Among the codecs of this size the player knows better.
@@ -296,6 +299,7 @@ class VideoPlayback(
 
     private companion object {
         const val TAG = "Playback"
+        const val AUTO_MAX_LINES = 1080
         const val MAX_FAILURES = 4
         const val NO_TRANSLATIONS_MS = 30 * 60_000L
         const val ENOUGH_PLAYED_MS = 60_000L

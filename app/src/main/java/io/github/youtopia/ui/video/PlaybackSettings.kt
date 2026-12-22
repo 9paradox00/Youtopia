@@ -52,6 +52,7 @@ fun BoxScope.PlaybackSettingsSheet(
     visible: Boolean,
     qualities: List<Quality>,
     selectedQuality: Quality?,
+    playingQuality: Quality?,
     speed: Float,
     voices: List<Voice>,
     voice: Voice?,
@@ -91,7 +92,14 @@ fun BoxScope.PlaybackSettingsSheet(
                         title = stringResource(R.string.quality),
                         options = listOf(null) + qualities,
                         selected = selectedQuality,
-                        label = { it?.label ?: stringResource(R.string.quality_auto) },
+                        label = {
+                            when {
+                                it != null -> it.label
+                                selectedQuality == null && playingQuality != null ->
+                                    stringResource(R.string.quality_auto_now, playingQuality.label)
+                                else -> stringResource(R.string.quality_auto)
+                            }
+                        },
                         onSelect = onQuality,
                     )
                 }

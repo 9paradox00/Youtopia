@@ -371,6 +371,7 @@ fun VideoScreen(
                 visible = areSettingsOpen && !isInPictureInPicture,
                 qualities = playerState.qualities,
                 selectedQuality = settings.quality?.let(playerState.qualities::closestTo),
+                playingQuality = playerState.playingQuality,
                 speed = playerState.speed,
                 voices = playerState.voices,
                 voice = playerState.voice,

@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -55,6 +56,8 @@ class PlaybackService : MediaSessionService() {
         useOwnNotificationChannel()
 
         val player = ExoPlayer.Builder(this)
+            .setBandwidthMeter(SpeedMeter.create(this))
+            .setTrackSelector(DefaultTrackSelector(this, SpeedTrackSelection.Factory()))
             .setMediaSourceFactory(YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http) { item, video -> playback.onResolved(item, video) })
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
