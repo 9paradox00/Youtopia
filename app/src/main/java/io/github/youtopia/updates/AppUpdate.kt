@@ -11,9 +11,16 @@ import kotlinx.serialization.json.Json
  * A version of the app, as told in version.json, which tools/release/publish.sh puts beside the APK.
  *
  * @property notes what's new, for the user to read
+ * @property profileSizeBytes of the profile that tells Android what to compile while installing, 0 if there's none
  */
 @Serializable
-data class AppUpdate(val versionCode: Int, val versionName: String, val sizeBytes: Long, val notes: String = "")
+data class AppUpdate(
+    val versionCode: Int,
+    val versionName: String,
+    val sizeBytes: Long,
+    val notes: String = "",
+    val profileSizeBytes: Long = 0,
+)
 
 /**
  * The releases on GitHub. They're in a repository of their own, open to everybody: the one with the code is not.
@@ -30,6 +37,16 @@ class ReleaseSource(private val address: String = "https://github.com/9paradox00
         open("$address/download/v${update.versionName}/Youtopia.apk") { input, size ->
             if (size != update.sizeBytes) throw IOException("$size bytes instead of ${update.sizeBytes}")
             read(input)
+        }
+
+    /**
+     * The profile beside the APK, as Google Play hands it to Android with the APKs it installs. Small enough to be held
+     * whole.
+     */
+    fun profile(update: AppUpdate): ByteArray =
+        open("$address/download/v${update.versionName}/Youtopia.dm") { input, size ->
+            if (size != update.profileSizeBytes) throw IOException("$size bytes instead of ${update.profileSizeBytes}")
+            input.readBytes().also { if (it.size.toLong() != size) throw IOException("${it.size} bytes instead of $size") }
         }
 
     private fun <T> open(url: String, read: (InputStream, size: Long) -> T): T {

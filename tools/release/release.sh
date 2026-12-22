@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the APK for a phone: optimized, arm64 only, under 20 MB, signed with the permanent key.
+# Builds the APK for a phone: optimized, arm64 only, under 20 MB, signed with the permanent key. Beside it goes its
+# profile, out.dm, which tells Android what to compile while installing it.
 #   tools/release/release.sh [out.apk]
 # The key is kept out of the repository, in the folder YOUTOPIA_KEY, by default Youtopia-key beside the project:
 #   release.p12   the key
@@ -23,4 +24,5 @@ python3 -I "$here/repack.py" app/build/outputs/apk/release/app-release-unsigned.
 "$tools/apksigner" sign --v4-signing-enabled false --min-sdk-version 33 \
     --ks "$key/release.p12" --ks-pass "file:$key/password.txt" "$out"
 "$tools/apksigner" verify --min-sdk-version 33 --print-certs "$out" | grep "SHA-256"
-ls -l "$out"
+python3 -I "$here/profile.py" app/build/outputs/apk/release "${out%.apk}.dm"
+ls -l "$out" "${out%.apk}.dm"

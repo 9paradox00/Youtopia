@@ -34,11 +34,12 @@ python3 -I - "$work" "$code" "$name" "$notes" <<'PY'
 import json, os, sys
 work, code, name, notes = sys.argv[1:]
 version = dict(versionCode=int(code), versionName=name, sizeBytes=os.path.getsize(f"{work}/Youtopia.apk"),
-               notes=open(notes, encoding="utf-8").read().strip())
+               notes=open(notes, encoding="utf-8").read().strip(),
+               profileSizeBytes=os.path.getsize(f"{work}/Youtopia.dm"))
 json.dump(version, open(f"{work}/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
 # It's a draft until both files are there.
-gh release create "v$name" "$work/Youtopia.apk" "$work/version.json" --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
+gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
 
 # As the app asks for them. GitHub takes a little while to show the new one as the latest.
 address="https://github.com/$repo/releases"
@@ -48,4 +49,5 @@ for i in $(seq 12); do
     sleep 5
 done
 curl -sfL "$address/download/v$name/Youtopia.apk" | cmp - "$work/Youtopia.apk"
+curl -sfL "$address/download/v$name/Youtopia.dm" | cmp - "$work/Youtopia.dm"
 echo "$name ($code) is out"

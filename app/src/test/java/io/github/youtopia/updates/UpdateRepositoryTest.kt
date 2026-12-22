@@ -121,4 +121,10 @@ class UpdateRepositoryTest {
         val text = """{"versionCode": 3, "versionName": "0.3.0", "sizeBytes": 10, "notes": "a\nb", "later": 1}"""
         assertEquals(next.copy(notes = "a\nb"), ReleaseSource.parse(text))
     }
+
+    @Test
+    fun profileIsReadWhenThere() {
+        val text = """{"versionCode": 3, "versionName": "0.3.0", "sizeBytes": 10, "profileSizeBytes": 7}"""
+        assertEquals(next.copy(profileSizeBytes = 7), ReleaseSource.parse(text))
+    }
 }
