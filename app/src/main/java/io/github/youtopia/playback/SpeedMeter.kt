@@ -136,6 +136,9 @@ class SpeedMeter(
 
         /** Enough for Full HD. */
         private const val FAST = 7_000_000L
+
+        /** Enough for 480p. */
+        private const val FAIR = 1_500_000L
         private const val REMEMBERED_FOR_MS = 12 * 60 * 60_000L
 
         /** Remembers the speed of each type of network for half a day. */
@@ -145,7 +148,8 @@ class SpeedMeter(
                 expected = { type ->
                     val isRecent = System.currentTimeMillis() - kept.getLong("at_$type", 0) in 0..REMEMBERED_FOR_MS
                     when {
-                        isRecent -> kept.getLong("speed_$type", FAST)
+                        // It may have been a bad moment, and it soon shows if it wasn't.
+                        isRecent -> kept.getLong("speed_$type", FAST).coerceAtLeast(if (type in FAST_TYPES) FAIR else 0)
                         type in FAST_TYPES -> FAST
                         else -> DefaultBandwidthMeter.DEFAULT_INITIAL_BITRATE_ESTIMATE
                     }
