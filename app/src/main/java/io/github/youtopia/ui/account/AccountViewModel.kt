@@ -41,6 +41,20 @@ class AccountViewModel(
         viewModelScope.launch { settings.setKeepHistory(keep) }
     }
 
+    val autoplay: StateFlow<Boolean> =
+        settings.player.map { it.autoplay }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setAutoplay(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoplay(enabled) }
+    }
+
+    val pictureInPicture: StateFlow<Boolean> =
+        settings.player.map { it.pictureInPicture }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setPictureInPicture(enabled: Boolean) {
+        viewModelScope.launch { settings.setPictureInPicture(enabled) }
+    }
+
     val pauseOnLeave: StateFlow<Boolean> =
         settings.player.map { it.pauseOnLeave }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 

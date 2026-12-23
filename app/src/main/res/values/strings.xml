@@ -58,7 +58,7 @@
     <string name="video_unavailable">YouTube doesn\'t play this video.</string>
     <string name="playback_error">Couldn\'t play the video.</string>
 
-    <string name="account">Account</string>
+    <string name="account">Account and settings</string>
     <string name="not_signed_in">You\'re not signed in</string>
     <string name="current_account">Current</string>
     <string name="no_account">No account</string>
@@ -290,4 +290,35 @@
     <string name="remove_download_title">Remove “%1$s” from the device?</string>
     <string name="remove_download_text">It won\'t be there without the internet until you download it again. Files you have saved separately stay.</string>
     <string name="go_to_channel">Go to channel</string>
+    <string name="gestures">Gestures</string>
+    <string name="gestures_hint">Seeking, speed, chapters, the menu of a video</string>
+    <string name="gestures_lists">In lists of videos</string>
+    <string name="gestures_player">On a video</string>
+    <string name="gesture_hold">Long press</string>
+    <string name="gesture_card_menu">The menu of a video: download, watch later, go to channel and more</string>
+    <string name="gesture_pull">Pull down</string>
+    <string name="gesture_refresh">Refresh the feed</string>
+    <string name="gesture_two_taps_side">Two taps on the left or right</string>
+    <string name="gesture_seek">10 seconds back or forward, each further tap adds 10 more</string>
+    <string name="gesture_two_fingers_side">Two taps with two fingers</string>
+    <string name="gesture_chapter">The previous chapter on the left, the next one on the right</string>
+    <string name="gesture_fast">2× speed while the finger is on the screen</string>
+    <string name="gesture_up">Swipe up</string>
+    <string name="gesture_up_effect">Full screen, and in full screen the related videos</string>
+    <string name="gesture_down">Swipe down</string>
+    <string name="gesture_down_effect">Minimize the video into the small window, or leave full screen</string>
+    <string name="gesture_pinch">Spread or pinch two fingers</string>
+    <string name="gesture_zoom">Zoom the picture in full screen</string>
+    <string name="gesture_seek_bar">Move the finger up from the seek bar</string>
+    <string name="gesture_frames">A row of frames to find the place exactly</string>
+    <string name="gesture_drag">Drag</string>
+    <string name="gesture_mini_drag">Put it anywhere or hide it behind the side of the screen</string>
+    <string name="gesture_two_taps_or_pinch">Two taps or two fingers</string>
+    <string name="gesture_mini_size">Change the size</string>
+    <string name="gesture_mini_close">Close</string>
+    <string name="gesture_two_taps">Two taps</string>
+    <string name="gesture_like">Like</string>
+    <string name="gesture_hold_side">Long press near a side</string>
+    <string name="gesture_hold_middle">Long press in the middle</string>
+    <string name="gesture_short_menu">The menu of the video</string>
 </resources>

@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.UserAccount
+import io.github.youtopia.playback.UpNext
 import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.BackButton
@@ -80,12 +81,15 @@ fun AccountScreen(
     val touchFeedback by viewModel.touchFeedback.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
+    val autoplay by viewModel.autoplay.collectAsStateWithLifecycle()
+    val pictureInPicture by viewModel.pictureInPicture.collectAsStateWithLifecycle()
     val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
     val pauseOnScreenOff by viewModel.pauseOnScreenOff.collectAsStateWithLifecycle()
     val homeColumns by viewModel.homeColumns.collectAsStateWithLifecycle()
     var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
+    var isExplainingGestures by rememberSaveable { mutableStateOf(false) }
     val updates = appViewModel { app, _ -> UpdatesViewModel(app.updates, app.settings) }
     val update by updates.state.collectAsStateWithLifecycle()
     var isUpdating by rememberSaveable { mutableStateOf(false) }
@@ -164,6 +168,18 @@ fun AccountScreen(
                         colors = onGlass(),
                     )
                     SwitchRow(
+                        title = stringResource(R.string.autoplay),
+                        hint = stringResource(R.string.autoplay_hint, UpNext.COUNTDOWN_MS / 1000),
+                        checked = autoplay,
+                        onChange = viewModel::setAutoplay,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.picture_in_picture),
+                        hint = stringResource(R.string.picture_in_picture_hint),
+                        checked = pictureInPicture,
+                        onChange = viewModel::setPictureInPicture,
+                    )
+                    SwitchRow(
                         title = stringResource(R.string.pause_on_leave),
                         hint = stringResource(R.string.pause_on_leave_hint),
                         checked = pauseOnLeave,
@@ -205,7 +221,18 @@ fun AccountScreen(
                 }
             }
             SectionTitle(stringResource(R.string.about))
-            GlassSurface(Modifier.fillMaxWidth()) { VersionRow(update, updates::check, onUpdate = { isUpdating = true }) }
+            GlassSurface(Modifier.fillMaxWidth()) {
+                Column {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.gestures)) },
+                        modifier = Modifier.clickable(onClick = { isExplainingGestures = true }.felt()),
+                        supportingContent = { Text(stringResource(R.string.gestures_hint)) },
+                        leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_touch), contentDescription = null) },
+                        colors = onGlass(),
+                    )
+                    VersionRow(update, updates::check, onUpdate = { isUpdating = true })
+                }
+            }
         }
         StatusBarBlur(Modifier.align(Alignment.TopCenter))
         GlassTopBar(
@@ -214,6 +241,7 @@ fun AccountScreen(
             navigation = { BackButton(onBack) },
         )
         GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
+        GlassSheet(isExplainingGestures, onDismiss = { isExplainingGestures = false }) { GesturesHelp() }
         SkipSheet(isChoosingSkip, skipped, viewModel::setSkip, onDismiss = { isChoosingSkip = false })
         UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         QuestionSheet(

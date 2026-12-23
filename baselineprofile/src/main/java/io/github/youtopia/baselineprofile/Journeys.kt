@@ -126,7 +126,7 @@ fun MacrobenchmarkScope.search() {
 }
 
 fun MacrobenchmarkScope.openAccount() {
-    device.wait(Until.findObject(By.desc(words("Аккаунт", "Account"))), WAIT_MS)?.click() ?: return
+    device.wait(Until.findObject(By.desc(words("Аккаунт и настройки", "Account and settings"))), WAIT_MS)?.click() ?: return
     Thread.sleep(1_500)
     fling(Direction.DOWN, 2)
     device.pressBack()
