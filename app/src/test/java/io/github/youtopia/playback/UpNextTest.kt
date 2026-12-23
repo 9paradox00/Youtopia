@@ -33,8 +33,8 @@ class UpNextTest {
         advanceTimeBy(60_000)
         assertNull(upNext.startsAtMs.value)
         upNext.end()
-        assertEquals(68_000L, upNext.startsAtMs.value)
-        advanceTimeBy(7_900)
+        assertEquals(65_000L, upNext.startsAtMs.value)
+        advanceTimeBy(4_900)
         assertEquals(0, started)
         advanceTimeBy(200)
         assertEquals(1, started)
@@ -50,7 +50,7 @@ class UpNextTest {
         assertEquals(0, started)
         upNext.onPlaybackStateChanged(Player.STATE_READY)
         upNext.end()
-        advanceTimeBy(8_100)
+        advanceTimeBy(5_100)
         assertEquals(1, started)
     }
 
@@ -80,7 +80,7 @@ class UpNextTest {
         assertNull(upNext.startsAtMs.value)
         // It may take a while to find one.
         hasNext.value = true
-        advanceTimeBy(8_100)
+        advanceTimeBy(5_100)
         assertEquals(1, started)
     }
 

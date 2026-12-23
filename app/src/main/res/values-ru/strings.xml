@@ -226,7 +226,7 @@
     <string name="to_new_messages">К новым сообщениям</string>
 
     <string name="autoplay">Автовоспроизведение</string>
-    <string name="autoplay_hint">После видео через %1$d с начнётся следующее. Отсчёт можно отменить</string>
+    <string name="autoplay_hint">Следующее видео начнётся само через %1$d секунд</string>
     <string name="shorts_go_on">Листать само</string>
     <string name="shorts_go_on_hint">Когда ролик заканчивается, начинается следующий</string>
     <string name="clear_picture">Только видео</string>

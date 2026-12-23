@@ -39,7 +39,7 @@ data class PlayerSettings(
     /** Playback stops when the app is left; a small window goes on playing. */
     val pauseOnLeave: Boolean = false,
     /** Playback stops when the screen goes off. */
-    val pauseOnScreenOff: Boolean = false,
+    val pauseOnScreenOff: Boolean = true,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
     val askedForNotifications: Boolean = false,
     /** Whether YouTube learns what's watched. */
@@ -163,7 +163,7 @@ class SettingsRepository(context: Context) {
     suspend fun setPauseOnScreenOff(pause: Boolean) = edit { it[PAUSE_ON_SCREEN_OFF] = pause }
 
     /** Before, there was one switch for both. */
-    private val Preferences.pauseOnScreenOff: Boolean get() = this[PAUSE_ON_SCREEN_OFF] ?: this[PAUSE_ON_LEAVE] ?: false
+    private val Preferences.pauseOnScreenOff: Boolean get() = this[PAUSE_ON_SCREEN_OFF] ?: this[PAUSE_ON_LEAVE] ?: true
 
     suspend fun setAskedForNotifications() = edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 

@@ -228,7 +228,7 @@
     <string name="to_new_messages">To new messages</string>
 
     <string name="autoplay">Autoplay</string>
-    <string name="autoplay_hint">The next video starts %1$d s after the current one. You can cancel the countdown</string>
+    <string name="autoplay_hint">The next video starts by itself in %1$d seconds</string>
     <string name="shorts_go_on">Scroll by itself</string>
     <string name="shorts_go_on_hint">The next Short comes once this one is over</string>
     <string name="clear_picture">Only the picture</string>

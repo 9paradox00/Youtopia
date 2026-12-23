@@ -92,6 +92,6 @@ class UpNext(
     }
 
     companion object {
-        const val COUNTDOWN_MS = 8_000L
+        const val COUNTDOWN_MS = 5_000L
     }
 }

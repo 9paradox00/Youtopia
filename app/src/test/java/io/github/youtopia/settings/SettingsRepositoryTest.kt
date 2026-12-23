@@ -91,10 +91,11 @@ class SettingsRepositoryTest {
     fun pausingWithTheScreenOffIsSetApart() = runTest {
         val settings = SettingsRepository(context)
         settings.setPauseOnLeave(true)
-        assertEquals(PlayerSettings(pauseOnLeave = true), settings.player.first())
-        settings.setPauseOnScreenOff(true)
+        assertEquals(PlayerSettings(pauseOnLeave = true, pauseOnScreenOff = true), settings.player.first())
+        settings.setPauseOnScreenOff(false)
+        assertEquals(PlayerSettings(pauseOnLeave = true, pauseOnScreenOff = false), settings.player.first())
         settings.setPauseOnLeave(false)
-        assertEquals(PlayerSettings(pauseOnScreenOff = true), settings.player.first())
+        assertEquals(PlayerSettings(pauseOnLeave = false, pauseOnScreenOff = false), settings.player.first())
     }
 
     @Test
