@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -31,7 +32,10 @@ import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.PlayerSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +63,10 @@ class VideoPlayback(
     private val ahead: ShortsAhead,
     private val aheadSelector: TrackSelector,
     private val onRelated: (videoId: String, related: List<Video>) -> Unit,
+    isVp9InHardware: () -> Boolean = ::isVp9InHardware,
 ) {
+    /** Asked for in advance and aside: it takes some 50 ms, too long for the main thread. */
+    private val hasVp9 = scope.async(Dispatchers.Default) { isVp9InHardware() }
     private val _status = MutableStateFlow(PlaybackStatus())
     val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
 
@@ -240,10 +247,14 @@ class VideoPlayback(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setQuality(tracks.qualities()).build()
     }
 
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
     private fun TrackSelectionParameters.Builder.setQuality(qualities: List<Quality>) = apply {
         // Between two sources there are no tracks.
         if (qualities.isEmpty()) return@apply
         val selected = settings.quality?.let(qualities::closestTo)
+        // Left to itself, the player would take AV1. That takes a decoder twice the energy: https://arxiv.org/abs/2402.09001
+        val isThrifty = hasVp9.isCompleted && hasVp9.getCompleted() && (selected ?: qualities.closestTo(AUTO_MAX_LINES))?.isInVp9 == true
+        setPreferredVideoMimeType(if (isThrifty) MimeTypes.VIDEO_VP9 else null)
         if (selected == null) {
             // By the speed of the network, see SpeedTrackSelection. What's above Full HD has to be asked for.
             val best = qualities.closestTo(AUTO_MAX_LINES)
@@ -251,7 +262,6 @@ class VideoPlayback(
                 .setMaxVideoSize(best?.width ?: Int.MAX_VALUE, best?.height ?: Int.MAX_VALUE)
                 .setViewportSizeToPhysicalDisplaySize(/* viewportOrientationMayChange= */ true)
         } else {
-            // Among the codecs of this size the player knows better.
             setMinVideoSize(selected.width, selected.height)
                 .setMaxVideoSize(selected.width, selected.height)
                 .clearViewportSizeConstraints()

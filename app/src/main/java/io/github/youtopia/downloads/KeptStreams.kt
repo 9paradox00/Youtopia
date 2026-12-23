@@ -20,6 +20,7 @@ import io.github.youtopia.data.choose
 import io.github.youtopia.playback.Quality
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.playback.choose
+import io.github.youtopia.playback.isHdr
 import io.github.youtopia.playback.qualityLines
 import io.github.youtopia.playback.voices
 import io.github.youtopia.playback.withSubtitles
@@ -97,7 +98,7 @@ class Track(val key: StreamKey, val representation: Representation) {
     val isAltered = uri?.streamParameter("xtags").orEmpty().let { "drc=1" in it || "vb=1" in it } || format.id.orEmpty().endsWith("-drc")
 
     // Bright pictures take more space, and look dull on other screens.
-    val isHdr = format.codecs.orEmpty().let { it.startsWith("vp09.02") || it.startsWith("av01") && it.split('.').getOrNull(3) == "10" }
+    val isHdr = format.isHdr
 
     /** Null as well for one that comes in many parts. */
     val bytes: Long? = if (representation is Representation.SingleSegmentRepresentation) uri?.contentLength else null

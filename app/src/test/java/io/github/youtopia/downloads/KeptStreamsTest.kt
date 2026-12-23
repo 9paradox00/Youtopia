@@ -160,7 +160,7 @@ class KeptStreamsTest {
                 ${representation("136", "avc1.64001f", 1500, HD, 1_500)}
               </AdaptationSet>
               <AdaptationSet mimeType="video/webm">
-                ${representation("335", "vp09.02.41.10", 1000, FULL_HD, 1_000)}
+                ${representation("335", "vp9.2", 1000, FULL_HD, 1_000)}
                 ${representation("248", "vp9", 2000, FULL_HD, 2_000)}
               </AdaptationSet>
               <AdaptationSet mimeType="audio/webm" lang="ru">${representation("251", "opus", 900, "", 900)}</AdaptationSet>
