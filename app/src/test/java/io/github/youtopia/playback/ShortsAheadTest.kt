@@ -38,7 +38,7 @@ class ShortsAheadTest {
     private val around = MutableStateFlow(Around())
     private val ahead = ShortsAheadControl().let {
         val manager = DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), ShortsAheadOrder(), it).setMediaSourceFactory(videos).build()
-        ShortsAhead(player, manager, it, ShortsLoadControl(), scope).apply { follow(around) }
+        ShortsAhead(player, manager, it, PortionLoadControl(), scope).apply { follow(around) }
     }
 
     @After

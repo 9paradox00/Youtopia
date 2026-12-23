@@ -52,7 +52,7 @@ class VideoPlaybackTest {
     private val skipped = mutableListOf<SkipSegment>()
 
     private val ahead = ShortsAheadControl().let {
-        ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, ShortsLoadControl(), scope)
+        ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, PortionLoadControl(), scope)
     }
 
     private val playback = VideoPlayback(

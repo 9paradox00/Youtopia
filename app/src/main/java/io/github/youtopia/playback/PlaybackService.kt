@@ -57,7 +57,7 @@ class PlaybackService : MediaSessionService() {
         useOwnNotificationChannel()
 
         val control = ShortsAheadControl()
-        val loading = ShortsLoadControl()
+        val loading = PortionLoadControl()
         val selectors = mutableListOf<TrackSelector>()
         val builder = DefaultPreloadManager.Builder(this, ShortsAheadOrder(), control)
             .setLoadControl(loading)
@@ -78,8 +78,9 @@ class PlaybackService : MediaSessionService() {
                 /* handleAudioFocus= */ true,
             )
             .setHandleAudioBecomingNoisy(true)
-            // Keeps loading with the screen off.
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Goes on with the screen off. Not WAKE_MODE_NETWORK: its lock wouldn't let the Wi-Fi sleep between portions
+            // while the screen is on, and since Android 14 does nothing once it's off.
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(SEEK_MS)
             .setSeekForwardIncrementMs(SEEK_MS))
         ahead = ShortsAhead(player, manager, control, loading, scope)

@@ -15683,7 +15683,7 @@ PLio/github/youtopia/playback/QueuePlayer;->verifyApplicationThreadAndInitState(
 PLio/github/youtopia/playback/QueuePlayer$2;->onPlaybackStateChanged(I)V
 PLio/github/youtopia/playback/QueuePlayer$Next;->equals(Ljava/lang/Object;)Z
 PLio/github/youtopia/playback/ShortsAheadOrder;->compare(Ljava/lang/Object;Ljava/lang/Object;)I
-PLio/github/youtopia/playback/ShortsLoadControl;->shouldContinueLoading(Landroidx/media3/exoplayer/LoadControl$Parameters;)Z
+PLio/github/youtopia/playback/PortionLoadControl;->shouldContinueLoading(Landroidx/media3/exoplayer/LoadControl$Parameters;)Z
 PLio/github/youtopia/playback/Sleep$AtEnd;-><clinit>()V
 PLio/github/youtopia/playback/SleepTimer;->onPlayWhenReadyChanged(IZ)V
 PLio/github/youtopia/playback/SleepTimer$1;-><clinit>()V

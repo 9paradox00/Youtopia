@@ -63,7 +63,7 @@ class ShortsAhead(
     private val player: Player,
     private val manager: DefaultPreloadManager,
     private val control: ShortsAheadControl,
-    private val loading: ShortsLoadControl,
+    private val loading: PortionLoadControl,
     private val scope: CoroutineScope,
 ) {
     private class Known(val item: MediaItem, val place: Int)
