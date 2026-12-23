@@ -276,7 +276,9 @@
     <string name="lock_screen_player_hint">If it isn\'t there, allow notifications on the lock screen in the notification settings: some phones, such as vivo, have them off at first</string>
     <string name="lock_screen_player_notifications_off">Off: the app may not show notifications. Tap to allow them</string>
     <string name="lock_screen_player_hidden">Hidden: notifications are turned off on the lock screen. Tap to show them</string>
-    <string name="pause_on_leave_hint">The video stops when you leave the app or turn the screen off. The small window goes on playing</string>
+    <string name="pause_on_leave_hint">The video stops when you leave the app. The small window goes on playing</string>
+    <string name="pause_on_screen_off">Pause when the screen goes off</string>
+    <string name="pause_on_screen_off_hint">If turned off, the sound goes on with the screen dark</string>
     <string name="qr_code">QR code</string>
     <string name="open">Open</string>
     <string name="copy">Copy</string>

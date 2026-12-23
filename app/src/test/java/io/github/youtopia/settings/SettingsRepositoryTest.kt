@@ -88,6 +88,26 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun pausingWithTheScreenOffIsSetApart() = runTest {
+        val settings = SettingsRepository(context)
+        settings.setPauseOnLeave(true)
+        assertEquals(PlayerSettings(pauseOnLeave = true), settings.player.first())
+        settings.setPauseOnScreenOff(true)
+        settings.setPauseOnLeave(false)
+        assertEquals(PlayerSettings(pauseOnScreenOff = true), settings.player.first())
+    }
+
+    @Test
+    fun oneSwitchForBothPausesStaysAsItWas() = runTest {
+        // As kept by the versions before.
+        context.getSharedPreferences("player", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("pause_on_leave", true) }
+        val settings = SettingsRepository(context)
+        assertEquals(PlayerSettings(pauseOnLeave = true, pauseOnScreenOff = true), settings.player.first())
+        settings.setPauseOnLeave(false)
+        assertEquals(PlayerSettings(pauseOnScreenOff = true), settings.player.first())
+    }
+
+    @Test
     fun changesAreKept() = runTest {
         val settings = SettingsRepository(context)
         settings.setQuality(1080)

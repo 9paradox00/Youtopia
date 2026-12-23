@@ -560,6 +560,10 @@ class VideoViewModel(
         viewModelScope.launch { settingsRepository.setPauseOnLeave(pause) }
     }
 
+    fun setPauseOnScreenOff(pause: Boolean) {
+        viewModelScope.launch { settingsRepository.setPauseOnScreenOff(pause) }
+    }
+
     fun setAutoplay(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoplay(enabled) }
     }

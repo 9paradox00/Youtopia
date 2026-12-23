@@ -81,6 +81,7 @@ fun AccountScreen(
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
     val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
+    val pauseOnScreenOff by viewModel.pauseOnScreenOff.collectAsStateWithLifecycle()
     val homeColumns by viewModel.homeColumns.collectAsStateWithLifecycle()
     var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
@@ -167,6 +168,12 @@ fun AccountScreen(
                         hint = stringResource(R.string.pause_on_leave_hint),
                         checked = pauseOnLeave,
                         onChange = viewModel::setPauseOnLeave,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.pause_on_screen_off),
+                        hint = stringResource(R.string.pause_on_screen_off_hint),
+                        checked = pauseOnScreenOff,
+                        onChange = viewModel::setPauseOnScreenOff,
                     )
                     LockScreenRow()
                 }

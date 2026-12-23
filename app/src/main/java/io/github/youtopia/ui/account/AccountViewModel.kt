@@ -48,6 +48,13 @@ class AccountViewModel(
         viewModelScope.launch { settings.setPauseOnLeave(pause) }
     }
 
+    val pauseOnScreenOff: StateFlow<Boolean> =
+        settings.player.map { it.pauseOnScreenOff }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setPauseOnScreenOff(pause: Boolean) {
+        viewModelScope.launch { settings.setPauseOnScreenOff(pause) }
+    }
+
     val homeColumns: StateFlow<Int> = settings.homeColumns.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1)
 
     fun setHomeColumns(columns: Int) {

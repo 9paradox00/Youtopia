@@ -1,10 +1,7 @@
 package io.github.youtopia.ui.video
 
 import android.Manifest
-import android.app.KeyguardManager
-import android.content.Context
 import android.content.pm.PackageManager
-import android.os.PowerManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,6 +92,7 @@ import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.playback.closestTo
+import io.github.youtopia.playback.isScreenOffOrLocked
 import io.github.youtopia.playback.setVideoHidden
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
@@ -400,13 +398,13 @@ fun VideoScreen(
                             viewModel.setSoundOnly(false)
                             if (video.isSoundOnly) viewModel.open(video.copy(isSoundOnly = false))
                         }.takeIf { isSoundOnly },
+                        codes = codes,
+                        onCodes = { areCodesOpen = true },
                         skipped = justSkipped.of(video.id),
                         onUndoSkip = {
                             justSkipped.clear()
                             player?.seekTo(it.startMs)
                         },
-                        codes = codes,
-                        onCodes = { areCodesOpen = true },
                     ) }
                 },
                 mini = {
@@ -441,6 +439,7 @@ fun VideoScreen(
                 skipped = settings.skipCategories,
                 pictureInPicture = settings.pictureInPicture,
                 pauseOnLeave = settings.pauseOnLeave,
+                pauseOnScreenOff = settings.pauseOnScreenOff,
                 onQuality = { viewModel.setQuality(it?.lines) },
                 onSoundOnly = { viewModel.setSoundOnly(true) },
                 onSpeed = { player?.setPlaybackSpeed(it) },
@@ -463,6 +462,7 @@ fun VideoScreen(
                 },
                 onPictureInPicture = viewModel::setPictureInPicture,
                 onPauseOnLeave = viewModel::setPauseOnLeave,
+                onPauseOnScreenOff = viewModel::setPauseOnScreenOff,
                 onDismiss = { areSettingsOpen = false },
             )
             if (playerState != null) SkipSheet(
@@ -748,6 +748,7 @@ fun HideVideoWhenUnseen(player: Player?, isUnwanted: Boolean = false) {
     DisposableEffect(player, owner, activity, isUnwanted) {
         val observer = LifecycleEventObserver { source, event ->
             val isLeft = event == Lifecycle.Event.ON_STOP && activity?.isInPictureInPictureMode == true
+            // With the screen off the small window goes out of sight by itself and comes back later. Nobody can close it meanwhile.
             if (isLeft && !activity.isScreenOffOrLocked()) player?.pause()
             player?.setVideoHidden(isUnwanted || !source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
@@ -756,10 +757,6 @@ fun HideVideoWhenUnseen(player: Player?, isUnwanted: Boolean = false) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 }
-
-/** The small window then goes out of sight by itself and comes back later. Nobody can close it meanwhile. */
-private fun Context.isScreenOffOrLocked(): Boolean =
-    !getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
 /** Without the permission the sound still goes on out of the app, but there's nothing to stop it with. */
 @Composable

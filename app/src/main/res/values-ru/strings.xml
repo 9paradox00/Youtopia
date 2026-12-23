@@ -274,7 +274,9 @@
     <string name="lock_screen_player_hint">Если его нет, включите в настройках уведомлений показ на экране блокировки: на некоторых телефонах, например vivo, он сначала выключен</string>
     <string name="lock_screen_player_notifications_off">Выключен: приложению запрещены уведомления. Нажмите, чтобы разрешить</string>
     <string name="lock_screen_player_hidden">Скрыт: уведомления на экране блокировки выключены. Нажмите, чтобы включить</string>
-    <string name="pause_on_leave_hint">Видео останавливается, когда вы выходите из приложения или выключаете экран. Маленькое окно продолжает играть</string>
+    <string name="pause_on_leave_hint">Видео останавливается, когда вы выходите из приложения. Маленькое окно продолжает играть</string>
+    <string name="pause_on_screen_off">Пауза при выключении экрана</string>
+    <string name="pause_on_screen_off_hint">Если выключено, звук продолжит играть с погасшим экраном</string>
     <string name="qr_code">QR-код</string>
     <string name="open">Открыть</string>
     <string name="copy">Скопировать</string>

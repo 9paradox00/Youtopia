@@ -36,8 +36,10 @@ data class PlayerSettings(
     val shortsGoOn: Boolean = false,
     /** On leaving the app the video goes on in a small window, or else only the sound goes on. */
     val pictureInPicture: Boolean = true,
-    /** Playback stops when the app is left or the screen turned off; a small window goes on playing. */
+    /** Playback stops when the app is left; a small window goes on playing. */
     val pauseOnLeave: Boolean = false,
+    /** Playback stops when the screen goes off. */
+    val pauseOnScreenOff: Boolean = false,
     /** Whether the app has asked to show the controls in the notification shade: once is enough. */
     val askedForNotifications: Boolean = false,
     /** Whether YouTube learns what's watched. */
@@ -78,6 +80,7 @@ class SettingsRepository(context: Context) {
                 shortsGoOn = it[SHORTS_GO_ON] ?: false,
                 pictureInPicture = it[PICTURE_IN_PICTURE] ?: true,
                 pauseOnLeave = it[PAUSE_ON_LEAVE] ?: false,
+                pauseOnScreenOff = it.pauseOnScreenOff,
                 askedForNotifications = it[ASKED_FOR_NOTIFICATIONS] ?: false,
                 keepHistory = it[KEEP_HISTORY] ?: true,
                 voice = it[VOICE],
@@ -151,7 +154,16 @@ class SettingsRepository(context: Context) {
 
     suspend fun setPictureInPicture(enabled: Boolean) = edit { it[PICTURE_IN_PICTURE] = enabled }
 
-    suspend fun setPauseOnLeave(pause: Boolean) = edit { it[PAUSE_ON_LEAVE] = pause }
+    suspend fun setPauseOnLeave(pause: Boolean) = edit {
+        // As it was, now that they part.
+        it[PAUSE_ON_SCREEN_OFF] = it.pauseOnScreenOff
+        it[PAUSE_ON_LEAVE] = pause
+    }
+
+    suspend fun setPauseOnScreenOff(pause: Boolean) = edit { it[PAUSE_ON_SCREEN_OFF] = pause }
+
+    /** Before, there was one switch for both. */
+    private val Preferences.pauseOnScreenOff: Boolean get() = this[PAUSE_ON_SCREEN_OFF] ?: this[PAUSE_ON_LEAVE] ?: false
 
     suspend fun setAskedForNotifications() = edit { it[ASKED_FOR_NOTIFICATIONS] = true }
 
@@ -192,6 +204,7 @@ class SettingsRepository(context: Context) {
         private val TOUCH_FEEDBACK = booleanPreferencesKey("touch_feedback")
         private val PICTURE_IN_PICTURE = booleanPreferencesKey("picture_in_picture")
         private val PAUSE_ON_LEAVE = booleanPreferencesKey("pause_on_leave")
+        private val PAUSE_ON_SCREEN_OFF = booleanPreferencesKey("pause_on_screen_off")
         private val ASKED_FOR_NOTIFICATIONS = booleanPreferencesKey("asked_for_notifications")
         private val OFFERED_UPDATE = intPreferencesKey("offered_update")
         private val KEEP_HISTORY = booleanPreferencesKey("keep_history")
