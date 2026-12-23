@@ -29,13 +29,13 @@ class VideoPlace(isMinimized: Boolean, private val scope: CoroutineScope) {
     var full by mutableStateOf(Rect.Zero)
     var fillsWindow by mutableStateOf(false)
 
-    /** Whether it has rounded corners on the video's own screen. */
-    var hasCorners by mutableStateOf(false)
-
     private var minimizing by mutableFloatStateOf(if (isMinimized) 1f else 0f)
 
     /** From 0, on the video's own screen, to 1, in the small window. */
     val minimized: Float get() = if (fillsWindow) 0f else minimizing
+
+    /** Whether it's on the way between the two. */
+    val isBetween: Boolean get() = minimized > 0f && minimized < 1f
 
     /** How far the picture is pulled up or down on its way into full screen or out of it, in pixels. */
     var pull by mutableFloatStateOf(0f)

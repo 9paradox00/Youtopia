@@ -278,8 +278,8 @@ fun VideoScreen(
                 fillsWindow = fillsWindow,
                 picture = {
                     val ratio = playerState?.takeIf { it.videoHeight > 0 }?.let { it.videoWidth.toFloat() / it.videoHeight } ?: (16f / 9)
-                    val isShaped by remember { derivedStateOf { place.hasCorners || place.minimized > 0f } }
-                    PlayerPicture(player, ratio, zoom, isShaped, still, instead = video.thumbnailUrl.takeIf { isSoundOnly })
+                    val isMoving by remember { derivedStateOf { place.isBetween || place.mini.isMoving } }
+                    PlayerPicture(player, ratio, zoom, isMoving, still, instead = video.thumbnailUrl.takeIf { isSoundOnly })
                 },
                 heading = {
                     if (!isOnlyWindow) VideoHeading(
@@ -668,7 +668,6 @@ private fun VideoLayout(
         val corner = if (playerWidth == width) 0.dp else PlayerCorner
         val playerShape = if (corner == 0.dp) RectangleShape else smoothShape(corner)
         place.full = Rect(playerPlace.toOffset(), playerSize.toSize())
-        place.hasCorners = corner != 0.dp
 
         val under = playerPlace.y + playerSize.height + gap
         val paneWidth = if (hasTwoPanes) playerWidth + gap * 2 else minOf(width, MaxPaneWidth.roundToPx())

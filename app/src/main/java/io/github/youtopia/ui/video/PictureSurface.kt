@@ -34,8 +34,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Where the player puts its picture. A surface of its own is shown by the system without the app drawing anything,
- * which costs much less battery than a texture the app draws. Only a texture can be seen by the glass, though, or take
- * the shapes of the app: it's used while [isDrawn].
+ * which costs much less battery than a texture the app draws. Rounded corners are no reason for a texture: what's cut
+ * off is the hole for the surface in the window. Only a texture can be seen by the glass, though, and moves in step with
+ * the rest: it's used while [isDrawn].
  *
  * The texture comes over the surface. Each keeps its last frame until the other has its first, so that the picture
  * doesn't blink as one takes over from the other.

@@ -133,7 +133,7 @@ class PlayerHints {
 /**
  * Only the picture: it goes to the small window and back.
  *
- * @param isShaped whether it's drawn with rounded corners
+ * @param isMoving whether it's on its way to another place, along with what the app draws around it
  * @param still where to take the frame from
  * @param instead the address of what to show while only the sound is played, null to show the video
  */
@@ -143,7 +143,7 @@ fun PlayerPicture(
     player: Player?,
     videoRatio: Float,
     zoom: PictureZoom,
-    isShaped: Boolean,
+    isMoving: Boolean,
     still: StillPicture,
     modifier: Modifier = Modifier,
     instead: String? = null,
@@ -163,8 +163,8 @@ fun PlayerPicture(
             }
         } else if (player != null) {
             val presentation = rememberPresentationState(player)
-            // The glass sees the picture only if it's drawn, and only then it gets the corners and the zoom.
-            val isDrawn = isShaped || zoom.isZoomed || cover == null || cover.isCovered || cover.isTouched
+            // The glass sees the picture only if it's drawn, and only then it gets the zoom.
+            val isDrawn = isMoving || zoom.isZoomed || cover == null || cover.isCovered || cover.isTouched
             PictureSurface(
                 player,
                 isDrawn,
