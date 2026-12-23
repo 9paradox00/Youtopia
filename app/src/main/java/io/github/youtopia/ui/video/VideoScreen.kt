@@ -107,6 +107,7 @@ import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.TakenBottom
+import io.github.youtopia.ui.glass.drawnOnce
 import io.github.youtopia.ui.glass.sideInsets
 import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.navigation.close
@@ -266,7 +267,7 @@ fun VideoScreen(
                 fillsWindow -> Box(Modifier.fillMaxSize().background(Color.Black).blockTouches())
                 !isOnlyWindow -> Box(
                     Modifier.fillMaxSize()
-                        .graphicsLayer { alpha = (1 - place.minimized * 1.4f).coerceIn(0f, 1f) }
+                        .drawnOnce(alpha = { (1 - place.minimized * 1.4f).coerceIn(0f, 1f) })
                         .then(if (isMinimized) Modifier else Modifier.blockTouches()),
                 ) { VideoGlow(video) }
             }

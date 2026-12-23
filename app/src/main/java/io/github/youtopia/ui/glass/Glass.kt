@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -80,6 +81,8 @@ object GlassStyles {
     /** Keeps what's behind it visible, but dark enough for white icons on any picture: for controls over a video. */
     val Clear: GlassStyle = GlassStyle.clear.then {
         tint(Color.Black.copy(alpha = 0.4f))
+        // The second, sharper refraction can't be told by eye here, but would be nearly a third of the drawing.
+        optics { copy(refractionDetailIntensity = 0f) }
     }
 }
 
@@ -131,6 +134,15 @@ fun GlassScreen(
     }
 }
 
+/**
+ * For a background that takes time to draw: it's drawn once and kept. Otherwise every piece of glass over it would draw it
+ * anew in every frame.
+ */
+fun Modifier.drawnOnce(alpha: () -> Float = { 1f }): Modifier = graphicsLayer {
+    this.alpha = alpha()
+    compositingStrategy = CompositingStrategy.Offscreen
+}
+
 /** Marks scrolling content, which the glass floating over it refracts. */
 @Composable
 fun Modifier.glassContent(): Modifier = hazeSource(LocalHazeState.current, CONTENT_LAYER)
@@ -141,7 +153,7 @@ fun Modifier.glassContent(): Modifier = hazeSource(LocalHazeState.current, CONTE
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(modifier.fillMaxSize().drawnOnce()) {
         drawRect(colors.surface)
         fun patch(color: Color, center: Offset, radius: Float) = drawCircle(
             Brush.radialGradient(listOf(color.copy(alpha = 0.85f), color.copy(alpha = 0f)), center, radius),

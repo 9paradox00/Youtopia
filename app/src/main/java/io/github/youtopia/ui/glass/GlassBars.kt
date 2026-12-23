@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -115,6 +117,8 @@ class HidingBarState {
     var offset by mutableFloatStateOf(0f)
         private set
 
+    internal val isHidden by derivedStateOf { height > 0 && offset <= -height }
+
     val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             offset = (offset + available.y).coerceIn(-height, 0f)
@@ -149,6 +153,8 @@ fun GlassBar(modifier: Modifier = Modifier, state: HidingBarState? = null, conte
                 translationY = offset
                 alpha = if (size.height > 0) 1f + offset / size.height else 1f
             }
+            // The glass would go on following the content even where it can't be seen.
+            .drawWithContent { if (state?.isHidden != true) drawContent() }
             .statusBarsPadding()
             .windowInsetsPadding(sideInsets)
             .padding(horizontal = 12.dp, vertical = BarPadding),
