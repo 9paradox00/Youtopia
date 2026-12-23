@@ -355,12 +355,19 @@ fun PlayerOverlay(
         }
         error?.let { PlayerError(it, onRetry) }
         Hints(hints)
-        if ((areControlsVisible && !isSeeking) || player == null || error != null) {
+        AnimatedVisibility(
+            // With nothing playing it's the only way back.
+            visible = (areControlsVisible && !isSeeking) || player == null || error != null,
+            modifier = Modifier.align(Alignment.TopStart),
+            // Together with the other controls.
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
             GlassIconButton(
                 icon = Icons.Default.KeyboardArrowDown,
                 contentDescription = stringResource(if (isFullscreen) R.string.exit_fullscreen else R.string.minimize),
                 onClick = { if (isFullscreen) onFullscreen(false) else onMinimize() },
-                modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(insets).padding(ControlsPadding),
+                modifier = Modifier.windowInsetsPadding(insets).padding(ControlsPadding),
                 size = sizes.corner,
                 iconSize = sizes.corner * 0.54f,
                 style = GlassStyles.Clear,
