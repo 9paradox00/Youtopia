@@ -283,4 +283,8 @@
     <string name="open">Open</string>
     <string name="copy">Copy</string>
     <string name="nothing_opens_link">There\'s nothing on the phone to open this link with</string>
+    <string name="past_searches">Recent searches</string>
+    <string name="forget_search">Remove “%1$s” from recent searches</string>
+    <string name="clear_searches_title">Clear recent searches?</string>
+    <string name="clear_searches_text">They will be gone from this app. The search history on YouTube itself stays.</string>
 </resources>

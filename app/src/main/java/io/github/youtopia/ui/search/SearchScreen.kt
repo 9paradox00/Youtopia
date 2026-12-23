@@ -35,11 +35,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +50,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +75,7 @@ import io.github.youtopia.ui.glass.GlassBar
 import io.github.youtopia.ui.glass.GlassBarHeight
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSurface
+import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.denseGlass
 import io.github.youtopia.ui.glass.glassBarsPadding
@@ -87,11 +95,13 @@ fun SearchScreen(
 ) {
     val results by viewModel.results.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val past by viewModel.past.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val isEditing by viewModel.isEditing.collectAsStateWithLifecycle()
     val text = rememberTextFieldState()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var isForgetting by remember { mutableStateOf(false) }
 
     fun submit(value: String) {
         if (value.isBlank()) return
@@ -114,7 +124,22 @@ fun SearchScreen(
         VideoMenus(onSignIn) {
             // Without suggestions the results needn't make room for them.
             if (isEditing && (channel == null || query == null)) {
-                Suggestions(suggestions, onClick = ::submit, Modifier.glassContent(), padding)
+                if (text.text.isBlank()) {
+                    Suggestions(
+                        past,
+                        onClick = ::submit,
+                        Modifier.glassContent(),
+                        padding,
+                        onForget = viewModel::forget,
+                        onForgetAll = {
+                            // The question would be under the keyboard.
+                            focusManager.clearFocus()
+                            isForgetting = true
+                        },
+                    )
+                } else {
+                    Suggestions(suggestions, onClick = ::submit, Modifier.glassContent(), padding)
+                }
             } else {
                 // Another query starts from the top.
                 key(query) {
@@ -152,16 +177,30 @@ fun SearchScreen(
                 }
             }
         }
+        QuestionSheet(
+            visible = isForgetting,
+            question = stringResource(R.string.clear_searches_title),
+            confirm = stringResource(R.string.clear),
+            onConfirm = viewModel::forgetAll,
+            onDismiss = { isForgetting = false },
+            text = stringResource(R.string.clear_searches_text),
+        )
     }
 }
 
-/** What YouTube suggests to search for, on a single piece of glass. */
+/**
+ * What YouTube suggests to search for, on a single piece of glass, or what was searched for before.
+ *
+ * @param onForget null if they aren't the user's own
+ */
 @Composable
 private fun Suggestions(
     suggestions: List<String>,
     onClick: (String) -> Unit,
     modifier: Modifier,
     contentPadding: PaddingValues,
+    onForget: ((String) -> Unit)? = null,
+    onForgetAll: () -> Unit = {},
 ) {
     Column(
         modifier
@@ -177,23 +216,41 @@ private fun Suggestions(
         if (suggestions.isEmpty()) return@Column
         GlassSurface(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 8.dp)) {
+                if (onForget != null) Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.past_searches),
+                        Modifier.weight(1f).semantics { heading() },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    TextButton(onForgetAll.felt()) { Text(stringResource(R.string.clear)) }
+                }
                 suggestions.forEach { suggestion ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = { onClick(suggestion) }.felt())
                             .heightIn(min = 48.dp)
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(start = 20.dp, end = if (onForget == null) 20.dp else 8.dp)
+                            .padding(vertical = if (onForget == null) 8.dp else 0.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Default.Search,
+                            if (onForget == null) Icons.Default.Search else ImageVector.vectorResource(R.drawable.ic_history),
                             contentDescription = null,
                             Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(suggestion, style = MaterialTheme.typography.bodyLarge)
+                        Text(suggestion, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        if (onForget != null) IconButton({ onForget(suggestion) }.felt()) {
+                            Icon(
+                                Icons.Default.Clear,
+                                stringResource(R.string.forget_search, suggestion),
+                                Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

@@ -184,7 +184,14 @@ class YouTubeRepository(
         emit(groups.mapIndexed { index, group -> group.toFeedGroup(if (index == 0) null else group.title) })
     }
 
-    /** For an empty query, the previous queries. */
+    /** What the selected account, or a guest, has searched for on this phone, the last one first. */
+    suspend fun pastSearches(): List<String> = withContext(Dispatchers.IO) { PastSearches.all().map { it.replace("\\\\", "\\") }.distinct() }
+
+    suspend fun forgetSearch(query: String) = withContext(Dispatchers.IO) { PastSearches.remove(query.replace("\\", "\\\\")) }
+
+    /** Those on YouTube itself stay. */
+    suspend fun forgetSearches() = withContext(Dispatchers.IO) { PastSearches.clear() }
+
     suspend fun suggestions(query: String): List<String> =
         content.getSearchTagsObserve(query).awaitCore().orEmpty().filterNotNull()
 

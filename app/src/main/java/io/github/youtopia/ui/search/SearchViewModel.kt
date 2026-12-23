@@ -40,12 +40,22 @@ class SearchViewModel(
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
 
+    private val _past = MutableStateFlow<List<String>>(emptyList())
+
+    /** What was searched for before, the last one first. Only for all of YouTube. */
+    val past: StateFlow<List<String>> = _past.asStateFlow()
+
     init {
         query.value?.let(::load)
         // There are none for a single channel.
         if (channel == null) viewModelScope.launch {
             typed.collectLatest { text ->
                 if (text == null) return@collectLatest
+                if (text.isBlank()) {
+                    _suggestions.value = emptyList()
+                    _past.value = youTube.pastSearches()
+                    return@collectLatest
+                }
                 delay(TYPING_PAUSE_MS)
                 try {
                     _suggestions.value = youTube.suggestions(text.trim())
@@ -76,6 +86,17 @@ class SearchViewModel(
         if (trimmed == query.value) return
         saved[QUERY] = trimmed
         load(trimmed)
+    }
+
+    fun forget(search: String) = changePast { youTube.forgetSearch(search) }
+
+    fun forgetAll() = changePast { youTube.forgetSearches() }
+
+    private fun changePast(change: suspend () -> Unit) {
+        viewModelScope.launch {
+            change()
+            _past.value = youTube.pastSearches()
+        }
     }
 
     fun loadMore() = pager.loadMore()
