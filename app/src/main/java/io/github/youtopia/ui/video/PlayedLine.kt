@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -35,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import androidx.media3.ui.compose.state.rememberProgressStateWithTickCount
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -60,7 +62,7 @@ fun UnderPictureInPictureButtons(player: Player, state: PlayerUiState) {
             exit = fadeOut(tween(100)),
         ) {
             // The system rounds the corners of the window.
-            PlayedLineOf(player, Modifier.padding(horizontal = 14.dp, vertical = 8.dp).height(4.dp).clip(CircleShape))
+            PlayedLine(player, Modifier.padding(horizontal = 14.dp, vertical = 8.dp).height(4.dp).clip(CircleShape), UnderButtons)
         }
     }
 }
@@ -100,18 +102,16 @@ private fun areButtonsAboutToGo(isOn: Boolean): Boolean {
     return areAboutToGo
 }
 
+/** Only changes when there's another pixel to fill: each change has the whole window drawn anew. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun PlayedLineOf(player: Player, modifier: Modifier) {
-    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 500)
+fun PlayedLine(player: Player, modifier: Modifier = Modifier, played: Color = Color.Red) {
+    var width by remember { mutableIntStateOf(0) }
+    val progress = rememberProgressStateWithTickCount(player, totalTickCount = width)
     val duration = progress.durationMs
-    if (duration != C.TIME_UNSET && duration > 0) PlayedLine(progress.currentPositionMs, duration, modifier, UnderButtons)
-}
-
-@Composable
-fun PlayedLine(positionMs: Long, durationMs: Long, modifier: Modifier = Modifier, played: Color = Color.Red) {
-    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.3f))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth((positionMs.toFloat() / durationMs).coerceIn(0f, 1f)).background(played))
+    if (duration == C.TIME_UNSET || duration <= 0) return
+    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.3f)).onSizeChanged { width = it.width }) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.currentPositionProgress).background(played))
     }
 }
 

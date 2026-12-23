@@ -45,11 +45,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
-import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import io.github.youtopia.R
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -140,11 +138,7 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
             } else {
                 PlayPause(player, state.isEnded, Modifier.align(Alignment.Center))
             }
-            val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 500)
-            val duration = progress.durationMs
-            if (duration != C.TIME_UNSET && duration > 0 && !state.isLive) {
-                PlayedLine(progress.currentPositionMs, duration, Modifier.align(Alignment.BottomStart))
-            }
+            if (!state.isLive) PlayedLine(player, Modifier.align(Alignment.BottomStart))
         }
     }
 }
