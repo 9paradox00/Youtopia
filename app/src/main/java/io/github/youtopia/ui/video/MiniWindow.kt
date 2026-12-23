@@ -20,19 +20,20 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The small window of a minimized video. It rests in a corner, or behind a side of the screen with only its edge in
- * sight.
+ * The small window of a minimized video. It rests wherever it was left, at first in the bottom right corner, or behind a
+ * side of the screen with only its edge in sight.
  */
 @Stable
 class MiniWindow(private val scope: CoroutineScope) {
     private var screen by mutableStateOf(Size.Zero)
     private var free by mutableStateOf(Rect.Zero)
+    private var lowestNow by mutableFloatStateOf(0f)
     private var smallWidth by mutableFloatStateOf(0f)
     private var largeWidth by mutableFloatStateOf(0f)
     private var edge by mutableFloatStateOf(0f)
 
-    private var isAtRight by mutableStateOf(true)
-    private var isAtBottom by mutableStateOf(true)
+    /** Where it rests in the free room, from 0, left and top, to 1: it keeps to its side with another size or screen. */
+    private var place by mutableStateOf(Offset(1f, 1f))
 
     /** From 0, the small size, to 1, the large one. */
     private var largeness by mutableFloatStateOf(0f)
@@ -43,7 +44,7 @@ class MiniWindow(private val scope: CoroutineScope) {
 
     var isHidden by mutableStateOf(false)
         private set
-    val isHiddenAtRight: Boolean get() = isHidden && isAtRight
+    val isHiddenAtRight: Boolean get() = isHidden && place.x == 1f
     var isMoving by mutableStateOf(false)
         private set
 
@@ -54,11 +55,13 @@ class MiniWindow(private val scope: CoroutineScope) {
 
     /**
      * @param free where it may rest
+     * @param lowestNow what it stays above for a while, like the keyboard, before it comes back
      * @param edge how much of it is left in sight when it's hidden
      */
-    fun fit(screen: Size, free: Rect, smallWidth: Float, largeWidth: Float, edge: Float) {
+    fun fit(screen: Size, free: Rect, lowestNow: Float, smallWidth: Float, largeWidth: Float, edge: Float) {
         this.screen = screen
         this.free = free
+        this.lowestNow = lowestNow
         this.smallWidth = smallWidth
         this.largeWidth = largeWidth.coerceAtLeast(smallWidth)
         this.edge = edge
@@ -75,9 +78,13 @@ class MiniWindow(private val scope: CoroutineScope) {
         shift += center - rect.center
     }
 
-    /** Goes on to where it was thrown: another corner, behind a side, or down off the screen, which closes it. */
+    /**
+     * Stays where it was let go, or goes on to where it was thrown: further, behind a side, or down off the screen, which
+     * closes it.
+     */
     fun settle(velocity: Velocity, onClose: () -> Unit) {
-        val speed = Offset(velocity.x, velocity.y)
+        // A finger that puts it down is hardly ever quite still.
+        val speed = Offset(velocity.x, velocity.y).takeIf { it.getDistance() > screen.minDimension * THROW_SCREENS } ?: Offset.Zero
         val from = rect
         val target = from.center + speed * THROW_SECONDS
         val isThrownDown = target.y > screen.height - from.height / 4 && speed.y >= abs(speed.x)
@@ -86,8 +93,11 @@ class MiniWindow(private val scope: CoroutineScope) {
             return
         }
         isHidden = target.x < 0 || target.x > screen.width
-        isAtRight = target.x > screen.width / 2
-        if (!isHidden) isAtBottom = target.y > screen.height / 2
+        val corner = target - Offset(from.width, from.height) / 2f
+        place = Offset(
+            x = if (isHidden) (if (target.x < 0) 0f else 1f) else part(corner.x - free.left, free.width - from.width) ?: place.x,
+            y = part(corner.y - free.top, free.height - from.height) ?: place.y,
+        )
         goToRest(from, speed)
     }
 
@@ -145,16 +155,21 @@ class MiniWindow(private val scope: CoroutineScope) {
 
     private fun restingPlace(): Offset {
         val x = when {
-            isHidden && isAtRight -> screen.width - edge
+            isHiddenAtRight -> screen.width - edge
             isHidden -> edge - size.width
-            isAtRight -> free.right - size.width
-            else -> free.left
+            else -> free.left + (free.width - size.width) * place.x
         }
-        return Offset(x, if (isAtBottom) free.bottom - size.height else free.top)
+        return Offset(x, minOf(free.top + (free.height - size.height) * place.y, lowestNow - size.height))
     }
+
+    /** Null if there's no room to be anywhere else. */
+    private fun part(from: Float, room: Float): Float? = if (room > 1f) (from / room).coerceIn(0f, 1f) else null
 
     private companion object {
         /** How long the throw would go on at its speed. */
         const val THROW_SECONDS = 0.2f
+
+        /** Slower than this, in widths of the screen a second, it isn't thrown. */
+        const val THROW_SCREENS = 0.6f
     }
 }

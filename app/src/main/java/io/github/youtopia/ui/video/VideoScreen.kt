@@ -552,19 +552,21 @@ private fun FitMiniWindow(window: MiniWindow, takenBottom: TakenBottom) {
     val room = windowRoom()
     val sides = sideInsets.asPaddingValues()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (room.isLow) 8.dp else 72.dp
+    val bars = if (room.isWide) 16.dp else 92.dp
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + bars
     // The keyboard as well: one may search with a video in the corner.
-    val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding() +
-        if (room.isWide) 16.dp else 92.dp
+    val bottomNow = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding() + bars
     val taken by animateIntAsState(takenBottom.height, MaterialTheme.motionScheme.defaultSpatialSpec())
     val left = sides.calculateLeftPadding(direction) + if (room.isWide) 104.dp else 12.dp
     val right = sides.calculateRightPadding(direction) + 12.dp
     with(density) {
         val small = (minOf(size.width, size.height) * 0.52f).coerceIn(180.dp.toPx(), 300.dp.toPx())
         // Over a tall sheet there may be no room for it: it stays at the top then.
-        val lowest = maxOf(size.height - maxOf(bottom.toPx(), taken + 8.dp.toPx()), top.toPx() + small * 9 / 16)
-        val free = Rect(left.toPx(), top.toPx(), size.width - right.toPx(), lowest)
-        val large = minOf(free.width, free.height * 16 / 9, 480.dp.toPx())
-        SideEffect { window.fit(size, free, small, large, MiniEdge.toPx()) }
+        val highest = top.toPx() + small * 9 / 16
+        val free = Rect(left.toPx(), top.toPx(), size.width - right.toPx(), maxOf(size.height - bottom.toPx(), highest))
+        val lowestNow = maxOf(size.height - maxOf(bottomNow.toPx(), taken + 8.dp.toPx()), highest)
+        val large = minOf(free.width, (lowestNow - free.top) * 16 / 9, 480.dp.toPx())
+        SideEffect { window.fit(size, free, lowestNow, small, large, MiniEdge.toPx()) }
     }
 }
 

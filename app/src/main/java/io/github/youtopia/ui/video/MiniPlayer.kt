@@ -64,7 +64,7 @@ val MiniEdge = 32.dp
 
 /**
  * Laid over the picture in the small window. A tap brings the video's screen back, two taps change the size, as do two
- * fingers, a drag moves the window: to another corner, behind a side, or down, which closes the video.
+ * fingers, a drag moves the window: to any place, behind a side, or down, which closes the video.
  */
 @OptIn(UnstableApi::class)
 @Composable
