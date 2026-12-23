@@ -206,6 +206,7 @@ fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this
  * @param onChat shows the chat beside the picture or hides it, null if there's none
  * @param codes in the frame the video stands at
  * @param onPicture brings the picture back, null unless only the sound is played
+ * @param skipped what has just been, null if nothing
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -238,6 +239,8 @@ fun PlayerOverlay(
     onPicture: (() -> Unit)?,
     codes: List<QrCode>,
     onCodes: () -> Unit,
+    skipped: SkipSegment?,
+    onUndoSkip: (SkipSegment) -> Unit,
 ) {
     val hints = remember { PlayerHints() }
     hints.ClearInTime()
@@ -291,13 +294,16 @@ fun PlayerOverlay(
         if (player == null || state == null) {
             if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
         } else {
+            // Above the bar with the time, whether that's shown or not: this way it doesn't jump.
+            val skipNoteBottom = sizes.bar + ControlsPadding * 2 + if (onLike != null) (sizes.like - SkipNoteHeight) / 2 else 0.dp
+            val bottomInset = insets.asPaddingValues().calculateBottomPadding()
             if (!isSeeking) SubtitlesOverPicture(
                 player,
                 Modifier.matchParentSize(),
-                bottom = if (areControlsVisible) {
-                    sizes.bar + ControlsPadding * 2 + insets.asPaddingValues().calculateBottomPadding()
-                } else {
-                    ControlsPadding
+                bottom = when {
+                    skipped != null -> skipNoteBottom + SkipNoteHeight + ControlsPadding + bottomInset
+                    areControlsVisible -> sizes.bar + ControlsPadding * 2 + bottomInset
+                    else -> ControlsPadding
                 },
             )
             AnimatedVisibility(areControlsVisible, Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
@@ -331,6 +337,16 @@ fun PlayerOverlay(
                 )
             }
             if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
+            SkipNote(
+                skipped.takeIf { !isSeeking && error == null },
+                onUndoSkip,
+                Modifier.align(Alignment.BottomStart).windowInsetsPadding(insets).padding(
+                    // Beside the like, which comes with the other controls.
+                    start = ControlsPadding + if (onLike != null) sizes.like + ControlsPadding else 0.dp,
+                    end = ControlsPadding,
+                    bottom = skipNoteBottom,
+                ),
+            )
         }
         if (areControlsVisible && !isSeeking && state?.isEnded != true && hints.note == null) {
             // At the top in full screen there's the title.

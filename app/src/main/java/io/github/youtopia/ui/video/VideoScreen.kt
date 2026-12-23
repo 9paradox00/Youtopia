@@ -243,7 +243,8 @@ fun VideoScreen(
         (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isDescriptionShown || isPlaylistShown || isQueueShown))
     LaunchedEffect(isBusy, status.nextAtMs) { if (isBusy && status.nextAtMs != null) viewModel.stay() }
     AskForNotifications(viewModel::shouldAskForNotifications)
-    SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
+    // The small window has no room for it.
+    val justSkipped = rememberJustSkipped(viewModel.skipped) { viewModel.video.value?.id }
     SubtitleMessages(snackbar, viewModel.subtitlesRefused)
     SleepMessages(snackbar, viewModel.slept, viewModel::sleepLater)
     MarkMessages(snackbar, viewModel.markProblems, isEnabled = !isMinimized, onSignIn)
@@ -399,6 +400,11 @@ fun VideoScreen(
                             viewModel.setSoundOnly(false)
                             if (video.isSoundOnly) viewModel.open(video.copy(isSoundOnly = false))
                         }.takeIf { isSoundOnly },
+                        skipped = justSkipped.of(video.id),
+                        onUndoSkip = {
+                            justSkipped.clear()
+                            player?.seekTo(it.startMs)
+                        },
                         codes = codes,
                         onCodes = { areCodesOpen = true },
                     ) }
