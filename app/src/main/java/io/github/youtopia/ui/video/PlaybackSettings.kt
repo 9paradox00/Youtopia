@@ -36,7 +36,6 @@ import io.github.youtopia.playback.Quality
 import io.github.youtopia.playback.Sleep
 import io.github.youtopia.playback.UpNext
 import io.github.youtopia.playback.Voice
-import io.github.youtopia.ui.common.LockScreenRow
 import io.github.youtopia.ui.common.SwitchRow
 import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.glass.GlassSheet
@@ -170,8 +169,6 @@ fun BoxScope.PlaybackSettingsSheet(
                     checked = pauseOnScreenOff,
                     onChange = onPauseOnScreenOff,
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                LockScreenRow()
             }
         }
     }
