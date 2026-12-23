@@ -26,6 +26,10 @@ sealed interface YouTubeLink {
     @Serializable
     data class ToChannel(val name: String) : YouTubeLink
 
+    /** The channel a video is on. No address is like that, but a video in a feed doesn't tell its channel either. */
+    @Serializable
+    data class ToChannelOf(val videoId: String) : YouTubeLink
+
     companion object {
         private val ADDRESS = Regex("https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
         private val VIDEO_ID = Regex("[\\w-]{11}")

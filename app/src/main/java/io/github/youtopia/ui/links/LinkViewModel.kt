@@ -80,6 +80,8 @@ class LinkViewModel(
         is YouTubeLink.ToChannel ->
             youTube.findChannel(link.name)?.let { (channel, videoId) -> LinkState.Found(LinkTarget.ToChannel(channel, videoId)) }
                 ?: LinkState.NoChannel
+        is YouTubeLink.ToChannelOf ->
+            youTube.details(link.videoId).channel?.let { LinkState.Found(LinkTarget.ToChannel(it, link.videoId)) } ?: LinkState.NoChannel
     }
 
     /**

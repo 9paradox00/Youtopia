@@ -42,6 +42,7 @@ import io.github.youtopia.ui.links.LinkScreen
 import io.github.youtopia.ui.links.LinkTarget
 import io.github.youtopia.ui.playlists.LocalEnqueue
 import io.github.youtopia.ui.playlists.LocalIsInFront
+import io.github.youtopia.ui.playlists.LocalOpenChannelOf
 import io.github.youtopia.ui.playlists.PlaylistScreen
 import io.github.youtopia.ui.playlists.PlaylistsScreen
 import io.github.youtopia.ui.search.SearchScreen
@@ -137,6 +138,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
             backStack.add(LinkKey(link))
         }
     }
+    val openChannelOf = { video: Video -> openLink(YouTubeLink.ToChannelOf(video.id)) }
     LaunchedEffect(link) {
         if (link == null) return@LaunchedEffect
         onLinkTaken()
@@ -154,7 +156,12 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     val takenBottom = remember { TakenBottom() }
     Box {
         val isInFront = openedVideo == null || isMinimized
-        CompositionLocalProvider(LocalIsInFront provides isInFront, LocalEnqueue provides videos::enqueue, LocalTakenBottom provides takenBottom) {
+        CompositionLocalProvider(
+            LocalIsInFront provides isInFront,
+            LocalEnqueue provides videos::enqueue,
+            LocalTakenBottom provides takenBottom,
+            LocalOpenChannelOf provides openChannelOf,
+        ) {
             Screens(
                 backStack, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
                 if (isCovered) Modifier.unseen() else Modifier,
@@ -162,7 +169,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         }
         openedVideo?.let {
             when (val list = shorts) {
-                null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue) {
+                null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue, LocalOpenChannelOf provides openChannelOf) {
                     VideoScreen(it, videos, takenBottom, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
                 }
                 else -> if (!isMinimized) ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
@@ -234,19 +241,23 @@ private fun Screens(
                 )
             }
             entry<ChannelKey> {
-                ChannelScreen(
-                    channel = it.channel,
-                    videoId = it.videoId,
-                    isInFront = isInFront,
-                    onBack = { backStack.close(it) },
-                    onSearchClick = { backStack.open(ChannelSearchKey(it.channel)) },
-                    onVideoClick = openVideo,
-                    onShortsClick = openShorts,
-                    onSignIn = signIn,
-                )
+                CompositionLocalProvider(LocalOpenChannelOf provides null) {
+                    ChannelScreen(
+                        channel = it.channel,
+                        videoId = it.videoId,
+                        isInFront = isInFront,
+                        onBack = { backStack.close(it) },
+                        onSearchClick = { backStack.open(ChannelSearchKey(it.channel)) },
+                        onVideoClick = openVideo,
+                        onShortsClick = openShorts,
+                        onSignIn = signIn,
+                    )
+                }
             }
             entry<ChannelSearchKey> {
-                SearchScreen(onBack = { backStack.close(it) }, onVideoClick = openVideo, onSignIn = signIn, channel = it.channel)
+                CompositionLocalProvider(LocalOpenChannelOf provides null) {
+                    SearchScreen(onBack = { backStack.close(it) }, onVideoClick = openVideo, onSignIn = signIn, channel = it.channel)
+                }
             }
             entry<LinkKey> {
                 LinkScreen(it.link, onBack = { backStack.close(it) }, onFound = { target -> openTarget(it, target) })

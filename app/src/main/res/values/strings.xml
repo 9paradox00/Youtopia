@@ -289,4 +289,5 @@
     <string name="clear_searches_text">They will be gone from this app. The search history on YouTube itself stays.</string>
     <string name="remove_download_title">Remove “%1$s” from the device?</string>
     <string name="remove_download_text">It won\'t be there without the internet until you download it again. Files you have saved separately stay.</string>
+    <string name="go_to_channel">Go to channel</string>
 </resources>

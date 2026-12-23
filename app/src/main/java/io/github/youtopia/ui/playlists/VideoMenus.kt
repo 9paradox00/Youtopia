@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -106,6 +107,9 @@ class VideoMenuState {
 
 /** Puts a video after the open one, see [io.github.youtopia.ui.video.VideoViewModel.enqueue]. */
 val LocalEnqueue = staticCompositionLocalOf<(video: Video, isFirst: Boolean) -> Boolean> { { _, _ -> false } }
+
+/** Opens the channel a video is on, null where the videos are all of the same one or it's in sight anyway. */
+val LocalOpenChannelOf = staticCompositionLocalOf<((Video) -> Unit)?> { null }
 
 /** The menu that a long press on a video opens, null where there's none. */
 val LocalVideoMenu = staticCompositionLocalOf<VideoMenuState?> { null }
@@ -240,6 +244,12 @@ private fun Actions(
                 ActionRow(ImageVector.vectorResource(R.drawable.ic_download), text) {
                     if (!copies.areAll) viewModel.loadDownloadOptions(video)
                     state.open(video, VideoMenuState.Sheet.Download)
+                }
+            }
+            LocalOpenChannelOf.current?.let { openChannelOf ->
+                ActionRow(Icons.Default.AccountCircle, stringResource(R.string.go_to_channel)) {
+                    state.close()
+                    openChannelOf(video)
                 }
             }
             ActionRow(Icons.Default.Share, stringResource(R.string.share)) {
