@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.glass
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -100,13 +101,15 @@ fun smoothShape(radius: Dp): Shape = ContinuousRoundedCornerShape(radius)
 val LocalPlainPanels = staticCompositionLocalOf { false }
 
 /**
- * Replaces the glass with plain panels for those it disturbs, and in power saving, since it costs battery. Haze's own
- * setting for it only blurs more.
+ * Replaces the glass with plain panels for those it disturbs, in power saving, since it costs battery, and on the weakest
+ * devices, which would stutter with it. Haze's own setting for it only blurs more.
  */
 @Composable
 fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) {
     val isPowerSaving = rememberIsPowerSaveMode()
-    CompositionLocalProvider(LocalPlainPanels provides (reduceTransparency || isPowerSaving), content = content)
+    val context = LocalContext.current
+    val isWeak = remember(context) { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
+    CompositionLocalProvider(LocalPlainPanels provides (reduceTransparency || isPowerSaving || isWeak), content = content)
 }
 
 /**
