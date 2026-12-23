@@ -2,7 +2,7 @@ package io.github.youtopia.playback
 
 import androidx.media3.common.Player
 
-/** What the player's volume is made of. It's only turned down, which costs no battery: the sound isn't processed. */
+/** What the player's volume is made of. It can only turn the sound down, for more there's [QuietBoost]. */
 class Volume(private val player: Player) {
     /** Evens out videos that are louder than others, see [io.github.youtopia.data.VideoStreams.volume]. */
     var ofVideo = 1f
@@ -19,6 +19,6 @@ class Volume(private val player: Player) {
         }
 
     private fun apply() {
-        player.volume = ofVideo * fade
+        player.volume = ofVideo.coerceAtMost(1f) * fade
     }
 }

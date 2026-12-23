@@ -1,5 +1,6 @@
 package io.github.youtopia.playback
 
+import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
@@ -12,7 +13,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.Cache
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier
@@ -28,6 +32,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.openAppIntent
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
@@ -58,14 +63,18 @@ class PlaybackService : MediaSessionService() {
 
         val control = ShortsAheadControl()
         val loading = PortionLoadControl()
+        // Asked for on the playback thread.
+        val volumes = ConcurrentHashMap<String, Float>()
         val selectors = mutableListOf<TrackSelector>()
         val builder = DefaultPreloadManager.Builder(this, ShortsAheadOrder(), control)
+            .setRenderersFactory(BoostingRenderers(this) { volumes[it] ?: 1f })
             .setLoadControl(loading)
             .setBandwidthMeter(SpeedMeter.create(this))
             .setTrackSelectorFactory { context -> DefaultTrackSelector(context, SpeedTrackSelection.Factory()).also(selectors::add) }
             .setMediaSourceFactorySupplier(
                 OwnSources(
                     YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http, app.shortsHttp) { item, video ->
+                        volumes[item.mediaId] = video.volume
                         playback.onResolved(item, video)
                     },
                 ),
@@ -202,6 +211,16 @@ class PlaybackService : MediaSessionService() {
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
+    }
+
+    /** The usual ones, with [QuietBoost]. */
+    private class BoostingRenderers(context: Context, private val boostOf: (String) -> Float) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(QuietBoost(boostOf)))
+                .build()
     }
 
     /** They read from where they've been told already. */

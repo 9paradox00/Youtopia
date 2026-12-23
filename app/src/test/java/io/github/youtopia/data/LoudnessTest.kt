@@ -20,5 +20,11 @@ class LoudnessTest {
     }
 
     @Test
-    fun othersAreLeftAlone() = listOf(0f, -0.5f, -12f).forEach { assertEquals(1f, volume(it)) }
+    fun usualOnesAreLeftAlone() = listOf(0f, -0.5f, -0.9f).forEach { assertEquals(1f, volume(it), 0f) }
+
+    @Test
+    fun quieterOnesAreMadeLouder() {
+        assertEquals(1.413f, volume(-3f), 0.001f)
+        assertEquals("no more than twice", 2f, volume(-12f), 0f)
+    }
 }

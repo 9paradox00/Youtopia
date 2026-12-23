@@ -182,7 +182,7 @@ sealed interface StreamSource {
     class Progressive(val url: String) : StreamSource
 }
 
-/** @property volume how far to turn it down, see [volumeFor] */
+/** @property volume how many times louder to make it, see [volumeFor] */
 class VideoStreams(val source: StreamSource, val isLive: Boolean, val volume: Float)
 
 /** A part of a video to skip, as marked by SponsorBlock users. */
