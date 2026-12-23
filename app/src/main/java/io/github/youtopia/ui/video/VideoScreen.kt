@@ -360,7 +360,7 @@ fun VideoScreen(
                 },
                 beside = chat?.takeIf { isChatOpen && canChatBeside }?.let { chat -> { LiveChatBeside(chat, onDismiss = { isChatOpen = false }) } },
                 overlay = {
-                    if (isInPictureInPicture) player?.let { playing -> playerState?.let { PlayedLineWithButtons(playing, it) } }
+                    if (isInPictureInPicture) player?.let { playing -> playerState?.let { UnderPictureInPictureButtons(playing, it) } }
                     if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
                         player = player,
                         state = playerState,
