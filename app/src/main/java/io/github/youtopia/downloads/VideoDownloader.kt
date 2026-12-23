@@ -64,7 +64,8 @@ class VideoDownloader(
     }
 
     private fun downloadStreams(listener: Downloader.ProgressListener?) {
-        val source = runBlocking { streams.streams(videoId, toKeep = true) }.source
+        val found = runBlocking { streams.streams(videoId, toKeep = true) }
+        val source = found.source
         val marked = runBlocking { loadSegments() }
         val keys = StreamCacheKeys(id)
         val kept: KeptStreams
@@ -89,11 +90,12 @@ class VideoDownloader(
                     tracks = (tracks + subtitles.map { it.second }).map { listOf(it.key.periodIndex, it.key.groupIndex, it.key.streamIndex) },
                     segments = marked,
                     subtitles = subtitles.map { it.first },
+                    volume = found.volume,
                 )
                 pieces = tracks.flatMap { it.representation.pieces(manifest.getPeriodDurationUs(0)) }
             }
             is StreamSource.Progressive -> {
-                kept = KeptStreams(url = source.url, segments = marked)
+                kept = KeptStreams(url = source.url, segments = marked, volume = found.volume)
                 pieces = filePieces(source.url.toUri())
                 subtitlePieces = emptyList()
             }

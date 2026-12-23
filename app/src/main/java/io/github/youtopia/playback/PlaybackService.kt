@@ -94,6 +94,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         this.session = session
 
+        val volume = Volume(player)
         playback = VideoPlayback(
             player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
@@ -101,8 +102,9 @@ class PlaybackService : MediaSessionService() {
             ahead = ahead,
             aheadSelector = aheadSelector,
             onRelated = queue::suggest,
+            volume = volume,
         )
-        sleepTimer = SleepTimer(player, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
+        sleepTimer = SleepTimer(player, volume, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
             .also(player::addListener)
         upNext = UpNext(
             hasNext = queue.next.map { it != null && !it.isChosen },

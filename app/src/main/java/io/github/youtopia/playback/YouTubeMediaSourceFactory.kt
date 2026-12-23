@@ -44,6 +44,8 @@ class ResolvedVideo(
     val voices: List<Voice>,
     /** The best first, empty if it's only known once it's loaded. The device may not play them all. */
     val qualities: List<Quality> = emptyList(),
+    /** See [io.github.youtopia.data.VideoStreams.volume]. */
+    val volume: Float = 1f,
 )
 
 /**
@@ -127,7 +129,7 @@ class YouTubeMediaSourceFactory(
             val source = downloads.mediaSource(VideoItems.video(item), item) ?: return null
             Log.d(TAG, "Playing the downloaded video")
             // Only one has been downloaded.
-            onResolved(item, ResolvedVideo(isLive = false, voices = emptyList()))
+            onResolved(item, ResolvedVideo(isLive = false, voices = emptyList(), volume = downloads.streams(VideoItems.video(item))?.volume ?: 1f))
             return source
         }
 
@@ -148,7 +150,7 @@ class YouTubeMediaSourceFactory(
                 is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))
                 is StreamSource.Progressive -> progressive.createMediaSource(item.withUri(source.url))
             }
-            onResolved(item, ResolvedVideo(found.isLive, voices, qualities))
+            onResolved(item, ResolvedVideo(found.isLive, voices, qualities, found.volume))
             return source
         }
 

@@ -63,6 +63,7 @@ class VideoPlayback(
     private val ahead: ShortsAhead,
     private val aheadSelector: TrackSelector,
     private val onRelated: (videoId: String, related: List<Video>) -> Unit,
+    private val volume: Volume,
     isVp9InHardware: () -> Boolean = ::isVp9InHardware,
 ) {
     /** Asked for in advance and aside: it takes some 50 ms, too long for the main thread. */
@@ -125,6 +126,7 @@ class VideoPlayback(
         resolved[item.mediaId] = video
         if (item.mediaId == videoId) {
             voices = video.voices
+            volume.ofVideo = video.volume
             player.trackSelectionParameters = parametersFor(video)
         } else {
             // Loaded ahead. It has to be what the player will want, or it'd be loaded again.
@@ -166,6 +168,7 @@ class VideoPlayback(
         failures = 0
         lastFailurePositionMs = 0
         voices = resolved[newId]?.voices.orEmpty()
+        volume.ofVideo = resolved[newId]?.volume ?: 1f
         refused.clear()
         recoveryJob?.cancel()
         _status.value = PlaybackStatus()

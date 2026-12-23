@@ -38,7 +38,7 @@ class SleepTimerTest {
     } as ExoPlayer
 
     private fun test(block: suspend TestScope.(SleepTimer) -> Unit) = runTest(UnconfinedTestDispatcher()) {
-        block(SleepTimer(player, backgroundScope, onStopped = { stops++ }, now = { currentTime + asleepMs }))
+        block(SleepTimer(player, Volume(player), backgroundScope, onStopped = { stops++ }, now = { currentTime + asleepMs }))
     }
 
     private fun TestScope.after(minutes: Int) = Sleep.After(minutes, currentTime + minutes * 60_000L)

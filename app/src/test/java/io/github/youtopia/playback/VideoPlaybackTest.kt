@@ -60,7 +60,7 @@ class VideoPlaybackTest {
         YouTubeRepository(stub(), stub<MediaItemService>("getSponsorSegmentsObserve" to { Observable.just(segments) }), stub(), stub()),
         DownloadRepository(RuntimeEnvironment.getApplication(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
         settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {},
-        ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onRelated = { _, _ -> },
+        ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onRelated = { _, _ -> }, volume = Volume(player),
     )
 
     @After
@@ -129,6 +129,20 @@ class VideoPlaybackTest {
         open(Video("b", "B"))
         runMainLooperUntil { player.playbackState == Player.STATE_READY }
         assertEquals(1f, player.playbackParameters.speed)
+    }
+
+    @Test
+    fun loudVideoIsTurnedDown() {
+        // The next one is known in advance.
+        playback.onResolved(VideoItems.create(Video("b", "B")), ResolvedVideo(isLive = false, voices = emptyList(), volume = 0.6f))
+        open()
+        assertEquals(1f, player.volume)
+        playback.onResolved(VideoItems.create(Video("a", "A")), ResolvedVideo(isLive = false, voices = emptyList(), volume = 0.8f))
+        assertEquals(0.8f, player.volume)
+        open(Video("b", "B"))
+        assertEquals(0.6f, player.volume)
+        open(Video("c", "C"))
+        assertEquals(1f, player.volume)
     }
 
     @Test

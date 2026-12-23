@@ -55,7 +55,7 @@ class StreamRepository(private val service: ServiceManager) {
             val source = withContext(Dispatchers.IO) { info.toSource() }
             Log.d(TAG, "Client ${info.clientInfo?.clientName}: ${source?.javaClass?.simpleName ?: "nothing to play"}")
             if (source != null && (!toKeep || source is StreamSource.DashManifest || source is StreamSource.Progressive)) {
-                val streams = VideoStreams(source, info.isLive)
+                val streams = VideoStreams(source, info.isLive, volumeFor(info.volumeLevel))
                 // A single file is 360p at most, another client may do better.
                 if (source !is StreamSource.Progressive) return streams
                 if (progressive == null) progressive = streams

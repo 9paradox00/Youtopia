@@ -41,6 +41,8 @@ class KeptStreams(
     val segments: List<SkipSegment> = emptyList(),
     /** Those that are downloaded. */
     val subtitles: List<SubtitleTrack> = emptyList(),
+    /** See [io.github.youtopia.data.VideoStreams.volume]. */
+    val volume: Float = 1f,
 ) {
     /** Only with what is downloaded. */
     @OptIn(UnstableApi::class)

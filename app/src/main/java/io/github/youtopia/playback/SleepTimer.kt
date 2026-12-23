@@ -36,6 +36,7 @@ sealed interface Sleep {
 @OptIn(UnstableApi::class)
 class SleepTimer(
     private val player: ExoPlayer,
+    private val volume: Volume,
     private val scope: CoroutineScope,
     private val onStopped: () -> Unit,
     private val now: () -> Long = SystemClock::elapsedRealtime,
@@ -48,7 +49,7 @@ class SleepTimer(
 
     fun set(sleep: Sleep?) {
         job?.cancel()
-        player.volume = 1f
+        volume.fade = 1f
         player.pauseAtEndOfMediaItems = sleep == Sleep.AtEnd
         _sleep.value = sleep
         job = if (sleep is Sleep.After) scope.launch { stopAt(sleep.atMs) } else null
@@ -57,7 +58,7 @@ class SleepTimer(
     private suspend fun stopAt(atMs: Long) {
         delay((atMs - FADE_MS - now()).milliseconds)
         while (now() < atMs) {
-            player.volume = ((atMs - now()) / FADE_MS.toFloat()).coerceIn(0f, 1f)
+            volume.fade = ((atMs - now()) / FADE_MS.toFloat()).coerceIn(0f, 1f)
             delay(FADE_STEP_MS.milliseconds)
         }
         val wasPlaying = player.playWhenReady &&
