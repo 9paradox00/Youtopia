@@ -22,7 +22,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +50,7 @@ import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.glass.GlassSheet
+import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import kotlin.math.roundToInt
@@ -70,7 +74,7 @@ fun BoxScope.DownloadSheets(
     onRetry: (VideoDownload) -> Unit,
     onRemove: (VideoDownload) -> Unit,
     onDismiss: () -> Unit,
-) {
+) = AskingToRemove(onRemove) { askToRemove ->
     // What's there is up to when it was opened: one shouldn't turn into the other.
     val had = remember(isOpen) { copies }
     val select = { option: DownloadOption ->
@@ -81,11 +85,11 @@ fun BoxScope.DownloadSheets(
     DownloadSheet(isOpen, stringResource(R.string.download_title), onDismiss) {
         if (had.video != null) {
             Kind(stringResource(R.string.download_video))
-            copies.video?.let { DownloadActions(it, onRetry, onRemove, onDismiss) }
+            copies.video?.let { DownloadActions(it, onRetry, askToRemove, onDismiss) }
         }
         if (had.sound != null) {
             Kind(stringResource(R.string.download_sound))
-            copies.sound?.let { DownloadActions(it, onRetry, onRemove, onDismiss) }
+            copies.sound?.let { DownloadActions(it, onRetry, askToRemove, onDismiss) }
         }
         if (!had.areAll) Options(options, onReload) { ready ->
             if (had.video == null && ready.pictures.isNotEmpty()) {
@@ -168,8 +172,34 @@ fun BoxScope.DownloadedSheet(
     onRetry: (VideoDownload) -> Unit,
     onRemove: (VideoDownload) -> Unit,
     onDismiss: () -> Unit,
-) = DownloadSheet(visible, download?.video?.title.orEmpty(), onDismiss) {
-    if (download != null) DownloadActions(download, onRetry, onRemove, onDismiss)
+) = AskingToRemove(onRemove) { askToRemove ->
+    DownloadSheet(visible, download?.video?.title.orEmpty(), onDismiss) {
+        if (download != null) DownloadActions(download, onRetry, askToRemove, onDismiss)
+    }
+}
+
+/** Asks before a finished download is removed, once the sheet it was asked for in is closed. One on its way just stops. */
+@Composable
+private fun BoxScope.AskingToRemove(onRemove: (VideoDownload) -> Unit, sheet: @Composable BoxScope.(askToRemove: (VideoDownload) -> Unit) -> Unit) {
+    var isAsking by remember { mutableStateOf(false) }
+    /** Stays after the question is closed, for it to show while it slides away. */
+    var toRemove by remember { mutableStateOf<VideoDownload?>(null) }
+    sheet {
+        if (it.state == DownloadState.Done) {
+            toRemove = it
+            isAsking = true
+        } else {
+            onRemove(it)
+        }
+    }
+    QuestionSheet(
+        visible = isAsking,
+        question = stringResource(R.string.remove_download_title, toRemove?.video?.title.orEmpty()),
+        confirm = stringResource(R.string.remove),
+        onConfirm = { toRemove?.let(onRemove) },
+        onDismiss = { isAsking = false },
+        text = stringResource(R.string.remove_download_text),
+    )
 }
 
 @Composable

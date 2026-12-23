@@ -285,4 +285,6 @@
     <string name="forget_search">Убрать «%1$s» из недавних</string>
     <string name="clear_searches_title">Очистить недавние запросы?</string>
     <string name="clear_searches_text">Они исчезнут из этого приложения. История поиска на самом YouTube останется.</string>
+    <string name="remove_download_title">Удалить «%1$s» с устройства?</string>
+    <string name="remove_download_text">Без интернета будет недоступно, пока не скачаете снова. Файлы, сохранённые отдельно, останутся.</string>
 </resources>
