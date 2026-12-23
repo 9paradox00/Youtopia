@@ -1,7 +1,11 @@
 package io.github.youtopia.ui.video
 
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
+import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,11 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
@@ -27,13 +36,23 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 
 /** For the window over other apps, there while its buttons are: how much has been played, and what the cross stands out on. */
 @Composable
 fun UnderPictureInPictureButtons(player: Player, state: PlayerUiState) {
     val areButtonsShown by rememberArePictureInPictureButtonsShown()
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(areButtonsShown, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut(tween(100))) { CloseBacking() }
+        // Loading more of the video isn't a touch of its button.
+        val isBackingShown = areButtonsShown && !areButtonsAboutToGo(state.isPlaying || state.isBuffering)
+        AnimatedVisibility(
+            isBackingShown,
+            Modifier.align(Alignment.TopEnd),
+            enter = fadeIn(),
+            // Without the buttons nothing darkens it, and it would flash.
+            exit = if (areButtonsShown) fadeOut(tween(BACKING_FADE_MS)) else ExitTransition.None,
+        ) { CloseBacking() }
         AnimatedVisibility(
             areButtonsShown && !state.isLive,
             Modifier.align(Alignment.BottomCenter),
@@ -58,6 +77,29 @@ private fun CloseBacking() {
     Box(Modifier.size(CloseButton * scale), Alignment.Center) { Box(Modifier.size(CloseCircle * scale).background(Color.White, CircleShape)) }
 }
 
+/**
+ * The app learns that the buttons are gone when it's too late to leave together with them. But they go at a set time,
+ * see PipMenuView of Android: so long after they came or after the last touch. To be used while they are shown.
+ *
+ * @param isOn changes with a touch of the play button, the only one that the app knows about
+ */
+@Composable
+private fun areButtonsAboutToGo(isOn: Boolean): Boolean {
+    val accessibility = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    var areAboutToGo by remember { mutableStateOf(false) }
+    var wasOn by remember { mutableStateOf(isOn) }
+    LaunchedEffect(isOn) {
+        areAboutToGo = false
+        val stay = if (isOn == wasOn) SHOWN_FOR_MS else SHOWN_AFTER_TOUCH_FOR_MS
+        wasOn = isOn
+        // The user may have asked for more time in the settings of the phone.
+        val allowed = accessibility.getRecommendedTimeoutMillis(stay, FLAG_CONTENT_ICONS or FLAG_CONTENT_CONTROLS)
+        delay((allowed - BACKING_FADE_MS).milliseconds)
+        areAboutToGo = true
+    }
+    return areAboutToGo
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 private fun PlayedLineOf(player: Player, modifier: Modifier) {
@@ -75,7 +117,12 @@ fun PlayedLine(positionMs: Long, durationMs: Long, modifier: Modifier = Modifier
 
 /** From pip_menu.xml of Android: the button lies right in the corner. */
 private val CloseButton = 48.dp
-private val CloseCircle = 30.dp
+private val CloseCircle = 22.dp
+
+/** From PipMenuView.java of Android. */
+private const val SHOWN_FOR_MS = 3500
+private const val SHOWN_AFTER_TOUCH_FOR_MS = 2000
+private const val BACKING_FADE_MS = 100
 
 /** The system darkens the window by half under its buttons, and pure red would be hard to see. */
 private val UnderButtons = Color(0xFFFF4D4D)
