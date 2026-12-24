@@ -65,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -427,7 +428,7 @@ private fun Progress(player: Player, segments: List<SkipSegment>, isPlaying: Boo
 private fun SeekTime(positionMs: Long, durationMs: Long, modifier: Modifier) = Text(
     "${formatTime(positionMs)}  /  ${formatTime(durationMs.coerceAtLeast(0))}",
     modifier,
-    style = MaterialTheme.typography.headlineMedium.merge(OverPicture).copy(fontWeight = FontWeight.Bold),
+    style = MaterialTheme.typography.headlineMedium.merge(OverPicture).copy(fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
 )
 
 /** Runs from the middle to the edges. Not at once: most Shorts begin before one would see it. */

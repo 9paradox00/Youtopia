@@ -94,6 +94,7 @@ import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.playback.closestTo
 import io.github.youtopia.playback.isScreenOffOrLocked
 import io.github.youtopia.playback.setVideoHidden
+import io.github.youtopia.ui.common.LeftToRight
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.UnsubscribeQuestion
@@ -361,7 +362,7 @@ fun VideoScreen(
                 beside = chat?.takeIf { isChatOpen && canChatBeside }?.let { chat -> { LiveChatBeside(chat, onDismiss = { isChatOpen = false }) } },
                 overlay = {
                     if (isInPictureInPicture) player?.let { playing -> playerState?.let { UnderPictureInPictureButtons(playing, it) } }
-                    if (!isInPictureInPicture && !isMinimized) key(video.id) { PlayerOverlay(
+                    if (!isInPictureInPicture && !isMinimized) key(video.id) { LeftToRight { PlayerOverlay(
                         player = player,
                         state = playerState,
                         error = status.error,
@@ -405,16 +406,18 @@ fun VideoScreen(
                             justSkipped.clear()
                             player?.seekTo(it.startMs)
                         },
-                    ) }
+                    ) } }
                 },
                 mini = {
-                    if (isMinimized && !isInPictureInPicture) MiniPlayer(
-                        player = player,
-                        state = playerState,
-                        window = place.mini,
-                        onExpand = { viewModel.setMinimized(false) },
-                        onClose = viewModel::close,
-                    )
+                    if (isMinimized && !isInPictureInPicture) LeftToRight {
+                        MiniPlayer(
+                            player = player,
+                            state = playerState,
+                            window = place.mini,
+                            onExpand = { viewModel.setMinimized(false) },
+                            onClose = viewModel::close,
+                        )
+                    }
                 },
             )
             if (!isInPictureInPicture) SnackbarHost(

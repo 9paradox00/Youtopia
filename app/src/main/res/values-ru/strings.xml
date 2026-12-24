@@ -67,6 +67,8 @@
     <string name="remove_account_text">Аккаунт будет удалён из этого приложения. Полностью отозвать доступ можно в настройках аккаунта Google.</string>
 
     <string name="appearance">Оформление</string>
+    <string name="language">Язык</string>
+    <string name="language_of_phone">Как в телефоне</string>
     <string name="home_cards">Видео на главной</string>
     <string name="home_cards_large">Крупно</string>
     <string name="home_cards_medium">По 2 в ряд</string>

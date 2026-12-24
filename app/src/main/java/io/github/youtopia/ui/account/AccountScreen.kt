@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
@@ -87,6 +88,7 @@ fun AccountScreen(
     val pauseOnScreenOff by viewModel.pauseOnScreenOff.collectAsStateWithLifecycle()
     val homeColumns by viewModel.homeColumns.collectAsStateWithLifecycle()
     var isChoosingSkip by rememberSaveable { mutableStateOf(false) }
+    var isChoosingLanguage by remember { mutableStateOf(false) }
     var isRemoving by remember { mutableStateOf(false) }
     var isExplainingLinks by remember { mutableStateOf(false) }
     var isExplainingGestures by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +201,14 @@ fun AccountScreen(
             SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
                 Column {
+                    val context = LocalContext.current
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.language)) },
+                        modifier = Modifier.clickable(onClick = { isChoosingLanguage = true }.felt()),
+                        supportingContent = { Text(remember { chosenLanguage(context) }?.ownName() ?: stringResource(R.string.language_of_phone)) },
+                        leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_language), contentDescription = null) },
+                        colors = onGlass(),
+                    )
                     Choice(
                         title = stringResource(R.string.home_cards),
                         options = (1..SettingsRepository.MAX_HOME_COLUMNS).toList(),
@@ -243,6 +253,7 @@ fun AccountScreen(
         GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
         GlassSheet(isExplainingGestures, onDismiss = { isExplainingGestures = false }) { GesturesHelp() }
         SkipSheet(isChoosingSkip, skipped, viewModel::setSkip, onDismiss = { isChoosingSkip = false })
+        LanguageSheet(isChoosingLanguage, onDismiss = { isChoosingLanguage = false })
         UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         QuestionSheet(
             visible = isRemoving,

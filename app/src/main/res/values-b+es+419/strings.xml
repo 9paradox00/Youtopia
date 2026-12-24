@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's settings have other names in Latin America. The rest is in values-es. -->
+<resources>
+    <string name="links_step_youtube">Primero quítale los enlaces a la app de YouTube: elige «En un navegador» o desactiva los enlaces compatibles. Mientras sean suyos, ninguna otra app puede abrirlos.</string>
+    <string name="links_step_here">Ahora dáselos a esta app: elige «En la app», toca «Agregar vínculo» y marca todas las direcciones.</string>
+</resources>

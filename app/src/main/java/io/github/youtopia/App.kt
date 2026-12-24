@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -11,10 +12,12 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.network.ConnectivityChecker
 import coil3.network.NetworkFetcher
 import coil3.request.crossfade
+import com.liskovsoft.googlecommon.common.locale.LocaleManager
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import com.liskovsoft.sharedutils.rx.RxHelper
 import io.github.youtopia.data.PictureRetry
 import io.github.youtopia.data.UrlConnectionNetworkClient
+import java.util.Locale
 
 class App : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
@@ -26,7 +29,22 @@ class App : Application(), SingletonImageLoader.Factory {
         RxHelper.setupGlobalErrorHandler()
         // Must come before any call to the core: gives it a context, its storage and the language.
         GlobalPreferences.instance(this)
+        tellLanguage(resources.configuration.locales[0])
         container = AppContainer(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        tellLanguage(newConfig.locales[0])
+    }
+
+    /**
+     * The core only asks for it once, YouTube would go on answering in the old one. A language chosen for this app alone
+     * has no country: that's still where the phone is.
+     */
+    private fun tellLanguage(locale: Locale) = LocaleManager.instance().run {
+        language = locale.toLanguageTag()
+        country = locale.country.ifEmpty { getSystemService(android.app.LocaleManager::class.java).systemLocales[0]?.country.orEmpty() }
     }
 
     @OptIn(ExperimentalCoilApi::class)
