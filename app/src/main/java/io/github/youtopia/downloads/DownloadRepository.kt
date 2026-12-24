@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -115,9 +116,11 @@ class DownloadRepository(
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Not before they're read. */
     fun copies(videoId: String): Flow<KeptCopies> = downloads
+        .filterNotNull()
         .map { all ->
-            val (sounds, videos) = all.orEmpty().filter { it.video.id == videoId }.partition { it.video.isSoundOnly }
+            val (sounds, videos) = all.filter { it.video.id == videoId }.partition { it.video.isSoundOnly }
             KeptCopies(videos.firstOrNull(), sounds.firstOrNull())
         }
         .distinctUntilChanged()
