@@ -269,6 +269,11 @@ git submodule update --remote
 
 ## Благодарности и лицензии
 
+Код Youtopia распространяется по лицензии [GNU GPL версии 3](LICENSE), © 2026 paradox. Его можно использовать, менять
+и передавать другим, но изменённые версии тоже должны выходить с открытым кодом под этой лицензией. Гарантий нет.
+
+У ядра и библиотек свои лицензии:
+
 - [MediaServiceCore](https://github.com/yuliskov/MediaServiceCore) и
   [SharedModules](https://github.com/yuliskov/SharedModules), MIT, © yuliskov: работа с YouTube.
 - [SmartTube](https://github.com/yuliskov/SmartTube), MIT, © yuliskov: образец использования ядра.
