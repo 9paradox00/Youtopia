@@ -298,7 +298,7 @@
     <string name="gesture_pull">Потянуть вниз</string>
     <string name="gesture_refresh">Обновить ленту</string>
     <string name="gesture_two_taps_side">Два касания слева или справа</string>
-    <string name="gesture_seek">Назад или вперёд на 10 секунд, каждое следующее касание добавляет ещё 10</string>
+    <string name="gesture_seek">Назад на 5 секунд или вперёд на 10, каждое следующее касание добавляет ещё столько же</string>
     <string name="gesture_two_fingers_side">Два касания двумя пальцами</string>
     <string name="gesture_chapter">Предыдущая глава слева, следующая справа</string>
     <string name="gesture_fast">Скорость 2×, пока палец на экране</string>

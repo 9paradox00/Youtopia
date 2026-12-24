@@ -300,7 +300,7 @@
     <string name="gesture_pull">Pull down</string>
     <string name="gesture_refresh">Refresh the feed</string>
     <string name="gesture_two_taps_side">Two taps on the left or right</string>
-    <string name="gesture_seek">10 seconds back or forward, each further tap adds 10 more</string>
+    <string name="gesture_seek">5 seconds back or 10 forward, each further tap adds as much again</string>
     <string name="gesture_two_fingers_side">Two taps with two fingers</string>
     <string name="gesture_chapter">The previous chapter on the left, the next one on the right</string>
     <string name="gesture_fast">2× speed while the finger is on the screen</string>

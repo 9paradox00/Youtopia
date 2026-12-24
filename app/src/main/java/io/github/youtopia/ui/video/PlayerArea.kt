@@ -97,9 +97,10 @@ class PlayerHints {
     private var isLasting by mutableStateOf(false)
     private var count by mutableIntStateOf(0)
 
-    fun seek(forward: Boolean) {
+    /** @param seconds how far this one goes, the ones before it are added */
+    fun seek(forward: Boolean, seconds: Int) {
         val before = seek?.takeIf { it.forward == forward }?.seconds ?: 0
-        seek = Seek(forward, before + 10)
+        seek = Seek(forward, before + seconds)
     }
 
     /** @param isLasting shown until the next one or [clearNote] */
@@ -427,7 +428,7 @@ private fun rememberGestures(
             if (player == null) return
             if (forward) player.seekForward() else player.seekBack()
             haptic.play(Touch.Press)
-            hints.seek(forward)
+            hints.seek(forward, ((if (forward) player.seekForwardIncrement else player.seekBackIncrement) / 1_000).toInt())
         }
 
         override fun onChapter(forward: Boolean) {

@@ -101,8 +101,8 @@ class PlaybackService : MediaSessionService() {
             // Goes on with the screen off. Not WAKE_MODE_NETWORK: its lock wouldn't let the Wi-Fi sleep between portions
             // while the screen is on, and since Android 14 does nothing once it's off.
             .setWakeMode(C.WAKE_MODE_LOCAL)
-            .setSeekBackIncrementMs(SEEK_MS)
-            .setSeekForwardIncrementMs(SEEK_MS))
+            .setSeekBackIncrementMs(BACK_MS)
+            .setSeekForwardIncrementMs(FORWARD_MS))
         ahead = ShortsAhead(player, manager, control, loading, scope)
 
         queue = QueuePlayer(player, app.history::resumeMs, open = { item, positionMs -> playback.open(item, positionMs) })
@@ -325,7 +325,9 @@ class PlaybackService : MediaSessionService() {
     private fun app() = ProcessLifecycleOwner.get().lifecycle
 
     companion object {
-        private const val SEEK_MS = 10_000L
+        // Back it is to see or hear something once more, forward to pass over it.
+        private const val BACK_MS = 5_000L
+        private const val FORWARD_MS = 10_000L
 
         /** The notification channel of the player. */
         const val CHANNEL = "playback"
