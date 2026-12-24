@@ -19,7 +19,8 @@ import io.github.youtopia.R
  *
  * Android itself builds its player from the session and doesn't look at these buttons. Some phones, vivo's among them,
  * show them as the notification has them: in five places from the left, so that two buttons would crowd at one side.
- * All five are taken here: the outer ones are blank, and a video that isn't there leaves its button faded.
+ * All five are taken here: the first is blank, as is the last without a like, and a video that isn't there leaves its
+ * button faded.
  */
 @OptIn(UnstableApi::class)
 class PlayerNotificationProvider(private val context: Context, channel: String, channelName: Int) :
@@ -49,7 +50,9 @@ class PlayerNotificationProvider(private val context: Context, channel: String, 
         add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, otherwise = R.drawable.ic_notification_previous_off)
         add(Player.COMMAND_PLAY_PAUSE, otherwise = R.drawable.ic_notification_blank)
         add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, otherwise = R.drawable.ic_notification_next_off)
-        addIdle(R.drawable.ic_notification_blank)
+        val like = mediaButtons.find { it.sessionCommand == PlaybackCommands.LIKE }
+        if (like == null) addIdle(R.drawable.ic_notification_blank)
+        else builder.addAction(actionFactory.createCustomActionFromCustomCommandButton(mediaSession, like))
         // The collapsed notification has three places.
         return intArrayOf(1, 2, 3)
     }

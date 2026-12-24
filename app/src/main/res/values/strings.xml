@@ -102,6 +102,7 @@
     <string name="no_comments">No comments yet</string>
     <string name="likes">Likes: %1$s</string>
     <string name="like">Like</string>
+    <string name="remove_like">Remove like</string>
     <string name="share">Share</string>
     <string name="subscribe">Subscribe</string>
     <string name="subscribed">Subscribed</string>

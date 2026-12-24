@@ -42,6 +42,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -60,6 +63,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
     private lateinit var upNext: UpNext
+    private lateinit var like: PlayingLike
 
     private val pauseUnseen = PauseUnseen(this, app()) { session?.player?.pause() }
 
@@ -110,6 +114,12 @@ class PlaybackService : MediaSessionService() {
             .build()
         this.session = session
 
+        like = PlayingLike(
+            videoId = queue.around.map { it.current?.id },
+            marks = app.marks.marks,
+            hasAccount = app.accounts.state.map { it?.selected != null },
+            setLiked = app.marks::setLiked,
+        )
         val volume = Volume(player)
         playback = VideoPlayback(
             player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
@@ -117,7 +127,10 @@ class PlaybackService : MediaSessionService() {
             onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
             ahead = ahead,
             aheadSelector = aheadSelector,
-            onDetails = { id, details -> queue.suggest(id, details.related) },
+            onDetails = { id, details ->
+                queue.suggest(id, details.related)
+                like.onLoaded(id, details.isLiked)
+            },
             volume = volume,
             isOnline = app.isOnline,
             beforeGoingOn = ::untilMayGoOn,
@@ -136,6 +149,13 @@ class PlaybackService : MediaSessionService() {
                 pauseUnseen.onLeave = it.pauseOnLeave
                 pauseUnseen.onScreenOff = it.pauseOnScreenOff
             }
+        }
+        scope.launch {
+            like.isLiked.collect { isLiked -> session.setMediaButtonPreferences(listOfNotNull(isLiked?.let { likeButton(this@PlaybackService, it) })) }
+        }
+        // Another account has its own likes.
+        scope.launch {
+            app.accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().drop(1).collect { playback.loadDetails() }
         }
         pauseUnseen.start()
         // After it, for the player to be shown the way it's left: maybe paused.
@@ -237,8 +257,15 @@ class PlaybackService : MediaSessionService() {
 
     private inner class Callback : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            // Others get what any media app offers.
-            if (controller.packageName != packageName) return super.onConnect(session, controller)
+            // Others get what any media app offers. Those the user has trusted with it, the system among them, may like too.
+            if (controller.packageName != packageName) {
+                if (!controller.isTrusted) return super.onConnect(session, controller)
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(PlaybackCommands.LIKE).build(),
+                    )
+                    .build()
+            }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
@@ -246,6 +273,7 @@ class PlaybackService : MediaSessionService() {
                         .add(PlaybackCommands.SLEEP)
                         .add(PlaybackCommands.STAY)
                         .add(PlaybackCommands.QUEUE)
+                        .add(PlaybackCommands.LIKE)
                         .build(),
                 )
                 .build()
@@ -269,6 +297,7 @@ class PlaybackService : MediaSessionService() {
                 PlaybackCommands.RETRY.customAction -> playback.retry()
                 PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
                 PlaybackCommands.STAY.customAction -> upNext.stay()
+                PlaybackCommands.LIKE.customAction -> like.toggle()
                 PlaybackCommands.QUEUE.customAction -> PlaybackCommands.queueChange(args)?.let(queue::change) ?: queue.clearQueued()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }

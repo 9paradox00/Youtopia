@@ -100,6 +100,7 @@
     <string name="no_comments">Комментариев пока нет</string>
     <string name="likes">Нравится: %1$s</string>
     <string name="like">Нравится</string>
+    <string name="remove_like">Убрать лайк</string>
     <string name="share">Поделиться</string>
     <string name="subscribe">Подписаться</string>
     <string name="subscribed">Вы подписаны</string>

@@ -113,6 +113,9 @@ object PlaybackCommands {
     /** From a screen: see [queueArgs]. */
     val QUEUE = SessionCommand("io.github.youtopia.QUEUE", Bundle.EMPTY)
 
+    /** From the notification shade: like the video, or take that back. */
+    val LIKE = SessionCommand("io.github.youtopia.LIKE", Bundle.EMPTY)
+
     /** From the service: it was time to sleep, and playback has stopped. */
     val SLEPT = SessionCommand("io.github.youtopia.SLEPT", Bundle.EMPTY)
 

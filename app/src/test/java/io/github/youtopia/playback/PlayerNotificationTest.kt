@@ -51,16 +51,16 @@ class PlayerNotificationTest {
         ) = error("There are no custom buttons")
 
         override fun createCustomActionFromCustomCommandButton(mediaSession: MediaSession, customCommandButton: CommandButton) =
-            error("There are no custom buttons")
+            NotificationCompat.Action(IconCompat.createWithResource(ApplicationProvider.getApplicationContext(), customCommandButton.iconResId), customCommandButton.displayName, intent())
 
         override fun createMediaActionPendingIntent(mediaSession: MediaSession, command: Int) = intent()
     }
 
-    private fun notification(vararg commands: Int): Notification {
+    private fun notification(vararg commands: Int, isLiked: Boolean? = null): Notification {
         val session = MediaSession.Builder(context, FakePlayer(Player.Commands.Builder().addAll(*commands).build())).build()
         try {
             return PlayerNotificationProvider(context, PlaybackService.CHANNEL, R.string.playback)
-                .createNotification(session, ImmutableList.of(), Actions) {}.notification
+                .createNotification(session, ImmutableList.copyOf(listOfNotNull(isLiked?.let { likeButton(context, it) })), Actions) {}.notification
         } finally {
             session.release()
         }
@@ -96,5 +96,14 @@ class PlayerNotificationTest {
         val notification = notification(Player.COMMAND_PLAY_PAUSE)
         assertEquals(listOf(false, false, true, false, false), notification.actions.map { it.actionIntent != null })
         assertEquals(R.drawable.ic_notification_next_off, notification.icons()[3])
+    }
+
+    @Test
+    fun likeIsTheLastAndMovesNothing() {
+        fun shown(isLiked: Boolean) = notification(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, isLiked = isLiked)
+        assertEquals(listOf(false, false, true, true, true), shown(false).actions.map { it.actionIntent != null })
+        assertEquals(context.getString(R.string.like), shown(false).actions.last().title)
+        assertEquals(context.getString(R.string.remove_like), shown(true).actions.last().title)
+        assertArrayEquals(intArrayOf(1, 2, 3), shown(true).extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS))
     }
 }

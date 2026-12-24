@@ -195,7 +195,8 @@ class VideoPlayback(
         loadDetails()
     }
 
-    private fun loadDetails() {
+    /** Anew as well: another account has its own. */
+    fun loadDetails() {
         detailsJob?.cancel()
         hasDetails = false
         val id = videoId ?: return
