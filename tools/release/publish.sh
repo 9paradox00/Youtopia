@@ -56,6 +56,14 @@ PY
 # It's a draft until all the files are there.
 gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" "$work"/patches/*.patch --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
 
+# The licences are told of there as well.
+git clone -q --depth 1 "https://github.com/$repo" "$work/public"
+if ! cmp -s NOTICE "$work/public/NOTICE"; then
+    cp NOTICE "$work/public/NOTICE"
+    git -C "$work/public" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -qm "Update the notices" NOTICE
+    git -C "$work/public" push -q
+fi
+
 # As the app asks for them. GitHub takes a little while to show the new one as the latest.
 address="https://github.com/$repo/releases"
 for i in $(seq 12); do
