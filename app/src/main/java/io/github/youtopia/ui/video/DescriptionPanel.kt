@@ -40,6 +40,7 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
 import io.github.youtopia.ui.glass.smoothShape
+import java.util.Locale
 
 /**
  * What the video is about, over what's under the player: the video goes on above.
@@ -127,19 +128,13 @@ private fun Chapters(chapters: List<Chapter>) = Column(Modifier.fillMaxWidth(), 
 data class Figure(val value: String, val label: String?)
 
 /** How often it's been watched and when it came out: YouTube tells either in one line, with the words around the number. */
-fun figures(video: Video, details: VideoDetails): List<Figure> = listOfNotNull(
+fun figures(video: Video, details: VideoDetails, locale: Locale = Locale.getDefault()): List<Figure> = listOfNotNull(
     details.views?.let { text ->
-        VIEWS.matchEntire(text)?.let { (_, value, label) -> Figure(value, label) } ?: Figure(text, null)
+        Count.of(text.withoutMarks(), locale)?.let { Figure(it.value, it.words.ifEmpty { null }) } ?: Figure(text, null)
     },
-    details.published?.let { text ->
+    details.published?.withoutMarks()?.let { text ->
         val date = DATE.find(text) ?: return@let Figure(text, null)
-        val words = text.take(date.range.first).trim().removeSuffix(":")
-        Figure(date.value, video.age(details) ?: words.ifEmpty { null })
+        val words = (text.take(date.range.first).trim().removeSuffix(":") + text.drop(date.range.last + 1)).trim()
+        Figure(date.value, video.age(details, locale) ?: words.ifEmpty { null })
     },
 )
-
-private operator fun MatchResult.component1() = value
-private operator fun MatchResult.component2() = groupValues[1].trim()
-private operator fun MatchResult.component3() = groupValues[2]
-
-private val VIEWS = Regex("""(\d[\d.,\s\u00A0\u202F]*(?:[KMB]\b|тыс\.|млн|млрд)?)[\s\u00A0]+(\D+)""")

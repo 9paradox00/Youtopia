@@ -57,4 +57,40 @@ class VideoSubtitleTest {
         assertEquals("3 months ago", ago("Sept 5, 2026", today, Locale.ENGLISH))
         assertEquals(null, ago("Сегодня"))
     }
+
+    /** What YouTube has answered in each: on 15 July 2012, 10 November 2014 or in a month that's easy to take for another. */
+    @Test
+    fun `dates are understood in other languages`() {
+        val dates = listOf(
+            "es" to "Publicado el 15 jul 2012", "pt-BR" to "Publicado em 15 de jul. de 2012", "hi" to "15 जुल॰ 2012 को पब्लिश किया गया",
+            "id" to "Dipublikasikan tanggal 15 Jul 2012", "ar-EG" to "تاريخ النشر: 15\u200F/07\u200F/2012", "ja" to "公開日: 2012/07/15",
+            "de" to "Veröffentlicht am 15.07.2012", "fr" to "Publiée le 15 juil. 2012", "tr" to "15 Tem 2012 tarihinde yayınlandı",
+            "vi" to "Ngày xuất bản: 15 thg 7, 2012", "ko" to "게시 날짜: 2012. 7. 15.", "uk" to "Опубліковано 15 лип. 2012\u202Fр.",
+        )
+        for ((tag, date) in dates) {
+            val locale = Locale.forLanguageTag(tag)
+            // Two weeks after it, and not a day more or less.
+            assertEquals(tag, ago("Jul 1, 2012", LocalDate.of(2012, 7, 15), locale), ago(date, LocalDate.of(2012, 7, 29), locale))
+            assertEquals(tag, ago("Jul 14, 2012", LocalDate.of(2012, 7, 15), locale), ago(date, LocalDate.of(2012, 7, 16), locale))
+        }
+    }
+
+    @Test
+    fun `how often it was watched isn't taken for how long ago it was`() {
+        fun age(tag: String, subtitle: String, views: String) =
+            Video("id", "title", author = "A", subtitle = subtitle).age(VideoDetails(views = views), Locale.forLanguageTag(tag))
+        val answers = listOf(
+            Triple("es", "172\u00A0k vistas", "1.2\u00A0M de vistas") to "hace 7 meses", Triple("pt-BR", "110\u00A0mil visualizações", "1,5\u00A0bi de visualizações") to "há 9 horas",
+            Triple("hi", "1.1\u00A0लाख व्यू", "2.3\u00A0क॰ व्यू") to "9 घंटे पहले", Triple("id", "172\u00A0rb x ditonton", "6,1\u00A0M x ditonton") to "8 hari yang lalu",
+            Triple("ar-EG", "\u200E\u202B110 ألف مشاهدة\u202C\u200E", "23\u00A0مليون مشاهدة") to "\u200E\u202Bقبل 7 أشهر\u202C\u200E", Triple("ja", "11万回視聴", "61億回視聴") to "2 日前",
+            Triple("de", "172.072 Aufrufe", "23\u00A0Mio. Aufrufe") to "vor 7 Monaten", Triple("fr", "110\u00A0k vues", "23\u00A0M de vues") to "il y a 9 heures",
+            Triple("tr", "172\u00A0B görüntüleme", "23\u00A0Mn görüntüleme") to "7 ay önce", Triple("vi", "172\u00A0N lượt xem", "23\u00A0Tr lượt xem") to "3 tháng trước",
+            Triple("ko", "조회수 2.2만회", "조회수 61억회") to "7개월 전", Triple("uk", "172\u00A0тис. переглядів", "61 перегляд") to "2 дні тому",
+        )
+        for ((told, ago) in answers) {
+            val (tag, count, views) = told
+            assertEquals(tag, null, age(tag, "A • $count", views))
+            assertEquals(tag, ago, age(tag, "A • $count • $ago", views))
+        }
+    }
 }
