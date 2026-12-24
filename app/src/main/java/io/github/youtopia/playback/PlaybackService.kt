@@ -1,11 +1,13 @@
 package io.github.youtopia.playback
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -22,11 +24,14 @@ import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.TrackSelector
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.youtopia.R
@@ -54,7 +59,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var sleepTimer: SleepTimer
     private lateinit var upNext: UpNext
 
-    private val pauseUnseen = PauseUnseen(this, ProcessLifecycleOwner.get().lifecycle) { session?.player?.pause() }
+    private val pauseUnseen = PauseUnseen(this, app()) { session?.player?.pause() }
 
     override fun onCreate() {
         super.onCreate()
@@ -129,6 +134,8 @@ class PlaybackService : MediaSessionService() {
             }
         }
         pauseUnseen.start()
+        // After it, for the player to be shown the way it's left: maybe paused.
+        app().addObserver(sight)
         scope.launch {
             combine(playback.status, sleepTimer.sleep, queue.next, upNext.startsAtMs, queue.queued) { status, sleep, next, nextAt, queued ->
                 status.copy(sleep = sleep, next = next?.video, nextAtMs = nextAt, queued = queued)
@@ -156,10 +163,53 @@ class PlaybackService : MediaSessionService() {
             )
             deleteNotificationChannel(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
         }
-        setMediaNotificationProvider(PlayerNotificationProvider(this, CHANNEL, R.string.playback))
+        setMediaNotificationProvider(NotWhileSeen(PlayerNotificationProvider(this, CHANNEL, R.string.playback)))
+    }
+
+    /** Whatever is on the screen, in a small window too, has its controls there. */
+    private val isSeen get() = app().currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    private val sight = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP) triggerNotificationUpdate()
+    }
+
+    /**
+     * The player is in the notification shade and on the lock screen only while the app isn't seen: that's when Android
+     * needs it for the sound to go on.
+     *
+     * Since Android 17 the sound is also muted, with no error, unless the service has been started while the app was seen.
+     * That's remembered until it leaves the foreground, but not if it hasn't been there within 10 seconds of its
+     * beginning (setFgsRestrictionLocked in ActiveServices). So it goes there and back once, and is started after that.
+     */
+    override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> {
+        if (!isSeen) return super.onUpdateNotificationAsync(session, startInForegroundRequired)
+        // Told by whether it has ever been in the foreground.
+        if (startInForegroundRequired && !isPlaybackOngoing) super.onUpdateNotificationAsync(session, true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        if (startInForegroundRequired) startService(Intent(this, javaClass))
+        return Futures.immediateVoidFuture()
+    }
+
+    /** The picture comes later than the rest, and might bring the player back once the app is seen again. */
+    private inner class NotWhileSeen(private val provider: MediaNotification.Provider) : MediaNotification.Provider {
+        override fun createNotification(
+            mediaSession: MediaSession,
+            mediaButtonPreferences: ImmutableList<CommandButton>,
+            actionFactory: MediaNotification.ActionFactory,
+            onNotificationChangedCallback: MediaNotification.Provider.Callback,
+        ): MediaNotification = provider.createNotification(mediaSession, mediaButtonPreferences, actionFactory) {
+            if (!isSeen) onNotificationChangedCallback.onNotificationChanged(it)
+        }
+
+        override fun handleCustomCommand(session: MediaSession, action: String, extras: Bundle): Boolean =
+            provider.handleCustomCommand(session, action, extras)
+
+        override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo = provider.notificationChannelInfo
     }
 
     override fun onDestroy() {
+        app().removeObserver(sight)
         pauseUnseen.stop()
         tracker.stopped()
         scope.cancel()
@@ -229,6 +279,8 @@ class PlaybackService : MediaSessionService() {
         override fun setCache(cache: Cache?) = this
         override fun setDataSourceFactory(dataSourceFactory: DataSource.Factory?) = this
     }
+
+    private fun app() = ProcessLifecycleOwner.get().lifecycle
 
     companion object {
         private const val SEEK_MS = 10_000L
