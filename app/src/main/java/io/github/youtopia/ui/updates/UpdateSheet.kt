@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,8 +50,9 @@ fun BoxScope.UpdateSheet(visible: Boolean, state: UpdateState, viewModel: Update
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.update_to, update.versionName), style = MaterialTheme.typography.titleLarge)
-            if (update.notes.isNotBlank()) Text(
-                update.notes,
+            val notes = update.notesIn(LocalConfiguration.current.locales[0].language)
+            if (notes.isNotBlank()) Text(
+                notes,
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 style = MaterialTheme.typography.bodyLarge,
             )

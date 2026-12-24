@@ -10,7 +10,8 @@ import kotlinx.serialization.json.Json
 /**
  * A version of the app, as told in version.json, which tools/release/publish.sh puts beside the APK.
  *
- * @property notes what's new, for the user to read
+ * @property notes what's new, for the user to read, in every language there is: versions up to 1.0.1 only know this
+ * @property notesByLanguage the same in each, by its code like "en"
  * @property profileSizeBytes of the profile that tells Android what to compile while installing, 0 if there's none
  * @property patches what to download instead of the APK, for those who have one of the last versions
  */
@@ -20,12 +21,16 @@ data class AppUpdate(
     val versionName: String,
     val sizeBytes: Long,
     val notes: String = "",
+    val notesByLanguage: Map<String, String> = emptyMap(),
     val profileSizeBytes: Long = 0,
     val patches: List<Patch> = emptyList(),
 ) {
     /** @property from the versionCode of the APK it's applied to */
     @Serializable
     data class Patch(val from: Int, val sizeBytes: Long)
+
+    /** In English if there are none in the [language]. */
+    fun notesIn(language: String): String = notesByLanguage[language] ?: notesByLanguage["en"] ?: notes
 
     fun patchFrom(installed: Int): Patch? = patches.find { it.from == installed }
 

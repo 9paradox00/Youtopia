@@ -120,6 +120,9 @@ class UpdateRepositoryTest {
     fun versionIsReadAsPublished() {
         val text = """{"versionCode": 3, "versionName": "0.3.0", "sizeBytes": 10, "notes": "a\nb", "later": 1}"""
         assertEquals(next.copy(notes = "a\nb"), ReleaseSource.parse(text))
+        assertEquals("a\nb", ReleaseSource.parse(text).notesIn("ru"))
+        val inTwo = ReleaseSource.parse(text.replace("\"later\": 1", "\"notesByLanguage\": {\"ru\": \"а\", \"en\": \"b\"}"))
+        assertEquals(listOf("а", "b", "b"), listOf("ru", "en", "de").map(inTwo::notesIn))
     }
 
     @Test

@@ -1,16 +1,17 @@
 #!/bin/bash
 # Puts a new version out for the installed apps to update themselves to.
-#   tools/release/publish.sh 0.3.0 notes.txt
-# The notes are shown to the user. The version's number goes up by one in app/build.gradle.kts, which is committed.
+#   tools/release/publish.sh 0.3.0 notes-ru.txt notes-en.txt
+# The notes are shown to the user, in Russian or in English. The version's number goes up by one in app/build.gradle.kts, which is committed.
 # The APK goes to the public repository with nothing but releases, the code stays where it is.
 set -euo pipefail
 repo=9paradox00/Youtopia-releases
 name=${1:?version, like 0.3.0}
-notes=$(realpath "${2:?file with the notes}")
+notes_ru=$(realpath "${2:?file with the notes in Russian}")
+notes_en=$(realpath "${3:?file with the notes in English}")
 cd "$(dirname "$(readlink -f "$0")")/../.."
 
 [[ $name =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $name" >&2; exit 1; }
-[ -s "$notes" ] || { echo "No notes in $notes" >&2; exit 1; }
+for notes in "$notes_ru" "$notes_en"; do [ -s "$notes" ] || { echo "No notes in $notes" >&2; exit 1; }; done
 [ -z "$(git status --porcelain)" ] || { echo "Commit the changes first" >&2; exit 1; }
 if gh release view "v$name" --repo "$repo" >/dev/null 2>&1; then echo "$name is out already" >&2; exit 1; fi
 
@@ -43,18 +44,21 @@ for tag in $(gh release list --repo "$repo" --exclude-drafts --limit 6 --json ta
 done
 ls -l "$work/patches"
 
-python3 -I - "$work" "$code" "$name" "$notes" <<'PY'
+# On GitHub, and in versions up to 1.0.1, they are one below the other.
+{ cat "$notes_ru"; echo; cat "$notes_en"; } > "$work/notes.txt"
+python3 -I - "$work" "$code" "$name" "$notes_ru" "$notes_en" <<'PY'
 import json, os, re, sys
-work, code, name, notes = sys.argv[1:]
+work, code, name, ru, en = sys.argv[1:]
+text = lambda file: open(file, encoding="utf-8").read().strip()
 version = dict(versionCode=int(code), versionName=name, sizeBytes=os.path.getsize(f"{work}/Youtopia.apk"),
-               notes=open(notes, encoding="utf-8").read().strip(),
+               notes=text(f"{work}/notes.txt"), notesByLanguage=dict(ru=text(ru), en=text(en)),
                profileSizeBytes=os.path.getsize(f"{work}/Youtopia.dm"),
                patches=[dict([("from", int(re.search(r"\d+", file)[0])), ("sizeBytes", os.path.getsize(f"{work}/patches/{file}"))])
                         for file in sorted(os.listdir(f"{work}/patches"))])
 json.dump(version, open(f"{work}/version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
 # It's a draft until all the files are there.
-gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" "$work"/patches/*.patch --repo "$repo" --title "Youtopia $name" --notes-file "$notes" --latest
+gh release create "v$name" "$work/Youtopia.apk" "$work/Youtopia.dm" "$work/version.json" "$work"/patches/*.patch --repo "$repo" --title "Youtopia $name" --notes-file "$work/notes.txt" --latest
 
 # The licences are told of there as well.
 git clone -q --depth 1 "https://github.com/$repo" "$work/public"
