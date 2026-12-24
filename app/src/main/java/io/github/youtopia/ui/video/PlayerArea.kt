@@ -1,17 +1,26 @@
 package io.github.youtopia.ui.video
 
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,11 +34,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -525,30 +538,8 @@ private fun rememberGestures(
 
 @Composable
 private fun BoxScope.Hints(hints: PlayerHints) {
-    val seek = hints.seek
-    if (seek != null) {
-        Box(
-            Modifier.align(if (seek.forward) Alignment.CenterEnd else Alignment.CenterStart)
-                .fillMaxHeight().fillMaxWidth(0.38f)
-                .clip(if (seek.forward) RightBulge else LeftBulge)
-                .background(Color.White.copy(alpha = 0.18f)),
-            Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row {
-                    repeat(3) {
-                        Icon(
-                            Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            Modifier.size(20.dp).graphicsLayer { rotationZ = if (seek.forward) 0f else 180f },
-                            tint = Color.White,
-                        )
-                    }
-                }
-                Text(stringResource(R.string.seconds, seek.seconds), color = Color.White, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
+    SeekHint(hints.seek?.takeIf { !it.forward }, isForward = false, Modifier.align(Alignment.CenterStart))
+    SeekHint(hints.seek?.takeIf { it.forward }, isForward = true, Modifier.align(Alignment.CenterEnd))
     hints.note?.let {
         Text(
             it,
@@ -562,21 +553,58 @@ private fun BoxScope.Hints(hints: PlayerHints) {
     }
 }
 
-/** A side of the picture bulging towards the middle. */
-private val RightBulge = GenericShape { size, _ ->
-    moveTo(size.width, 0f)
-    lineTo(size.width * 0.25f, 0f)
-    quadraticTo(-size.width * 0.1f, size.height / 2, size.width * 0.25f, size.height)
-    lineTo(size.width, size.height)
-    close()
-}
-private val LeftBulge = GenericShape { size, _ ->
-    moveTo(0f, 0f)
-    lineTo(size.width * 0.75f, 0f)
-    quadraticTo(size.width * 1.1f, size.height / 2, size.width * 0.75f, size.height)
-    lineTo(0f, size.height)
-    close()
-}
+private fun shade(alpha: Float) = Color.Black.copy(alpha = alpha)
+
+/** How far it has gone: arrows light up one after another over a soft shade at the side, the number rolls on. */
+@Composable
+private fun SeekHint(seek: PlayerHints.Seek?, isForward: Boolean, modifier: Modifier) =
+    AnimatedVisibility(seek != null, modifier, enter = fadeIn(tween(120)), exit = fadeOut(tween(260))) {
+        // It's still there while it fades out.
+        val shown = remember { arrayOf(seek) }
+        if (seek != null) shown[0] = seek
+        val lit = remember { Animatable(0f) }
+        LaunchedEffect(seek) {
+            if (seek == null) return@LaunchedEffect
+            lit.snapTo(0f)
+            lit.animateTo(1f, tween(450, easing = LinearEasing))
+        }
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(0.4f).drawBehind {
+                val side = Offset(if (isForward) size.width else 0f, center.y)
+                // Dark enough behind the text for it to be read on snow, and without an edge.
+                drawRect(Brush.radialGradient(0f to shade(0.6f), 0.55f to shade(0.45f), 0.8f to shade(0.14f), 1f to shade(0f), center = side, radius = size.width))
+            }.padding(start = if (isForward) 24.dp else 0.dp, end = if (isForward) 0.dp else 24.dp),
+            Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            Alignment.CenterHorizontally,
+        ) {
+            Canvas(Modifier.size(38.dp, 14.dp)) {
+                val arrow = Size(6.dp.toPx(), size.height - 3.dp.toPx())
+                val step = (size.width - arrow.width - 3.dp.toPx()) / 2
+                repeat(3) { i ->
+                    val alpha = 0.3f + 0.7f * (lit.value * 3 - i).coerceIn(0f, 1f)
+                    val back = 1.5.dp.toPx() + i * step
+                    fun x(along: Float) = if (isForward) along else size.width - along
+                    val path = Path().apply {
+                        moveTo(x(back), center.y - arrow.height / 2)
+                        lineTo(x(back + arrow.width), center.y)
+                        lineTo(x(back), center.y + arrow.height / 2)
+                    }
+                    drawPath(path, Color.White.copy(alpha = alpha), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+            AnimatedContent(
+                shown[0]?.seconds ?: 0,
+                transitionSpec = {
+                    (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(180)))
+                        .togetherWith(slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(120)))
+                        .using(SizeTransform(clip = false))
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.seconds, it), style = MaterialTheme.typography.labelLarge.merge(OverPicture), maxLines = 1)
+            }
+        }
+    }
 
 /** How far the video is to be pulled for something to happen. */
 private val FarPull = 70.dp
