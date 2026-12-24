@@ -2,288 +2,322 @@
 
 # Youtopia
 
-Неофициальный клиент YouTube для Android-телефонов на основе ядра
-[SmartTube](https://github.com/yuliskov/SmartTube). Не связан с YouTube и Google.
+[По-русски](README.ru.md)
 
-Работает на Android 13 и новее.
+An unofficial YouTube client for Android phones, built on the core of
+[SmartTube](https://github.com/yuliskov/SmartTube). It's a separate app, not made or supported by SmartTube's author, and
+it isn't affiliated with YouTube or Google.
 
-## Языки
+Runs on Android 13 and newer (arm64). **[Download the APK](https://github.com/9paradox00/Youtopia-releases/releases/latest)**
 
-Русский, английский, испанский, португальский, французский, немецкий, украинский, турецкий, индонезийский, вьетнамский,
-японский, корейский, хинди и арабский. Приложение берёт язык телефона, а если его нет в списке, показывает английский.
-Другой язык можно выбрать на экране «Аккаунт и настройки» → «Оформление» → «Язык»: на нём отвечает и YouTube.
+<p>
+<img src="docs/screens/home.jpg" width="24%" alt="Home">
+<img src="docs/screens/video.jpg" width="24%" alt="A video with its description, comments and similar videos">
+<img src="docs/screens/shorts.jpg" width="24%" alt="Shorts">
+<img src="docs/screens/languages.jpg" width="24%" alt="Choosing the language, with a video in the mini player">
+</p>
+<img src="docs/screens/fullscreen.jpg" width="97%" alt="Full screen">
 
-Чтобы добавить язык, переведите `app/src/main/res/values/strings.xml` в `values-<код>` и впишите код в
-`app/src/main/res/xml/locales_config.xml`.
+<sub>The videos in the pictures belong to their authors.</sub>
 
-## Жесты
+- No ads, and marked parts of videos are skipped with SponsorBlock
+- Signing in to an account: subscriptions, likes, playlists, history. Most things work without one too
+- Playing in a small window over other apps, or only the sound in the background
+- Shorts, live streams with their chat, subtitles, dubs, chapters, comments
+- Videos and sound downloaded for watching offline
+- A sleep timer, speed, quality up to 4K and HDR where the video and the phone have them
+- 14 languages, and the app updates itself
 
-Как в приложении YouTube. В самом приложении они описаны в «Аккаунт и настройки» → «Жесты».
+Found a mistake or miss something? [Open an issue](https://github.com/9paradox00/Youtopia/issues), and please don't ask
+SmartTube's support about this app.
 
-- два касания слева или справа: назад на 5 секунд или вперёд на 10, каждое следующее касание добавляет ещё столько же;
-- два касания двумя пальцами: предыдущая или следующая глава;
-- долгое нажатие: скорость 2×, пока палец на экране;
-- свайп вверх: на весь экран, а в полноэкранном режиме — похожие видео;
-- свайп вниз: выйти из полноэкранного режима, а на экране видео — свернуть его в мини-плеер;
-- два пальца в полноэкранном режиме: приблизить картинку или заполнить ею экран;
-- полоса перемотки: над пальцем виден кадр, а если повести палец вверх, под полосой откроется ряд кадров. Его можно
-  листать; касание выше ряда включает видео с выбранного места, крестик и «Назад» возвращают обратно.
+## Languages
 
-В полноэкранном режиме слева вверху видны название видео и автор, а слева внизу, над полосой перемотки, — кнопка лайка.
+English, Russian, Spanish, Portuguese, French, German, Ukrainian, Turkish, Indonesian, Vietnamese, Japanese, Korean, Hindi
+and Arabic. The app takes the phone's language, or English if that one isn't in the list. Another one can be chosen in
+“Account and settings” → “Appearance” → “Language”, and YouTube answers in it as well.
 
-Мини-плеер: касание разворачивает его, два касания или два пальца меняют размер. Его можно поставить в любое место,
-спрятать за левый или правый край и закрыть свайпом вниз.
+To add a language, translate `app/src/main/res/values/strings.xml` into `values-<code>` and add the code to
+`app/src/main/res/xml/locales_config.xml`. Corrections by native speakers are very welcome.
 
-В окне поверх других приложений касание вместе с кнопкой паузы показывает полоску: сколько уже просмотрено (Android 14
-и новее).
+## Gestures
 
-Вне приложения видео по умолчанию продолжает играть: в маленьком окне или только звуком, с кнопками в шторке и на
-экране блокировки. «Пауза при сворачивании» (в настройках плеера и на экране «Аккаунт и настройки») останавливает его при выходе
-из приложения, маленькое окно при этом продолжает играть. «Пауза при выключении экрана» там же, сначала включённая,
-останавливает его, когда экран гаснет.
+They are as in the YouTube app. The app itself describes them in “Account and settings” → “Gestures”.
 
-Пока видео видно, хотя бы в маленьком окне, в шторке ничего нет: плеер появляется там и на экране блокировки, только
-когда приложение не на экране. Там же можно поставить лайк, если выполнен вход в аккаунт.
+- two taps on the left or right: 5 seconds back or 10 forward, and each further tap adds as much again;
+- two taps with two fingers: the previous or next chapter;
+- a long press: speed 2× for as long as the finger is down;
+- a swipe up: full screen, and in full screen, similar videos;
+- a swipe down: out of full screen, and on the video's screen, into the mini player;
+- two fingers in full screen: zoom in, or fill the screen with the picture;
+- the seek bar: the frame is shown above the finger, and moving the finger up opens a row of frames under the bar. The row
+  can be scrolled; a tap above it plays from the chosen place, the cross or Back returns to where you were.
 
-Когда пропадает сеть, видео доигрывает то, что уже загружено, а потом ждёт и продолжается само, как только она вернётся.
-Так же сами загружаются ленты и описание видео, которые не открылись без сети.
+In full screen the video's title and author are at the top left, and the like button is at the bottom left, above the seek
+bar.
 
-На некоторых телефонах, например vivo, показ на экране блокировки сначала выключен для каждого приложения. Строка «Плеер
-на экране блокировки» на экране «Аккаунт и настройки» открывает системный экран, где он включается: на vivo это галочка
-«Уведомления на экране блокировки». Если приложению запрещены уведомления, строка говорит об этом.
+The mini player: a tap opens it, two taps or two fingers change its size. It can be put anywhere, hidden behind the left or
+right edge, and closed with a swipe down.
 
-Видео поворачивается вместе с телефоном: набок оно открывается на весь экран, прямо возвращается обратно. Если
-автоповорот в системе выключен, экран сам не поворачивается: Android предлагает это своей кнопкой.
+In the window over other apps, a tap shows a bar with how much has been watched, along with the pause button (Android 14 and
+newer).
+
+Outside the app a video goes on playing by default: in the small window or as sound only, with buttons in the notification
+shade and on the lock screen. “Pause when leaving” (in the player's settings and in “Account and settings”) stops it when you
+leave the app, though the small window goes on playing. “Pause when the screen goes off”, in the same places and on at first,
+stops it when the screen goes dark.
+
+While the video can be seen, even in the small window, there's nothing in the shade: the player appears there and on the lock
+screen only when the app isn't on the screen. The video can be liked from there too if you're signed in.
+
+When the network is lost, the video plays what has been loaded, then waits and goes on by itself as soon as the network is
+back. Feeds and descriptions that failed to open without a network load by themselves in the same way.
+
+On some phones, such as vivo, showing things on the lock screen is off for every app at first. “Player on the lock screen” in
+“Account and settings” opens the system screen where it's turned on. If the app isn't allowed notifications, that row says so.
+
+The video turns with the phone: sideways it opens in full screen, upright it goes back. If auto-rotate is off in the system,
+the screen doesn't turn by itself: Android offers it with its own button.
 
 ## Shorts
 
-У Shorts своя вкладка: сетка обложек, из которой ролик открывается на весь экран и повторяется, пока его не закроют или
-не смахнут. Сначала идут новые Shorts из подписок, потом общие, одинаковые для всех: ядро запрашивает их без аккаунта.
+Shorts have a tab of their own: a grid of covers, from which a video opens in full screen and repeats until it's closed or
+swiped away. New Shorts from subscriptions come first, then general ones, the same for everybody: the core asks for them
+without the account.
 
-- Свайп вверх или вниз включает соседний ролик, свайп влево открывает канал автора. «Назад» с канала возвращает к ролику.
-- Касание ставит на паузу, двойное ставит лайк, и каждое следующее добавляет сердечко.
-- Удержание у края ускоряет вдвое, удержание посередине открывает меню: скорость, «Листать само», «Только видео»,
-  сохранение, скачивание.
-- Комментарии открываются под роликом, он уменьшается и играет дальше.
+- A swipe up or down plays the next or previous one, a swipe left opens the author's channel. Back returns to the video.
+- A tap pauses, two taps like, and each further tap adds a heart.
+- Holding near the edge plays at double speed, holding in the middle opens a menu: speed, “Scroll by itself”, “Only the
+  picture”, saving, downloading.
+- Comments open below the video, which gets smaller and goes on playing.
 
-Следующие два ролика готовятся заранее (`ShortsAhead`): для первого загружено начало, для второго найдены потоки. Это
-начинается, когда у открытого ролика загружено достаточно. Сам он загружается порциями, а то, что уже показано,
-хранится в кэше (до 100 МБ): повторы и возврат назад не тратят трафик.
+The next two are prepared ahead (`ShortsAhead`): the beginning of the first is loaded, and the streams of the second are
+found. This starts once enough of the open one has been loaded. That one is loaded piece by piece, and what has been shown is
+kept in a cache (up to 100 MB), so repeating and going back don't use data.
 
-## Тактильная отдача
+## Touch feedback
 
-Нажатия и жесты отзываются короткой вибрацией, и по ней понятно, что произошло:
+Presses and gestures answer with a short vibration that tells what has happened:
 
-- лёгкий тик: обычная кнопка, вкладка, выбор из списка, перемотка двумя касаниями;
-- плотный щелчок: главные кнопки плеера, а ещё лайк, подписка и начало загрузки;
-- едва заметный: переключатели, включение чуть сильнее выключения;
-- тяжёлый: удержание (меню видео, скорость 2×);
-- двойной: действие не удалось, например нужен аккаунт;
-- тик во время жеста: потянули достаточно, чтобы сработало; под пальцем начало главы, край видео или следующий кадр.
+- a light tick: an ordinary button, a tab, a choice from a list, seeking with two taps;
+- a firm click: the player's main buttons, as well as liking, subscribing and starting a download;
+- barely felt: switches, a little stronger for on than for off;
+- heavy: holding (a video's menu, speed 2×);
+- double: something didn't work, for example an account is needed;
+- a tick during a gesture: it has been pulled far enough, or the finger is at the start of a chapter, the edge of the video
+  or the next frame.
 
-Прокрутка не вибрирует. Силу и сам характер отклика задаёт телефон, поэтому он такой же, как в других приложениях. Отключается на экране «Аккаунт и настройки» → «Оформление» или в настройках телефона. На телефонах, мотор которых умеет только жужжать, остаются лишь удержание и отказ. Правила взяты из [рекомендаций Android](https://developer.android.com/develop/ui/views/haptics/haptics-principles) и [Apple](https://developer.apple.com/design/human-interface-guidelines/playing-haptics).
+Scrolling doesn't vibrate. How strong it is and how it feels is up to the phone, so it's the same as in other apps. It can be
+turned off in “Account and settings” → “Appearance” or in the phone's settings. On phones whose motor can only buzz, only
+holding and failure are left. The rules follow the recommendations of
+[Android](https://developer.android.com/develop/ui/views/haptics/haptics-principles) and
+[Apple](https://developer.apple.com/design/human-interface-guidelines/playing-haptics).
 
-## Субтитры
+## Subtitles
 
-Кнопка в правом верхнем углу плеера включает субтитры, а язык выбирается в настройках воспроизведения. Есть авторские,
-автоматические и перевод. Сначала приложение ищет субтитры на языке телефона, а если их нет, показывает на языке видео;
-выбранный язык запоминается. Вместе с видео скачиваются и его субтитры. Перевод YouTube отдаёт не всегда: тогда
-приложение показывает субтитры на языке видео и полчаса не просит перевод снова.
+The button at the top right of the player turns subtitles on, and their language is chosen in the playback settings. There are
+the author's, automatic ones and translations. The app first looks for subtitles in the phone's language, and if there are
+none, shows those in the video's language; the chosen language is remembered. A video's subtitles are downloaded with it.
+YouTube doesn't always give a translation: then the app shows subtitles in the video's language and doesn't ask for a
+translation again for half an hour.
 
-## Озвучка
+## Audio tracks
 
-Если у видео есть дубляж, в настройках воспроизведения появляется строка «Озвучка». По умолчанию звучит оригинал. Выбранный
-язык запоминается: другие видео с такой озвучкой будут звучать на нём, остальные в оригинале. Видео скачивается с той же
-озвучкой.
+If a video is dubbed, “Audio track” appears in the playback settings. The original plays by default. The chosen language is
+remembered: other videos that have it will play in it, the rest in the original. A video is downloaded with the same track.
 
-## Чат прямого эфира
+## Live chat
 
-Под эфиром есть карточка с последними сообщениями, по нажатию открывается весь чат. В полноэкранном режиме он встаёт сбоку от видео: кнопка с облачком вверху плеера. Чат только для чтения: отправлять сообщения и показывать собственные эмодзи каналов ядро не умеет.
+Below a live stream there's a card with the last messages, and a tap opens the whole chat. In full screen it stands beside
+the video: the button with a cloud at the top of the player. The chat is only for reading: the core can't send messages or
+show channels' own emoji.
 
-## Следующее видео
+## The next video
 
-Когда видео закончилось, на плеере появляется карточка следующего: касание включает его, кнопка рядом повторяет только что просмотренное. Через 5 секунд следующее начнётся само. Отсчёт отменяет крестик или касание в стороне от карточки, а ещё он не мешает читать комментарии и не идёт, пока открыты настройки. Совсем отключить автовоспроизведение можно в настройках видео (шестерёнка). Если приложения не видно на экране, следующее видео начинается сразу. Плейлисты идут подряд в любом случае.
+When a video ends, a card with the next one appears on the player: a tap plays it, and the button beside it repeats the one
+just watched. In 5 seconds the next one starts by itself. The cross or a tap beside the card stops the countdown; it also
+doesn't get in the way of reading comments, and doesn't run while the settings are open. Autoplay can be turned off
+altogether in the video's settings (the gear). If the app can't be seen, the next video starts at once. Playlists play one
+video after another in any case.
 
-## Пропуск вставок
+## Skipping parts
 
-Части видео, которые отметили пользователи [SponsorBlock](https://sponsor.ajay.app), пропускаются сами, а на полосе
-перемотки видны зелёным. Что пропускать, выбирается в «Пропуск вставок»: в настройках плеера или на экране «Аккаунт и настройки».
-Сначала включена только реклама от спонсора, остальное (самореклама, просьбы подписаться, заставки, титры, анонсы,
-фрагменты без музыки, отступления) можно включить по отдельности. Скачанное видео хранит все отметки, поэтому выбор
-действует и на него. Пропуск можно отменить кнопкой «Вернуть».
+Parts of a video marked by the users of [SponsorBlock](https://sponsor.ajay.app) are skipped, and are green on the seek bar.
+What to skip is chosen in “Skipping parts”: in the player's settings or in “Account and settings”. At first only sponsors'
+ads are on; the rest (self-promotion, requests to subscribe, intros, credits, previews, parts without music, tangents) can be
+turned on one by one. A downloaded video keeps all the marks, so the choice applies to it too. “Undo” takes a skip back.
 
-## Таймер сна
+## Sleep timer
 
-В настройках видео (шестерёнка) можно выбрать, когда оно остановится само: через 10–90 минут или в конце видео. Последние 10 секунд перед остановкой звук плавно затихает, а сообщение после неё предлагает ещё 15 минут. Таймер работает и с выключенным экраном.
+The video's settings (the gear) let you choose when it stops by itself: in 10–90 minutes or at the end of the video. The sound
+fades over the last 10 seconds, and the message after that offers 15 minutes more. The timer works with the screen off too.
 
-## История
+## History
 
-Видео длиннее шести минут продолжается с того места, где вы остановились: приложение помнит последние 500 видео, для
-каждого аккаунта отдельно. С аккаунтом о просмотренном узнаёт и YouTube, поэтому рекомендации становятся точнее, а
-начатое на другом устройстве можно досмотреть здесь. Последние просмотренные видео стоят рядом в «Подписках», касание
-слова «История» открывает её всю. Выключить историю можно на экране «Аккаунт и настройки», тогда не будет и ряда.
+A video longer than six minutes goes on from where you stopped: the app remembers the last 500, separately for each account.
+With an account YouTube is told what has been watched too, so its recommendations get better, and what was started on another
+device can be finished here. The last watched videos stand in a row in “Subscriptions”, and a tap on “History” opens all of
+it. History can be turned off in “Account and settings”, and then there's no row either.
 
-## Без аккаунта
+## Without an account
 
-Работает всё, кроме подписок, лайков и плейлистов. Рекомендаций гостям YouTube не даёт, поэтому главную приложение
-собирает само: сначала видео, похожие на просмотренные на этом телефоне, потом популярная музыка, игры и спорт.
+Everything works except subscriptions, likes and playlists. YouTube gives no recommendations to guests, so the app puts the
+home screen together itself: first videos similar to those watched on this phone, then popular music, games and sports.
 
-## Подписки
+## Subscriptions
 
-Над видео из подписок стоит ряд каналов: сначала те, где есть новые видео (они обведены), потом те, что открывались
-последними. Касание канала оставляет в ленте только его видео, «Все подписки» или «Назад» возвращают остальные, а
-«Перейти на канал» открывает его страницу. Под каналами стоит ряд с историей просмотров.
+Above the videos from subscriptions there's a row of channels: first those with new videos (they are circled), then those
+opened last. A tap on a channel leaves only its videos in the feed, “All subscriptions” or Back returns the rest, and “Go to
+channel” opens its page. Below the channels is a row with the watch history.
 
-## Страница канала
+## A channel's page
 
-Видео канала можно показать в другом порядке: новые, популярные или старые. Лупа вверху ищет только среди его видео.
+A channel's videos can be shown in another order: new, popular or old. The magnifying glass at the top searches only among
+its videos.
 
-## Плейлисты
+## Playlists
 
-Плейлисты аккаунта и «Смотреть позже» открываются с экрана «Аккаунт и настройки». Видео из плейлиста играют подряд, в том числе с
-выключенным экраном, а под плеером видно, какое из них идёт и какое следующее. После последнего воспроизведение
-останавливается.
+The account's playlists and “Watch later” open from “Account and settings”. Videos from a playlist play one after another,
+with the screen off as well, and below the player you can see which one is on and which is next. Playback stops after the last
+one.
 
-Видео добавляется в плейлист из меню по долгому нажатию или кнопкой «Сохранить» под плеером. Там же создаётся новый
-плейлист.
+A video is added to a playlist from the menu on a long press or with “Save” below the player. A new playlist is made there
+too.
 
-## Сетка главной
+## The home grid
 
-На экране «Аккаунт и настройки» выбирается размер карточек на главной: крупно, по 2 или по 3 в ряд. На широких экранах в ряд
-помещается больше.
+“Account and settings” has the size of the cards on the home screen: large, 2 or 3 in a row. Wide screens fit more.
 
-## Меню видео
+## A video's menu
 
-Долгое нажатие на видео в любом списке открывает меню: «Смотреть позже», «Сохранить в плейлист», «Скачать»,
-«Перейти на канал», «Поделиться», а в своём плейлисте ещё и «Убрать из этого плейлиста».
+A long press on a video in any list opens a menu: “Watch later”, “Save to a playlist”, “Download”, “Go to channel”, “Share”,
+and in your own playlist “Remove from this playlist” as well.
 
-На главной и в Shorts с аккаунтом там есть «Не интересует»: видео сразу исчезает, а YouTube начинает советовать меньше
-похожих. Несколько секунд его можно вернуть, потом YouTube отменить это уже не даёт.
+With an account, home and Shorts also have “Not interested”: the video disappears at once, and YouTube starts recommending
+fewer like it. For a few seconds it can be brought back; after that YouTube doesn't let it be undone.
 
-## Ссылки на YouTube
+## Links to YouTube
 
-Ссылки из мессенджеров и браузера могут открываться в приложении: видео (и с указанного в ссылке времени), Shorts,
-плейлисты и каналы. Android отдаёт чужие ссылки только с разрешения пользователя, поэтому один раз это нужно включить:
-«Аккаунт и настройки» → «Открывать ссылки на YouTube», там же описаны шаги. Без этого работает «Поделиться»: выберите Youtopia
-в списке приложений.
+Links from messengers and the browser can open in the app: videos (from the time in the link too), Shorts, playlists and
+channels. Android only gives other sites' links to an app with the user's permission, so it has to be turned on once:
+“Account and settings” → “Open links to YouTube”, which describes the steps. Without that, “Share” works: choose Youtopia in
+the list of apps.
 
-## Поиск
+## Search
 
-Пустая строка поиска показывает недавние запросы, свои у каждого аккаунта. Они хранятся на телефоне: крестик убирает один,
-«Очистить» — все. На историю поиска в самом YouTube это не влияет.
+An empty search field shows recent searches, separate for each account. They are kept on the phone: a cross removes one,
+“Clear” removes all. This doesn't affect the search history in YouTube itself.
 
-## Загрузки
+## Downloads
 
-«Скачать» под видео или в его меню предлагает видео (MP4) в выбранном качестве или только звук (M4A). Скачанное лежит в
-разделе «Загрузки», видео и аудио отдельно, и играет в том же плеере без интернета, вместе с описанием и фрагментами
-SponsorBlock. Прерванная загрузка продолжается с того же места. Идущие трансляции скачать нельзя. Перед
-удалением скачанного приложение переспрашивает.
+“Download” below a video or in its menu offers the video (MP4) in a chosen quality or only the sound (M4A). What has been
+downloaded is in “Downloads”, video and audio apart, and plays in the same player without the internet, together with the
+description and SponsorBlock's parts. An interrupted download goes on from the same place. Streams that are live can't be
+downloaded. The app asks before deleting a download.
 
-Файлы хранятся внутри приложения: другим программам они не видны и удаляются вместе с ним. «Сохранить файлом» в меню
-загрузки делает обычный файл в папке `Movies/Youtopia` или `Music/Youtopia` телефона. Картинка и звук при этом не
-перекодируются, поэтому качество не теряется. MP3 у YouTube нет, а перекодирование в него только ухудшило бы звук.
+The files are kept inside the app: other programs can't see them, and they are deleted together with it. “Save as a file” in a
+download's menu makes an ordinary file in the phone's `Movies/Youtopia` or `Music/Youtopia` folder. The picture and sound
+aren't converted, so no quality is lost. YouTube has no MP3, and converting to it would only make the sound worse.
 
-## Сборка
+## Building
 
-Нужны JDK 17 или новее и Android SDK с платформами 37 и 37.1.
+You need JDK 17 or newer and the Android SDK with platforms 37 and 37.1.
 
 ```bash
-git clone --recurse-submodules <адрес репозитория>
+git clone --recurse-submodules https://github.com/9paradox00/Youtopia.git
 ```
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`.
+The APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Отладочная сборка прокручивается заметно медленнее: Android не компилирует её заранее. Для повседневного использования
-есть оптимизированная, см. «APK для телефона» ниже. Ядро опирается на рефлексию,
-поэтому после его обновления проверьте и её: что R8 должен сохранить, записано в `app/src/main/keepRules/core.keep`.
+A debug build scrolls much more slowly: Android doesn't compile it ahead of time. For everyday use there's an optimized one,
+see “An APK for the phone” below. The core relies on reflection, so check that one too after updating it: what R8 has to keep
+is written in `app/src/main/keepRules/core.keep`.
 
-Проверки на настоящем YouTube: лента, поиск, вход (по умолчанию они пропускаются):
+Checks against the real YouTube: feed, search, sign-in (skipped by default):
 
 ```bash
 ./gradlew :app:testDebugUnitTest -PliveTests
 ```
 
-### APK для телефона
+### An APK for the phone
 
 ```bash
 tools/release/release.sh Youtopia.apk
 ```
 
-Скрипт собирает оптимизированный APK для arm64 и подписывает его, а рядом кладёт `Youtopia.dm`: профиль, по которому
-Android при установке заранее компилирует то, что приложение выполняет чаще всего. Ещё ему нужны Python 3 и `llvm-strip`. Ключ лежит не
-в репозитории, а в папке `Youtopia-key` рядом с проектом (другую можно указать в переменной `YOUTOPIA_KEY`):
-`release.p12` и пароль в `password.txt`. Без этой папки выпустить обновление нельзя: Android поставит его только поверх
-приложения с тем же ключом. Храните её копию.
+The script builds an optimized APK for arm64 and signs it, and puts `Youtopia.dm` beside it: a profile by which Android
+compiles what the app does most often while installing it. It also needs Python 3 and `llvm-strip`. The key isn't in the
+repository but in a `Youtopia-key` folder beside the project (another one can be given in the `YOUTOPIA_KEY` variable):
+`release.p12` and its password in `password.txt`. An update can't be released without the key the app was first signed with:
+Android only installs it over an app with the same one.
 
-### Выпуск новой версии
+### Releasing a new version
 
 ```bash
 tools/release/publish.sh 0.3.0 notes-ru.txt notes-en.txt
 ```
 
-К выпуску скрипт прикладывает патчи: разницу с шестью последними версиями (`tools/release/MakePatch.java`). Приложение
-скачивает её вместо целого APK, обычно около 1 МБ вместо 20, и собирает новую версию из установленной. Результат оно
-сверяет с контрольной суммой, а если патч не подошёл, скачивает APK целиком.
+The script adds patches to a release: the difference from the last six versions (`tools/release/MakePatch.java`). The app
+downloads one instead of the whole APK, usually 1–2 MB instead of 20, and puts the new version together from the installed one.
+It checks the result against a checksum, and downloads the whole APK if the patch doesn't fit.
 
-В `notes-ru.txt` и `notes-en.txt` коротко пишется, что нового: приложение на русском показывает первый текст, на любом
-другом языке второй. Скрипт сначала прогоняет
-тесты и Lint, и если что-то не так, ничего не выпускает. Затем он поднимает номер версии, собирает APK,
-делает коммит и выкладывает APK вместе с профилем и `version.json` в открытый репозиторий
-[Youtopia-releases](https://github.com/9paradox00/Youtopia-releases). Кода там нет. Нужен `gh`, вошедший в аккаунт.
+`notes-ru.txt` and `notes-en.txt` briefly tell what's new: the app shows the first in Russian and the second in any other
+language. The script runs the tests and Lint first, and releases nothing if something is wrong. Then it raises the version,
+builds the APK, commits, and puts the APK with its profile and `version.json` in the public
+[Youtopia-releases](https://github.com/9paradox00/Youtopia-releases) repository. It needs `gh`, signed in.
 
-Приложение само проверяет, нет ли новой версии: при открытии, но не чаще раза в шесть часов, и по нажатию на номер версии
-на экране «Аккаунт и настройки». Скачивается и ставится она только по кнопке «Обновить», вход, загрузки и настройки остаются.
-В первый раз Android попросит разрешить приложению установку. Отладочная сборка сама не проверяет: она подписана другим
-ключом, и выпуск поверх неё не встанет. Приложение можно свернуть: загрузка идёт дальше
-с уведомлением, а если Android хочет спросить об установке, об этом скажет ещё одно.
+The app checks for a new version itself: when opened, but at most once in six hours, and on a tap on the version in “Account
+and settings”. It's downloaded and installed only with the “Update” button; the sign-in, downloads and settings stay. The
+first time, Android asks to let the app install. A debug build doesn't check by itself: it's signed with another key, and a
+release can't be installed over it. The app can be left meanwhile: the download goes on with a notification, and another one
+tells if Android wants to ask about installing.
 
-### Профили
+### Profiles
 
-Чтобы приложение было быстрым с первого запуска, в APK есть профили: что Android компилирует заранее
-(`baseline-prof.txt`) и в каком порядке код лежит в APK, чтобы запуск читал его подряд (`startup-prof.txt`). Они
-записаны в `app/src/release/generated/baselineProfiles/`: модуль `baselineprofile` проходит на устройстве или эмуляторе
-главные пути (запуск, лента, видео, Shorts, поиск, аккаунт) и записывает, какой код выполнялся. Без Google Play профиль
-доходит до Android двумя путями: вместе с обновлением (файл `.dm`, как у Google Play) или на первом запуске через
-`profileinstaller`, и тогда компилируется, когда телефон стоит на зарядке без дела.
+For the app to be fast from its first start, the APK has profiles: what Android compiles ahead of time (`baseline-prof.txt`)
+and in what order the code lies in the APK, so that a start reads it in one go (`startup-prof.txt`). They are recorded in
+`app/src/release/generated/baselineProfiles/`: the `baselineprofile` module goes through the main paths on a device or an
+emulator (start, feed, video, Shorts, search, account) and records what code has run. Without Google Play a profile reaches
+Android in two ways: with an update (a `.dm` file, as Google Play does it) or at the first start through `profileinstaller`,
+and then it's compiled when the phone is idle and charging.
 
-Записывать их заново стоит после больших изменений или обновления ядра (около 40 минут на эмуляторе):
+They are worth recording again after big changes or an update of the core (about 40 minutes on an emulator):
 
 ```bash
 ./gradlew :app:generateBaselineProfile
 ```
 
-Сравнить запуск без профиля и с ним:
+To compare starting without a profile and with one:
 
 ```bash
 ./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest
 ```
 
-## Обновление ядра
+## Updating the core
 
-Код работы с YouTube находится в подмодулях `MediaServiceCore` и `SharedModules`. Их не правим,
-а обновляем вместе, когда YouTube что-то меняет:
+The code that works with YouTube is in the `MediaServiceCore` and `SharedModules` submodules. We don't change them, and update
+them together when YouTube changes something:
 
 ```bash
 git submodule update --remote
 ```
 
-Собственные сборочные файлы ядра написаны под старые инструменты, поэтому модули ядра собираются
-нашими файлами из папки `core-build/`, а исходники берутся из подмодулей без изменений. Версии
-библиотек ядра читаются из его `constants.gradle` и обновляются вместе с ним. Если обновление
-меняет список модулей или зависимостей ядра, сборка останавливается и называет изменённые файлы:
-что делать дальше, описано в [core-build/README.md](core-build/README.md).
+The core's own build files are written for old tools, so its modules are built with ours from `core-build/`, while the sources
+are taken from the submodules unchanged. The versions of the core's libraries are read from its `constants.gradle` and are
+updated with it. If an update changes the core's list of modules or dependencies, the build stops and names the changed files:
+what to do next is described in [core-build/README.md](core-build/README.md).
 
-## Благодарности и лицензии
+## Thanks and licenses
 
-Код Youtopia распространяется по лицензии [GNU GPL версии 3](LICENSE), © 2026 paradox. Его можно использовать, менять
-и передавать другим, но изменённые версии тоже должны выходить с открытым кодом под этой лицензией. Гарантий нет.
+Youtopia's code is under the [GNU GPL version 3](LICENSE), © 2026 paradox. You may use it, change it and pass it on, but
+changed versions have to be open source under the same license. There is no warranty.
 
-К лицензии добавлено разрешение: код Youtopia можно соединять с библиотекой J2V8, которая есть в ядре, и распространять
-то, что получилось. Без него этому мешала бы её лицензия, EPL 1.0. Действует английский текст:
+There is a permission on top of the license to combine Youtopia's code with J2V8, a library in the core, and to distribute the
+result. Without it J2V8's own license, EPL 1.0, would stand in the way:
 
 > Additional permission under GNU GPL version 3 section 7
 >
@@ -292,11 +326,11 @@ git submodule update --remote
 > you additional permission to convey the resulting work. Corresponding Source for a non-source form of such a
 > combination shall include the source code for the parts of J2V8 used as well as that of the covered work.
 
-У ядра и библиотек свои лицензии:
+The core and the libraries have licenses of their own:
 
-- [MediaServiceCore](https://github.com/yuliskov/MediaServiceCore) и
-  [SharedModules](https://github.com/yuliskov/SharedModules), MIT, © yuliskov: работа с YouTube.
-- [SmartTube](https://github.com/yuliskov/SmartTube), MIT, © yuliskov: образец использования ядра.
-- [Haze](https://github.com/chrisbanes/haze), Apache 2.0, © Chris Banes: стекло в интерфейсе.
+- [MediaServiceCore](https://github.com/yuliskov/MediaServiceCore) and
+  [SharedModules](https://github.com/yuliskov/SharedModules), MIT, © yuliskov: working with YouTube.
+- [SmartTube](https://github.com/yuliskov/SmartTube), MIT, © yuliskov: an example of using the core.
+- [Haze](https://github.com/chrisbanes/haze), Apache 2.0, © Chris Banes: the glass in the interface.
 
-Все остальные библиотеки и тексты лицензий: [NOTICE](NOTICE). Этот же файл лежит внутри APK, в папке `assets`.
+All the other libraries and the texts of the licenses: [NOTICE](NOTICE). The same file is inside the APK, in `assets`.

@@ -45,7 +45,7 @@ done
 ls -l "$work/patches"
 
 # On GitHub, and in versions up to 1.0.1, they are one below the other.
-{ cat "$notes_ru"; echo; cat "$notes_en"; } > "$work/notes.txt"
+{ cat "$notes_en"; echo; cat "$notes_ru"; } > "$work/notes.txt"
 python3 -I - "$work" "$code" "$name" "$notes_ru" "$notes_en" <<'PY'
 import json, os, re, sys
 work, code, name, ru, en = sys.argv[1:]
