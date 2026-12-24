@@ -21,6 +21,7 @@ import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.MarkRepository
+import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
@@ -50,7 +51,10 @@ class AppContainer(val context: Context) {
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
 
-    private val core by lazy { YouTubeServiceManager.instance() }
+    private val core by lazy {
+        RememberedDns.giveToCore(context, scope)
+        YouTubeServiceManager.instance()
+    }
 
     /** One listener for all who wait for the network: the system only lets an app have a hundred. */
     val isOnline: Flow<Boolean> by lazy {
