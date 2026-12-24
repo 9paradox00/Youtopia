@@ -25,7 +25,7 @@ fun LinkScreen(
     link: YouTubeLink,
     onBack: () -> Unit,
     onFound: (LinkTarget) -> Unit,
-    viewModel: LinkViewModel = appViewModel { app, _ -> LinkViewModel(app.context, link, app.youTube, app.downloads) },
+    viewModel: LinkViewModel = appViewModel { app, _ -> LinkViewModel(app.context, link, app.youTube, app.downloads, app::lookUpAhead) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currentOnFound by rememberUpdatedState(onFound)

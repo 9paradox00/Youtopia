@@ -45,6 +45,7 @@ class LinkViewModel(
     private val link: YouTubeLink,
     private val youTube: YouTubeRepository,
     private val downloads: DownloadRepository,
+    private val lookUpAhead: (videoId: String) -> Unit,
 ) : ViewModel() {
     private val _state = MutableStateFlow<LinkState>(LinkState.Loading)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -90,6 +91,8 @@ class LinkViewModel(
      */
     private suspend fun video(link: YouTubeLink.ToVideo): Video {
         val known = downloads.copies(link.id).first().shown?.video?.copy(isSoundOnly = false) ?: try {
+            // The player needs more than the title, and it may as well be on its way.
+            lookUpAhead(link.id)
             withTimeoutOrNull(DETAILS_TIMEOUT) { youTube.details(link.id).video }
         } catch (e: CancellationException) {
             throw e

@@ -6,6 +6,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle
 import com.liskovsoft.youtubeapi.formatbuilders.utils.MediaFormatUtils
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -24,10 +25,17 @@ class StreamRepository(private val service: ServiceManager) {
      * a client that works. This does it in advance, once, with a video that's likely to be opened.
      */
     suspend fun getReady(videoId: String) {
-        if (!hasLooked.compareAndSet(false, true)) return
+        if (hasLooked.compareAndSet(false, true)) lookUpAhead(videoId)
+    }
+
+    /** If it fails, the player asks again and tells why. */
+    suspend fun lookUpAhead(videoId: String) {
+        hasLooked.set(true)
         try {
             find(videoId, toKeep = false)
-        } catch (e: AppException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Log.w(TAG, "Not ready: ${e.safeDescription}")
         }
     }

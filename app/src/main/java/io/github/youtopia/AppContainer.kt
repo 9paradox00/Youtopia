@@ -37,14 +37,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
 class AppContainer(val context: Context) {
-    private val core by lazy { YouTubeServiceManager.instance() }
-
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
+
+    private val core by lazy { YouTubeServiceManager.instance() }
 
     /** One listener for all who wait for the network: the system only lets an app have a hundred. */
     val isOnline: Flow<Boolean> by lazy {
@@ -61,6 +62,10 @@ class AppContainer(val context: Context) {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
     val streams by lazy { StreamRepository(core) }
+    /** For a video that's about to be opened: the core keeps the last one it has looked up. It goes on without the screen. */
+    fun lookUpAhead(videoId: String) {
+        scope.launch { streams.lookUpAhead(videoId) }
+    }
     /** One for all that keeps streams: they share a file. */
     private val database by lazy(::createDatabase)
     /** Reads the streams. */
