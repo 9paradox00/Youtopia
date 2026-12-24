@@ -21,7 +21,7 @@ Runs on Android 13 and newer (arm64). **[Download the APK](https://github.com/9p
 <sub>The videos in the pictures belong to their authors.</sub>
 
 - No ads, and marked parts of videos are skipped with SponsorBlock
-- Signing in to an account: subscriptions, likes, playlists, history. Most things work without one too
+- Signing in to an account: subscriptions, likes, comments, playlists, history. Most things work without one too
 - Playing in a small window over other apps, or only the sound in the background
 - Shorts, live streams with their chat, subtitles, dubs, chapters, comments
 - Videos and sound downloaded for watching offline
@@ -132,6 +132,12 @@ Below a live stream there's a card with the last messages, and a tap opens the w
 the video: the button with a cloud at the top of the player. The chat is only for reading: the core can't send messages or
 show channels' own emoji.
 
+## Comments
+
+The comments open with a tap on their card below the player, or with their button in Shorts. “Add a comment…” above them opens
+a field; a sent comment comes first in the list. If YouTube doesn't take it, the app tells why, and the text stays. Writing
+needs an account. Replies can only be read so far, and one's own comments are edited and deleted on youtube.com.
+
 ## The next video
 
 When a video ends, a card with the next one appears on the player: a tap plays it, and the button beside it repeats the one
@@ -161,7 +167,7 @@ it. History can be turned off in “Account and settings”, and then there's no
 
 ## Without an account
 
-Everything works except subscriptions, likes and playlists. YouTube gives no recommendations to guests, so the app puts the
+Everything works except subscriptions, likes, playlists and writing comments. YouTube gives no recommendations to guests, so the app puts the
 home screen together itself: first videos similar to those watched on this phone, then popular music, games and sports.
 
 ## Subscriptions

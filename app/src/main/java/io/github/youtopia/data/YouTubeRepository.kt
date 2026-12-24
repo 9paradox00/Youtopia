@@ -141,7 +141,7 @@ class YouTubeRepository(
     }
 
     /**
-     * Throws [PlaylistRefused] if YouTube doesn't take it.
+     * Throws [Refused] if YouTube doesn't take it.
      *
      * @param video the first one in it, null to leave it empty
      * @return its id
@@ -155,7 +155,7 @@ class YouTubeRepository(
         PlaylistRequests.create(playlist.title, PlaylistRequests.localVideos(playlist.id)).also { PlaylistRequests.removeLocal(playlist.id) }
     }
 
-    /** Deletes one of the account's own, or takes one it has saved off its list. Throws [PlaylistRefused] if YouTube doesn't. */
+    /** Deletes one of the account's own, or takes one it has saved off its list. Throws [Refused] if YouTube doesn't. */
     suspend fun removePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) { PlaylistRequests.remove(playlist.id) }
 
     /** Only for an account. YouTube doesn't tell whether it has taken it. */
@@ -358,6 +358,9 @@ class YouTubeRepository(
             nextKey = group?.nextCommentsKey,
         )
     }
+
+    /** Throws [Refused] if YouTube doesn't take it. */
+    suspend fun sendComment(videoId: String, text: String): Comment = withContext(Dispatchers.IO) { CommentRequests.create(videoId, text) }
 
     private fun CommentItem.toComment(): Comment? = Comment(
         id = id ?: return null,

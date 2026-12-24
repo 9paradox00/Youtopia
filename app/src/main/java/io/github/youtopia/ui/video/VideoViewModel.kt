@@ -31,6 +31,7 @@ import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Subtitles
+import io.github.youtopia.data.UserAccount
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.data.YouTubeRepository
@@ -175,6 +176,12 @@ class VideoViewModel(
         .distinctUntilChanged()
         .map { key -> key?.let(::commentsPager) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The one that comments are written from, null without one. */
+    val account: StateFlow<UserAccount?> = accounts.state.map { it?.selected }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val commentSender = CommentSender(viewModelScope, youTube::sendComment)
+    val sending: StateFlow<Sending?> = commentSender.state
 
     /** Null if there's none, or until it's known. */
     val chat: StateFlow<LiveChat?> = details
@@ -465,6 +472,15 @@ class VideoViewModel(
     }
 
     fun setLiked(comment: Comment, isLiked: Boolean) = markRepository.setLiked(comment, isLiked)
+
+    /** To the open video. */
+    fun sendComment(text: String) {
+        // Another video may be open by the time it's sent.
+        val pager = comments.value
+        commentSender.send(_video.value?.id ?: return, text) { pager?.add(it) }
+    }
+
+    fun forgetSending() = commentSender.forget()
 
     fun setSubscribed(isSubscribed: Boolean) {
         markRepository.setSubscribed(details.value?.channel?.id ?: return, _video.value?.id ?: return, isSubscribed)

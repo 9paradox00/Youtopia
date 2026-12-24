@@ -100,6 +100,10 @@
     <string name="comments">コメント</string>
     <string name="replies">返信</string>
     <string name="no_comments">コメントはまだありません</string>
+    <string name="add_comment">コメントを追加…</string>
+    <string name="send">送信</string>
+    <string name="comment_refused">YouTube でコメントが受け付けられませんでした。</string>
+    <string name="comment_unknown">YouTube から応答がありません。もう一度送信する前に、コメントがすでに表示されていないか確認してください。</string>
     <string name="likes">高評価: %1$s</string>
     <string name="like">高評価</string>
     <string name="remove_like">高評価を取り消す</string>

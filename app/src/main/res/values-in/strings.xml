@@ -100,6 +100,10 @@
     <string name="comments">Komentar</string>
     <string name="replies">Balasan</string>
     <string name="no_comments">Belum ada komentar</string>
+    <string name="add_comment">Tambahkan komentar…</string>
+    <string name="send">Kirim</string>
+    <string name="comment_refused">YouTube tidak menerima komentar ini.</string>
+    <string name="comment_unknown">YouTube tidak menjawab. Sebelum mengirim lagi, periksa apakah komentar sudah muncul.</string>
     <string name="likes">Suka: %1$s</string>
     <string name="like">Suka</string>
     <string name="remove_like">Batal suka</string>

@@ -100,6 +100,10 @@
     <string name="comments">Yorumlar</string>
     <string name="replies">Yanıtlar</string>
     <string name="no_comments">Henüz yorum yok</string>
+    <string name="add_comment">Yorum ekleyin…</string>
+    <string name="send">Gönder</string>
+    <string name="comment_refused">YouTube yorumu kabul etmedi.</string>
+    <string name="comment_unknown">YouTube yanıt vermedi. Tekrar göndermeden önce yorumun zaten görünüp görünmediğine bakın.</string>
     <string name="likes">Beğeni: %1$s</string>
     <string name="like">Beğen</string>
     <string name="remove_like">Beğeniyi kaldır</string>

@@ -100,6 +100,10 @@
     <string name="comments">Bình luận</string>
     <string name="replies">Phản hồi</string>
     <string name="no_comments">Chưa có bình luận</string>
+    <string name="add_comment">Thêm bình luận…</string>
+    <string name="send">Gửi</string>
+    <string name="comment_refused">YouTube không nhận bình luận này.</string>
+    <string name="comment_unknown">YouTube không trả lời. Trước khi gửi lại, hãy xem bình luận đã xuất hiện chưa.</string>
     <string name="likes">Lượt thích: %1$s</string>
     <string name="like">Thích</string>
     <string name="remove_like">Bỏ thích</string>

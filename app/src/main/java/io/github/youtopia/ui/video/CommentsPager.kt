@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CommentsState(val comments: List<Comment> = emptyList(), val status: FeedStatus = FeedStatus.Idle)
@@ -25,6 +26,9 @@ class CommentsPager(
     private val _state = MutableStateFlow(CommentsState())
     val state: StateFlow<CommentsState> = _state.asStateFlow()
 
+    /** Puts the user's own one before the others, as YouTube does. */
+    fun add(comment: Comment) = _state.update { it.copy(comments = listOf(comment) + it.comments) }
+
     /** The first page as well, or again what has failed. */
     fun loadMore() {
         val key = nextKey ?: return
@@ -37,14 +41,14 @@ class CommentsPager(
                 val page = load(key)
                 nextKey = page.nextKey?.takeIf { page.comments.isNotEmpty() }
                 CommentsState(
-                    comments = (before.comments + page.comments).distinctBy { it.id },
+                    comments = (_state.value.comments + page.comments).distinctBy { it.id },
                     status = if (nextKey == null) FeedStatus.End else FeedStatus.HasMore,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "No comments: ${e.safeDescription}")
-                before.copy(status = FeedStatus.Failed(e.toAppError(), isMore))
+                _state.value.copy(status = FeedStatus.Failed(e.toAppError(), isMore))
             }
         }
     }

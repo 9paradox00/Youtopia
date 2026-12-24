@@ -34,5 +34,5 @@ class PlaylistRequestsTest {
         assertFalse(PlaylistRequests.isLocal("PLUl4u3cNGP61MdtwGTqZA0MreSaDybji8"))
     }
 
-    private fun refusal(answer: String) = assertThrows(PlaylistRefused::class.java) { PlaylistRequests.id(answer) }.reason
+    private fun refusal(answer: String) = assertThrows(Refused::class.java) { PlaylistRequests.id(answer) }.reason
 }

@@ -16,8 +16,12 @@ sealed interface AppError {
 /** An [IOException], so that a media source may report it as its own. */
 class AppException(val error: AppError, cause: Throwable? = null) : IOException(error.toString(), cause)
 
-/** @property reason YouTube's explanation in the user's language, if it gave one */
-class PlaylistRefused(val reason: String?) : IOException()
+/**
+ * YouTube hasn't done what it was asked for.
+ *
+ * @property reason its explanation in the user's language, if it gave one
+ */
+class Refused(val reason: String?) : IOException()
 
 fun Throwable.toAppError(): AppError {
     val chain = generateSequence(this) { it.cause }

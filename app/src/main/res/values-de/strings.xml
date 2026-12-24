@@ -100,6 +100,10 @@
     <string name="comments">Kommentare</string>
     <string name="replies">Antworten</string>
     <string name="no_comments">Noch keine Kommentare</string>
+    <string name="add_comment">Kommentar hinzufügen…</string>
+    <string name="send">Senden</string>
+    <string name="comment_refused">YouTube hat den Kommentar nicht angenommen.</string>
+    <string name="comment_unknown">YouTube hat nicht geantwortet. Prüfe, ob der Kommentar schon da ist, bevor du ihn noch einmal sendest.</string>
     <string name="likes">„Mag ich“: %1$s</string>
     <string name="like">Mag ich</string>
     <string name="remove_like">„Mag ich“ entfernen</string>

@@ -118,6 +118,7 @@ fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier =
  * @param thread null for the comments themselves
  * @param listState of the comments themselves, which stays while the replies are open
  * @param handlesBack whether Back goes back in here
+ * @param avatarUrl of the one who may write a comment
  */
 @Composable
 fun CommentsPanel(
@@ -127,6 +128,8 @@ fun CommentsPanel(
     marks: Map<Mark, Boolean>,
     listState: LazyListState,
     handlesBack: Boolean,
+    avatarUrl: String?,
+    onWrite: () -> Unit,
     onReplies: (Comment?) -> Unit,
     onLike: (Comment, Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -142,7 +145,10 @@ fun CommentsPanel(
             thread != null -> CommentsList(
                 thread.replies, rememberLazyListState(), marks, onLike, onReplies = {}, parent = thread.comment,
             )
-            comments != null -> CommentsList(comments, listState, marks, onLike, onReplies)
+            comments != null -> {
+                CommentPrompt(avatarUrl, onWrite, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+                CommentsList(comments, listState, marks, onLike, onReplies)
+            }
         }
     }
 }

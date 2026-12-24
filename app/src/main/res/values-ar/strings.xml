@@ -100,6 +100,10 @@
     <string name="comments">التعليقات</string>
     <string name="replies">الردود</string>
     <string name="no_comments">لا توجد تعليقات بعد</string>
+    <string name="add_comment">أضف تعليقًا…</string>
+    <string name="send">إرسال</string>
+    <string name="comment_refused">لم يقبل YouTube التعليق.</string>
+    <string name="comment_unknown">لم يردّ YouTube. قبل الإرسال مرة أخرى، تحقّق ممّا إذا كان التعليق قد ظهر بالفعل.</string>
     <string name="likes">الإعجابات: %1$s</string>
     <string name="like">أعجبني</string>
     <string name="remove_like">إزالة الإعجاب</string>

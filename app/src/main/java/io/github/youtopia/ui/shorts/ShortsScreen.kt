@@ -98,6 +98,7 @@ import io.github.youtopia.ui.video.SkipMessages
 import io.github.youtopia.ui.video.SleepMessages
 import io.github.youtopia.ui.video.StillPicture
 import io.github.youtopia.ui.video.VideoViewModel
+import io.github.youtopia.ui.video.WriteCommentSheet
 import io.github.youtopia.ui.video.rememberIsInPictureInPicture
 import io.github.youtopia.ui.video.rememberPlayerUiState
 import io.github.youtopia.ui.video.rememberQrCodes
@@ -135,12 +136,14 @@ fun ShortsScreen(
     val knownDetails by viewModel.shortDetails.collectAsStateWithLifecycle()
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val marks by viewModel.marks.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
     val copies by viewModel.copies.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
     val isInPictureInPicture = rememberIsInPictureInPicture()
     val menu = remember { VideoMenuState() }
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    var isWriting by rememberSaveable(video.id) { mutableStateOf(false) }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     var areCodesOpen by remember(video.id) { mutableStateOf(false) }
     val still = remember { StillPicture() }
@@ -178,6 +181,7 @@ fun ShortsScreen(
     LaunchedEffect(isInPictureInPicture) {
         if (isInPictureInPicture) {
             isDownloadOpen = false
+            isWriting = false
             areCodesOpen = false
             menu.close()
         }
@@ -186,7 +190,7 @@ fun ShortsScreen(
     BackHandler(enabled = !isDownloadOpen && !areCodesOpen && !areCommentsOpen && !menu.isOpen, onBack = viewModel::close)
 
     // What's being looked at isn't taken away.
-    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || areCodesOpen || isSeeking
+    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || areCodesOpen || isWriting || isSeeking
     LaunchedEffect(isBusy) { viewModel.setShortHeld(isBusy) }
     if (settings.shortsGoOn && !isBusy && playerState?.isPlaying == true) player?.let { GoOn(it, pager, video.id) }
 
@@ -309,6 +313,8 @@ fun ShortsScreen(
                             marks = marks,
                             listState = commentsState,
                             handlesBack = true,
+                            avatarUrl = account?.avatarUrl,
+                            onWrite = { if (viewModel.checkAccount()) isWriting = true },
                             onReplies = viewModel::openReplies,
                             onLike = viewModel::setLiked,
                             onDismiss = {
@@ -324,6 +330,14 @@ fun ShortsScreen(
                 ) { GlassSnackbar(it) }
             }
         }
+        WriteCommentSheet(
+            visible = isWriting && !isInPictureInPicture,
+            videoId = video.id,
+            viewModel = viewModel,
+            onOpen = { isWriting = true },
+            onSent = { commentsState.requestScrollToItem(0) },
+            onDismiss = { isWriting = false },
+        )
         DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
         QrSheet(areCodesOpen, codes, links.open, onDismiss = { areCodesOpen = false })
     }

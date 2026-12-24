@@ -161,6 +161,7 @@ fun VideoScreen(
     var areRelatedOpen by rememberSaveable { mutableStateOf(false) }
     // Of this video only.
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
+    var isWriting by rememberSaveable(video.id) { mutableStateOf(false) }
     var isDescriptionOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     val isDescriptionShown = isDescriptionOpen && details != null
     val comments by viewModel.comments.collectAsStateWithLifecycle()
@@ -179,6 +180,7 @@ fun VideoScreen(
     LaunchedEffect(status.queued.isEmpty()) { if (status.queued.isEmpty()) isQueueOpen = false }
     val menus = remember { VideoMenuState() }
     val marks by viewModel.marks.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
     val thread by viewModel.thread.collectAsStateWithLifecycle()
     val infoState = key(video.id) { rememberLazyGridState() }
     val commentsState = key(video.id) { rememberLazyListState() }
@@ -229,6 +231,7 @@ fun VideoScreen(
             areSubtitlesOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
+            isWriting = false
             isUnsubscribing = false
             areCodesOpen = false
             menus.close()
@@ -236,7 +239,7 @@ fun VideoScreen(
     }
     // Each sheet over the video belongs here: Back closes it first, and the controls and the next video wait for it.
     val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen ||
-        isDownloadOpen || isUnsubscribing || areCodesOpen || menus.isOpen
+        isDownloadOpen || isUnsubscribing || areCodesOpen || isWriting || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
         (isSheetOpen || !fullscreen.isFullscreen && (areCommentsShown || isDescriptionShown || isPlaylistShown || isQueueShown))
@@ -342,6 +345,8 @@ fun VideoScreen(
                             marks = marks,
                             listState = commentsState,
                             handlesBack = !isMinimized,
+                            avatarUrl = account?.avatarUrl,
+                            onWrite = { if (viewModel.checkAccount()) isWriting = true },
                             onReplies = viewModel::openReplies,
                             onLike = viewModel::setLiked,
                             onDismiss = {
@@ -503,6 +508,14 @@ fun VideoScreen(
                     viewModel.setSleep(it)
                 },
                 onDismiss = { isSleepOpen = false },
+            )
+            WriteCommentSheet(
+                visible = isWriting && !isInPictureInPicture,
+                videoId = video.id,
+                viewModel = viewModel,
+                onOpen = { isWriting = true },
+                onSent = { commentsState.requestScrollToItem(0) },
+                onDismiss = { isWriting = false },
             )
             DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
             QrSheet(areCodesOpen, codes, links.open, onDismiss = { areCodesOpen = false })

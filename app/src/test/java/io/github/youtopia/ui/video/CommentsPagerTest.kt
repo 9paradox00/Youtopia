@@ -4,6 +4,7 @@ import io.github.youtopia.data.Comment
 import io.github.youtopia.data.CommentPage
 import io.github.youtopia.ui.feed.FeedStatus
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -47,5 +48,16 @@ class CommentsPagerTest {
         assertEquals("an empty page is the last one", FeedStatus.End, pager.state.value.status)
         pager.loadMore()
         assertEquals("abcd", pager.ids())
+    }
+
+    @Test
+    fun aNewOneComesFirstAndStaysThere() {
+        val answer = CompletableDeferred<CommentPage>()
+        val pager = CommentsPager(CoroutineScope(Dispatchers.Unconfined), "1") { answer.await() }
+        pager.loadMore()
+        pager.add(Comment("n", "text", null, null, null, null, null, null))
+        answer.complete(page("abn", null))
+        assertEquals("nab", pager.ids())
+        assertEquals(FeedStatus.End, pager.state.value.status)
     }
 }

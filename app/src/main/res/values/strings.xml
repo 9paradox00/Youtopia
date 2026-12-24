@@ -102,6 +102,10 @@
     <string name="comments">Comments</string>
     <string name="replies">Replies</string>
     <string name="no_comments">No comments yet</string>
+    <string name="add_comment">Add a comment…</string>
+    <string name="send">Send</string>
+    <string name="comment_refused">YouTube hasn\'t taken the comment.</string>
+    <string name="comment_unknown">YouTube hasn\'t answered. Before you send it again, check whether the comment is already there.</string>
     <string name="likes">Likes: %1$s</string>
     <string name="like">Like</string>
     <string name="remove_like">Remove like</string>

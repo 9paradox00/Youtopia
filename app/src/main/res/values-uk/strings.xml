@@ -100,6 +100,10 @@
     <string name="comments">Коментарі</string>
     <string name="replies">Відповіді</string>
     <string name="no_comments">Коментарів ще немає</string>
+    <string name="add_comment">Додайте коментар…</string>
+    <string name="send">Надіслати</string>
+    <string name="comment_refused">YouTube не прийняв коментар.</string>
+    <string name="comment_unknown">YouTube не відповів. Перш ніж надсилати знову, перевірте, чи не з’явився коментар.</string>
     <string name="likes">Вподобання: %1$s</string>
     <string name="like">Подобається</string>
     <string name="remove_like">Прибрати вподобання</string>
