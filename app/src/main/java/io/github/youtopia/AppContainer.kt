@@ -1,12 +1,15 @@
 package io.github.youtopia
 
 import android.content.Context
+import android.os.Build
+import android.os.ext.SdkExtensions
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpEngineDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -16,6 +19,7 @@ import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.DismissedVideos
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
+import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.WatchHistory
@@ -33,6 +37,7 @@ import io.github.youtopia.updates.UpdateService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -68,6 +73,7 @@ class AppContainer(val context: Context) {
     }
     /** One for all that keeps streams: they share a file. */
     private val database by lazy(::createDatabase)
+    val httpStack by lazy { HttpStack(context) }
     /** Reads the streams. */
     val http: DataSource.Factory by lazy(::createHttp)
     /**
@@ -121,8 +127,12 @@ class AppContainer(val context: Context) {
     }
 
     @OptIn(UnstableApi::class)
-    private fun createHttp() =
-        DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
+    private fun createHttp(): DataSource.Factory {
+        val older = DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
+        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) < 7) return older
+        val engine = httpStack.engine ?: return older
+        return HttpEngineDataSource.Factory(engine, Dispatchers.IO.asExecutor()).setUserAgent(DefaultHeaders.APP_USER_AGENT)
+    }
 
     private companion object {
         const val SHORTS_CACHE_BYTES = 100L * 1024 * 1024

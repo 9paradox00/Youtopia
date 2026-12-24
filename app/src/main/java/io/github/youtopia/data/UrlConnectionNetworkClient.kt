@@ -10,16 +10,15 @@ import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.source
 import java.net.HttpURLConnection
-import java.net.URL
 
-/** Loads images for Coil with the platform's HTTP client: the core pins OkHttp to 3.x, Coil's module needs 4.x. */
-class UrlConnectionNetworkClient : NetworkClient {
+/** Loads images for Coil with the platform's HTTP clients: the core pins OkHttp to 3.x, Coil's module needs 4.x. */
+class UrlConnectionNetworkClient(private val open: (url: String) -> HttpURLConnection) : NetworkClient {
     override suspend fun <T> executeRequest(
         request: NetworkRequest,
         block: suspend (response: NetworkResponse) -> T,
     ): T = withContext(Dispatchers.IO) {
         val requestMillis = System.currentTimeMillis()
-        val connection = URL(request.url).openConnection() as HttpURLConnection
+        val connection = open(request.url)
 
         try {
             connection.requestMethod = request.method

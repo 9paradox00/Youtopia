@@ -35,7 +35,7 @@ class App : Application(), SingletonImageLoader.Factory {
             .components {
                 add(PictureRetry(container.isOnline))
                 // Coil's own check would pass the lack of a network off as the server's refusal.
-                add(NetworkFetcher.Factory({ UrlConnectionNetworkClient() }, connectivityChecker = { ConnectivityChecker.ONLINE }))
+                add(NetworkFetcher.Factory({ UrlConnectionNetworkClient(container.httpStack::open) }, connectivityChecker = { ConnectivityChecker.ONLINE }))
             }
             .crossfade(true)
             .build()
