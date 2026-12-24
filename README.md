@@ -272,6 +272,16 @@ git submodule update --remote
 Код Youtopia распространяется по лицензии [GNU GPL версии 3](LICENSE), © 2026 paradox. Его можно использовать, менять
 и передавать другим, но изменённые версии тоже должны выходить с открытым кодом под этой лицензией. Гарантий нет.
 
+К лицензии добавлено разрешение: код Youtopia можно соединять с библиотекой J2V8, которая есть в ядре, и распространять
+то, что получилось. Без него этому мешала бы её лицензия, EPL 1.0. Действует английский текст:
+
+> Additional permission under GNU GPL version 3 section 7
+>
+> If you modify this Program, or any covered work, by linking or combining it with J2V8 (or a modified version of that
+> library), containing parts covered by the terms of the Eclipse Public License 1.0, the licensors of this Program grant
+> you additional permission to convey the resulting work. Corresponding Source for a non-source form of such a
+> combination shall include the source code for the parts of J2V8 used as well as that of the covered work.
+
 У ядра и библиотек свои лицензии:
 
 - [MediaServiceCore](https://github.com/yuliskov/MediaServiceCore) и
