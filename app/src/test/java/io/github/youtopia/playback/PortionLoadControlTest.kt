@@ -37,12 +37,4 @@ class PortionLoadControlTest {
 
     @Test
     fun fastVideoIsLoadedSooner() = assertEquals(listOf(true, false, false, true), listOf(50, 71, 61, 59).map { goesOnWith(it, speed = 2f) })
-
-    @Test
-    fun onTheWayBackOnlyTheNextFramesAreLoaded() {
-        control.isRewinding = true
-        assertEquals(listOf(true, false, false), listOf(0, 1, 20).map { goesOnWith(it) })
-        control.isRewinding = false
-        assertEquals(true, goesOnWith(20))
-    }
 }

@@ -92,7 +92,6 @@
     <string name="precise_seeking_hint">Ведите палец вверх, чтобы перематывать точнее</string>
     <string name="seconds">%1$d секунд</string>
     <string name="double_speed">Скорость 2×</string>
-    <string name="double_speed_back">Назад 2×</string>
     <string name="zoom_filled">Во весь экран</string>
     <string name="show_more">Ещё</string>
     <string name="show_less">Свернуть</string>
@@ -302,10 +301,7 @@
     <string name="gesture_seek">Назад или вперёд на 10 секунд, каждое следующее касание добавляет ещё 10</string>
     <string name="gesture_two_fingers_side">Два касания двумя пальцами</string>
     <string name="gesture_chapter">Предыдущая глава слева, следующая справа</string>
-    <string name="gesture_hold_rest">Долгое нажатие посередине или справа</string>
     <string name="gesture_fast">Скорость 2×, пока палец на экране</string>
-    <string name="gesture_hold_left">Долгое нажатие слева</string>
-    <string name="gesture_back">Назад со скоростью 2×, пока палец на экране, без звука</string>
     <string name="gesture_up">Свайп вверх</string>
     <string name="gesture_up_effect">На весь экран, а в полноэкранном режиме — похожие видео</string>
     <string name="gesture_down">Свайп вниз</string>
@@ -321,8 +317,7 @@
     <string name="gesture_mini_close">Закрыть</string>
     <string name="gesture_two_taps">Два касания</string>
     <string name="gesture_like">Поставить лайк</string>
-    <string name="gesture_hold_right_side">Долгое нажатие у правого края</string>
-    <string name="gesture_hold_left_side">Долгое нажатие у левого края</string>
+    <string name="gesture_hold_side">Долгое нажатие у края</string>
     <string name="gesture_hold_middle">Долгое нажатие посередине</string>
     <string name="gesture_short_menu">Меню видео</string>
 </resources>

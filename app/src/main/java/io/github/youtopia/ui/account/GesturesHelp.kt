@@ -56,8 +56,7 @@ private val Gestures = listOf(
     R.string.gestures_player to listOf(
         Gesture(R.string.gesture_two_taps_side, R.string.gesture_seek),
         Gesture(R.string.gesture_two_fingers_side, R.string.gesture_chapter),
-        Gesture(R.string.gesture_hold_rest, R.string.gesture_fast),
-        Gesture(R.string.gesture_hold_left, R.string.gesture_back),
+        Gesture(R.string.gesture_hold, R.string.gesture_fast),
         Gesture(R.string.gesture_up, R.string.gesture_up_effect),
         Gesture(R.string.gesture_down, R.string.gesture_down_effect),
         Gesture(R.string.gesture_pinch, R.string.gesture_zoom),
@@ -70,8 +69,7 @@ private val Gestures = listOf(
     ),
     R.string.shorts to listOf(
         Gesture(R.string.gesture_two_taps, R.string.gesture_like),
-        Gesture(R.string.gesture_hold_right_side, R.string.gesture_fast),
-        Gesture(R.string.gesture_hold_left_side, R.string.gesture_back),
+        Gesture(R.string.gesture_hold_side, R.string.gesture_fast),
         Gesture(R.string.gesture_hold_middle, R.string.gesture_short_menu),
     ),
 )

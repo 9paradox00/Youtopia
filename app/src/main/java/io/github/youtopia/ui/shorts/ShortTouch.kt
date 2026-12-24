@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.media3.common.Player
 import io.github.youtopia.R
-import io.github.youtopia.playback.PlaybackCommands
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.play
@@ -56,11 +55,8 @@ import kotlin.random.Random
 /** What's going on under the fingers. */
 @Stable
 class ShortTouch {
-    /** The finger is held at a side, which makes it twice as fast. */
+    /** The finger is held at the side, which makes it twice as fast. */
     var isFast by mutableStateOf(false)
-
-    /** That was the left side, and it goes back. */
-    var isBack by mutableStateOf(false)
 
     /** Hearts on their way, each where it was tapped. */
     internal val hearts = mutableStateListOf<Heart>()
@@ -72,7 +68,7 @@ internal class Heart(val at: Offset, val tilt: Float = Random.nextFloat() * 40 -
 
 /**
  * A tap pauses and plays. Two like it, and so does each one right after them. A long press opens the menu, or at the
- * sides makes it go twice as fast until the finger is lifted, on the left side back.
+ * sides makes it twice as fast until the finger is lifted.
  */
 @Composable
 fun Modifier.playByTouch(player: Player, isPlaying: Boolean, touch: ShortTouch, onLike: () -> Unit, onMenu: () -> Unit): Modifier {
@@ -114,7 +110,6 @@ fun Modifier.playByTouch(player: Player, isPlaying: Boolean, touch: ShortTouch, 
                 try {
                     tryAwaitRelease()
                 } finally {
-                    if (touch.isFast && touch.isBack) PlaybackCommands.rewind(player, false)
                     speed?.let(player::setPlaybackSpeed)
                     speed = null
                     touch.isFast = false
@@ -123,12 +118,9 @@ fun Modifier.playByTouch(player: Player, isPlaying: Boolean, touch: ShortTouch, 
             onLongPress = {
                 if (it.x < size.width * SIDE || it.x > size.width * (1 - SIDE)) {
                     if (player.isPlaying) {
-                        touch.isBack = it.x < size.width * SIDE
+                        speed = player.playbackParameters.speed
+                        player.setPlaybackSpeed(2f)
                         touch.isFast = true
-                        if (touch.isBack) PlaybackCommands.rewind(player, true) else {
-                            speed = player.playbackParameters.speed
-                            player.setPlaybackSpeed(2f)
-                        }
                         haptic.play(Touch.Hold)
                     }
                 } else {

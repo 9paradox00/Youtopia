@@ -36,8 +36,8 @@ interface PlayerGestures {
     /** Two taps on a side with two fingers. */
     fun onChapter(forward: Boolean)
 
-    /** A long press, [back] if it's on the left. [onHoldEnd] comes only if this returns true. */
-    fun onHold(back: Boolean): Boolean
+    /** A long press. [onHoldEnd] comes only if this returns true. */
+    fun onHold(): Boolean
     fun onHoldEnd()
 
     /** Up or down. */
@@ -124,7 +124,7 @@ private suspend fun PointerInputScope.detectPlayerGestures(
                     awaitPointerEvent()
                 }
                 if (event == null) {
-                    gesture = if (gestures().onHold(back = down.position.x < size.width / 3f)) Gesture.Hold else Gesture.None
+                    gesture = if (gestures().onHold()) Gesture.Hold else Gesture.None
                     continue
                 }
                 time = event.changes.first().uptimeMillis

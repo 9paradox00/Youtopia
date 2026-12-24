@@ -74,7 +74,6 @@ class PlayerUiState(player: Player) {
     private val observer = player.observeState(
         Player.EVENT_PLAYBACK_STATE_CHANGED,
         Player.EVENT_IS_PLAYING_CHANGED,
-        Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
         Player.EVENT_TIMELINE_CHANGED,
         Player.EVENT_MEDIA_ITEM_TRANSITION,
         Player.EVENT_VIDEO_SIZE_CHANGED,
@@ -82,10 +81,8 @@ class PlayerUiState(player: Player) {
         Player.EVENT_TRACKS_CHANGED,
         Player.EVENT_AVAILABLE_COMMANDS_CHANGED,
     ) {
-        // On the way back it neither plays nor waits as far as the player is concerned, but the picture moves.
-        val isRewinding = it.playWhenReady && it.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_SCRUBBING
-        isBuffering = it.playbackState == Player.STATE_BUFFERING && !isRewinding
-        isPlaying = it.isPlaying || isRewinding
+        isBuffering = it.playbackState == Player.STATE_BUFFERING
+        isPlaying = it.isPlaying
         isEnded = it.playbackState == Player.STATE_ENDED
         isLive = it.isCurrentMediaItemLive
         durationMs = it.duration.takeIf { ms -> ms != C.TIME_UNSET && !isLive }

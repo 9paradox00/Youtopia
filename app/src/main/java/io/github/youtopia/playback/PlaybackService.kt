@@ -61,7 +61,6 @@ class PlaybackService : MediaSessionService() {
     private lateinit var ahead: ShortsAhead
     private lateinit var playback: VideoPlayback
     private lateinit var tracker: WatchTracker
-    private lateinit var rewinder: Rewinder
     private lateinit var sleepTimer: SleepTimer
     private lateinit var upNext: UpNext
     private lateinit var like: PlayingLike
@@ -106,7 +105,6 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(SEEK_MS))
         ahead = ShortsAhead(player, manager, control, loading, scope)
 
-        rewinder = Rewinder(player, loading, scope)
         queue = QueuePlayer(player, app.history::resumeMs, open = { item, positionMs -> playback.open(item, positionMs) })
         ahead.follow(queue.around)
         tracker = WatchTracker(player, scope, app.history::keep, app.history::tellYouTube).also(player::addListener)
@@ -274,17 +272,11 @@ class PlaybackService : MediaSessionService() {
                         .add(PlaybackCommands.RETRY)
                         .add(PlaybackCommands.SLEEP)
                         .add(PlaybackCommands.STAY)
-                        .add(PlaybackCommands.REWIND)
                         .add(PlaybackCommands.QUEUE)
                         .add(PlaybackCommands.LIKE)
                         .build(),
                 )
                 .build()
-        }
-
-        /** The finger can't be lifted any more. */
-        override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
-            if (controller.packageName == packageName) rewinder.stop()
         }
 
         override fun onAddMediaItems(
@@ -305,7 +297,6 @@ class PlaybackService : MediaSessionService() {
                 PlaybackCommands.RETRY.customAction -> playback.retry()
                 PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
                 PlaybackCommands.STAY.customAction -> upNext.stay()
-                PlaybackCommands.REWIND.customAction -> if (PlaybackCommands.isRewindOn(args)) rewinder.start() else rewinder.stop()
                 PlaybackCommands.LIKE.customAction -> like.toggle()
                 PlaybackCommands.QUEUE.customAction -> PlaybackCommands.queueChange(args)?.let(queue::change) ?: queue.clearQueued()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)

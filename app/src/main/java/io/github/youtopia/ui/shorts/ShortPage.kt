@@ -235,7 +235,7 @@ fun ShortPage(
 
         AnimatedVisibility(touch.isFast, Modifier.align(Alignment.TopCenter).padding(top = status + 16.dp), fadeIn(), exit = fadeOut()) {
             Text(
-                stringResource(if (touch.isBack) R.string.double_speed_back else R.string.double_speed),
+                stringResource(R.string.double_speed),
                 Modifier.background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = 14.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White,
