@@ -2,6 +2,8 @@ package io.github.youtopia.playback
 
 import android.os.Bundle
 import androidx.core.os.bundleOf
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
@@ -110,6 +112,9 @@ object PlaybackCommands {
     /** From a screen: not to go on with the next video by itself this time. */
     val STAY = SessionCommand("io.github.youtopia.STAY", Bundle.EMPTY)
 
+    /** From a screen: go back while a finger is held, see [rewindArgs]. */
+    val REWIND = SessionCommand("io.github.youtopia.REWIND", Bundle.EMPTY)
+
     /** From a screen: see [queueArgs]. */
     val QUEUE = SessionCommand("io.github.youtopia.QUEUE", Bundle.EMPTY)
 
@@ -124,6 +129,14 @@ object PlaybackCommands {
 
     /** From the service: YouTube hasn't given the subtitles. */
     val SUBTITLES_REFUSED = SessionCommand("io.github.youtopia.SUBTITLES_REFUSED", Bundle.EMPTY)
+
+    fun rewindArgs(isOn: Boolean) = Bundle().apply { putBoolean("isOn", isOn) }
+    fun isRewindOn(args: Bundle) = args.getBoolean("isOn")
+
+    /** Goes back at twice the speed until it's turned off, see [Rewinder]. */
+    fun rewind(player: Player, isOn: Boolean) {
+        (player as? MediaController)?.sendCustomCommand(REWIND, rewindArgs(isOn))
+    }
 
     fun sleepArgs(sleep: Sleep?) = PlaybackStatus(sleep = sleep).toBundle()
     fun sleep(args: Bundle): Sleep? = PlaybackStatus.from(args).sleep

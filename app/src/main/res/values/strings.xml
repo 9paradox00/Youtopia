@@ -94,6 +94,7 @@
     <string name="precise_seeking_hint">Slide up to seek more precisely</string>
     <string name="seconds">%1$d seconds</string>
     <string name="double_speed">2× speed</string>
+    <string name="double_speed_back">2× rewind</string>
     <string name="zoom_filled">Zoomed to fill</string>
     <string name="show_more">More</string>
     <string name="show_less">Less</string>
@@ -303,7 +304,10 @@
     <string name="gesture_seek">10 seconds back or forward, each further tap adds 10 more</string>
     <string name="gesture_two_fingers_side">Two taps with two fingers</string>
     <string name="gesture_chapter">The previous chapter on the left, the next one on the right</string>
+    <string name="gesture_hold_rest">Long press in the middle or on the right</string>
     <string name="gesture_fast">2× speed while the finger is on the screen</string>
+    <string name="gesture_hold_left">Long press on the left</string>
+    <string name="gesture_back">2× back while the finger is on the screen, without sound</string>
     <string name="gesture_up">Swipe up</string>
     <string name="gesture_up_effect">Full screen, and in full screen the related videos</string>
     <string name="gesture_down">Swipe down</string>
@@ -319,7 +323,8 @@
     <string name="gesture_mini_close">Close</string>
     <string name="gesture_two_taps">Two taps</string>
     <string name="gesture_like">Like</string>
-    <string name="gesture_hold_side">Long press near a side</string>
+    <string name="gesture_hold_right_side">Long press near the right side</string>
+    <string name="gesture_hold_left_side">Long press near the left side</string>
     <string name="gesture_hold_middle">Long press in the middle</string>
     <string name="gesture_short_menu">The menu of the video</string>
 </resources>

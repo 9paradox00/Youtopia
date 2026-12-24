@@ -72,6 +72,7 @@ import io.github.youtopia.data.QrCode
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Video
+import io.github.youtopia.playback.PlaybackCommands
 import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassIconButton
@@ -410,9 +411,11 @@ private fun rememberGestures(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val doubleSpeed = stringResource(R.string.double_speed)
+    val doubleSpeedBack = stringResource(R.string.double_speed_back)
     val filled = stringResource(R.string.zoom_filled)
     /** What the speed was before it was doubled, and the video it was for. */
     val held = remember { mutableStateOf<Pair<String?, Float>?>(null) }
+    val isRewinding = remember { mutableStateOf(false) }
     val currentChapters by rememberUpdatedState(chapters)
     /** Whether something would happen if the finger let go of the video now. */
     val isFarEnough = remember { mutableStateOf(false) }
@@ -437,17 +440,28 @@ private fun rememberGestures(
             hints.note(chapter.title)
         }
 
-        override fun onHold(): Boolean {
+        override fun onHold(back: Boolean): Boolean {
             if (player == null || !player.isPlaying || player.isCurrentMediaItemLive) return false
-            held.value = player.currentMediaItem?.mediaId to player.playbackParameters.speed
-            player.setPlaybackSpeed(2f)
+            if (back) {
+                isRewinding.value = true
+                PlaybackCommands.rewind(player, true)
+            } else {
+                held.value = player.currentMediaItem?.mediaId to player.playbackParameters.speed
+                player.setPlaybackSpeed(2f)
+            }
             haptic.play(Touch.Hold)
-            hints.note(doubleSpeed, isLasting = true)
+            hints.note(if (back) doubleSpeedBack else doubleSpeed, isLasting = true)
             onControlsHidden()
             return true
         }
 
         override fun onHoldEnd() {
+            if (isRewinding.value) {
+                isRewinding.value = false
+                player?.let { PlaybackCommands.rewind(it, false) }
+                hints.clearNote()
+                return
+            }
             val (videoId, speed) = held.value ?: return
             held.value = null
             // Another video has begun at its usual speed.
