@@ -318,7 +318,7 @@ private fun PlaylistChoice(video: Video, playlists: PlaylistsForVideo, viewModel
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(playlists.error.message(), textAlign = TextAlign.Center)
-                RetryButton { viewModel.load(video) }
+                RetryButton(playlists.error) { viewModel.load(video) }
             }
             is PlaylistsForVideo.Ready -> GlassGroup {
                 playlists.playlists.forEach { playlist ->

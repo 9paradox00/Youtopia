@@ -130,7 +130,7 @@ fun PlaylistPanel(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(status.error.message(), textAlign = TextAlign.Center)
-                        RetryButton(list.pager::retry)
+                        RetryButton(status.error, list.pager::retry)
                     }
                 }
                 else -> {}

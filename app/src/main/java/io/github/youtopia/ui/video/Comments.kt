@@ -240,7 +240,7 @@ private fun CommentsList(
                 when (status) {
                     is FeedStatus.Failed -> {
                         Text(status.error.message(), textAlign = TextAlign.Center)
-                        RetryButton(pager::loadMore)
+                        RetryButton(status.error, pager::loadMore)
                     }
                     FeedStatus.End -> if (state.comments.isEmpty()) Text(stringResource(R.string.no_comments))
                     else -> CircularWavyProgressIndicator()

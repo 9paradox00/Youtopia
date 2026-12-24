@@ -1,7 +1,7 @@
 package io.github.youtopia.playback
 
-import android.util.Log
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -21,15 +21,19 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.trackselection.TrackSelector
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
+import io.github.youtopia.data.NetworkRetry
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.Subtitles
-import io.github.youtopia.data.choose
 import io.github.youtopia.data.Video
+import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.data.YouTubeRepository
+import io.github.youtopia.data.choose
+import io.github.youtopia.data.retryingNetwork
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.PlayerSettings
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +46,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /**
  * What the player can't do itself: gets other streams when YouTube stops giving the current ones away, keeps the
@@ -62,8 +65,11 @@ class VideoPlayback(
     private val onSubtitlesRefused: () -> Unit,
     private val ahead: ShortsAhead,
     private val aheadSelector: TrackSelector,
-    private val onRelated: (videoId: String, related: List<Video>) -> Unit,
+    private val onDetails: (videoId: String, details: VideoDetails) -> Unit,
     private val volume: Volume,
+    private val isOnline: Flow<Boolean>,
+    /** Before what the network has stopped goes on by itself. */
+    private val beforeGoingOn: suspend () -> Unit = {},
     isVp9InHardware: () -> Boolean = ::isVp9InHardware,
 ) {
     /** Asked for in advance and aside: it takes some 50 ms, too long for the main thread. */
@@ -77,9 +83,11 @@ class VideoPlayback(
     private var segmentsJob: Job? = null
     /** All that SponsorBlock users have marked in the current video, null until it's known. */
     private var marked: List<SkipSegment>? = null
-    private var relatedJob: Job? = null
+    private var detailsJob: Job? = null
+    private var hasDetails = false
     private var recoveryJob: Job? = null
     private var failures = 0
+    private val networkRetry = NetworkRetry(isOnline)
     private var voices = emptyList<Voice>()
     /** What's known of the last videos, those loaded ahead among them. */
     private val resolved = object : LinkedHashMap<String, ResolvedVideo>() {
@@ -97,6 +105,9 @@ class VideoPlayback(
             override fun onTracksChanged(tracks: Tracks) {
                 applyQuality(tracks)
                 applySubtitles(tracks)
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) networkRetry.reset()
             }
             override fun onPlayerError(error: PlaybackException) = handleError(error)
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -158,6 +169,10 @@ class VideoPlayback(
     /** Tries the current video again after an error, from where it was. */
     fun retry() {
         failures = 0
+        recoveryJob?.cancel()
+        // They may have been let down by the network as well.
+        if (marked == null) loadSegments()
+        if (!hasDetails) loadDetails()
         reload(currentPosition())
     }
 
@@ -171,25 +186,29 @@ class VideoPlayback(
         volume.ofVideo = resolved[newId]?.volume ?: 1f
         refused.clear()
         recoveryJob?.cancel()
+        networkRetry.reset()
         _status.value = PlaybackStatus()
         applySoundOnly()
         // A speed is for one video.
         player.setPlaybackSpeed(1f)
         loadSegments()
-        loadRelated()
+        loadDetails()
     }
 
-    private fun loadRelated() {
-        relatedJob?.cancel()
+    private fun loadDetails() {
+        detailsJob?.cancel()
+        hasDetails = false
         val id = videoId ?: return
-        relatedJob = scope.launch {
+        detailsJob = scope.launch {
             try {
-                onRelated(id, youTube.details(id).related)
+                val details = retryingNetwork(isOnline) { youTube.details(id) }
+                hasDetails = true
+                onDetails(id, details)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // There's just no next video.
-                Log.w(TAG, "No related videos: ${e.safeDescription}")
+                // There's just no next video, and no telling whether this one is liked.
+                Log.w(TAG, "No details: ${e.safeDescription}")
             }
         }
     }
@@ -280,18 +299,25 @@ class VideoPlayback(
 
         segmentsJob = scope.launch {
             val segments = try {
-                youTube.skipSegments(id)
+                // A downloaded video has its own.
+                retryingNetwork(isOnline, onOffline = { keptSegments()?.let(::onMarked) }) { youTube.skipSegments(id) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "No SponsorBlock segments: ${e.safeDescription}")
-                // A downloaded video has its own, any other plays without them.
-                player.currentMediaItem?.let { downloads.streams(VideoItems.video(it)) }?.segments ?: return@launch
+                keptSegments() ?: return@launch
             }
-            Log.d(TAG, "Segments marked: ${segments.size}")
-            marked = segments
-            applySegments()
+            onMarked(segments)
         }
+    }
+
+    private suspend fun keptSegments(): List<SkipSegment>? =
+        player.currentMediaItem?.let { downloads.streams(VideoItems.video(it)) }?.segments
+
+    private fun onMarked(segments: List<SkipSegment>) {
+        Log.d(TAG, "Segments marked: ${segments.size}")
+        marked = segments
+        applySegments()
     }
 
     /** Of those marked, the kinds the user skips. */
@@ -326,6 +352,14 @@ class VideoPlayback(
         val appError = chain.filterIsInstance<AppException>().firstOrNull()?.error
             ?: if (httpStatus == null && chain.any { it is IOException }) AppError.Network else AppError.Unknown
         _status.update { it.copy(error = appError) }
+        if (appError == AppError.Network) {
+            recoveryJob = scope.launch {
+                networkRetry.await()
+                beforeGoingOn()
+                // Not if it has been opened anew meanwhile.
+                if (player.playerError != null) reload(currentPosition())
+            }
+        }
     }
 
     /** Failures in a row are limited, but a long video may have a few. */

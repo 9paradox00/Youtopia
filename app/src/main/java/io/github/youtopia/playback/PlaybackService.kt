@@ -2,6 +2,7 @@ package io.github.youtopia.playback
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationChannelCompat
@@ -41,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -115,8 +117,10 @@ class PlaybackService : MediaSessionService() {
             onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
             ahead = ahead,
             aheadSelector = aheadSelector,
-            onRelated = queue::suggest,
+            onDetails = { id, details -> queue.suggest(id, details.related) },
             volume = volume,
+            isOnline = app.isOnline,
+            beforeGoingOn = ::untilMayGoOn,
         )
         sleepTimer = SleepTimer(player, volume, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })
             .also(player::addListener)
@@ -142,6 +146,15 @@ class PlaybackService : MediaSessionService() {
             }
                 .collect { session.setSessionExtras(it.toBundle()) }
         }
+    }
+
+    /**
+     * Out of the foreground, where Android leaves the service for ten minutes, there would be no sound until the app is
+     * opened. And what the user has turned on instead isn't to be interrupted.
+     */
+    private suspend fun untilMayGoOn() {
+        if (!isPlaybackOngoing) app().currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+        if (getSystemService(AudioManager::class.java).isMusicActive) session?.player?.pause()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

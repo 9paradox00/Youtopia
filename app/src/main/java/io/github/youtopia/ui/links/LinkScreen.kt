@@ -35,7 +35,7 @@ fun LinkScreen(
         when (val current = state) {
             is LinkState.Loading, is LinkState.Found -> CircularWavyProgressIndicator(Modifier.align(Alignment.Center))
             is LinkState.NoChannel -> CenteredMessage(stringResource(R.string.channel_not_found)) { RetryButton(viewModel::load) }
-            is LinkState.Failed -> CenteredMessage(current.error.message()) { RetryButton(viewModel::load) }
+            is LinkState.Failed -> CenteredMessage(current.error.message()) { RetryButton(current.error, viewModel::load) }
         }
         GlassTopBar(title = null, Modifier.align(Alignment.TopCenter), navigation = { BackButton(onBack) })
     }

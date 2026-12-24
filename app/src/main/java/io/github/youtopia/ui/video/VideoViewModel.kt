@@ -34,7 +34,7 @@ import io.github.youtopia.data.Subtitles
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.data.YouTubeRepository
-import io.github.youtopia.data.isOnline
+import io.github.youtopia.data.retryingNetwork
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.downloads.DownloadOption
 import io.github.youtopia.downloads.DownloadRepository
@@ -59,6 +59,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -91,6 +92,7 @@ class VideoViewModel(
     private val markRepository: MarkRepository,
     private val downloads: DownloadRepository,
     accounts: AccountRepository,
+    private val isOnline: Flow<Boolean>,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _video = MutableStateFlow(saved.get<Bundle>(VIDEO)?.let { decodeFromSavedState<Video>(it) })
@@ -143,16 +145,25 @@ class VideoViewModel(
     /** Those of the Shorts seen lately and of the next ones, which are loaded in advance. */
     val shortDetails: StateFlow<Map<String, VideoDetails>> = _shortDetails.asStateFlow()
 
+    /** Goes up when the user asks for them again. */
+    private val detailsTries = MutableStateFlow(0)
+
     /** Null until loaded. Another account has its own likes and subscriptions, so they're loaded anew for it. */
-    val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull()) { video, state -> video?.id to state.selected?.id }
+    val details: StateFlow<VideoDetails?> = combine(_video, accounts.state.filterNotNull(), detailsTries) { video, state, tries ->
+        Triple(video?.id, state.selected?.id, tries)
+    }
         .distinctUntilChanged()
         .transformLatest { (id, account) ->
             if (account != detailsAccount) _shortDetails.value = emptyMap()
             detailsAccount = account
             emit(_shortDetails.value[id])
             if (id != null) {
-                if (id !in _shortDetails.value) emit(loadDetails(id))
-                for (next in shortsAfter(id)) loadDetails(next)
+                if (id !in _shortDetails.value) {
+                    // What a downloaded video has of them will do until the network is back.
+                    val details = detailsOrNull { retryingNetwork(isOnline, onOffline = { emit(keptDetails(id)) }) { loadDetails(id) } }
+                    emit(details ?: keptDetails(id))
+                }
+                for (next in shortsAfter(id)) detailsOrNull { loadDetails(next) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -169,7 +180,7 @@ class VideoViewModel(
     val chat: StateFlow<LiveChat?> = details
         .map { it?.chatKey }
         .distinctUntilChanged()
-        .map { key -> key?.let { LiveChat(viewModelScope, context.isOnline()) { youTube.chat(it) } } }
+        .map { key -> key?.let { LiveChat(viewModelScope, isOnline) { youTube.chat(it) } } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Those left since the details were loaded. */
@@ -479,6 +490,8 @@ class VideoViewModel(
     private fun commentsPager(key: String) = CommentsPager(viewModelScope, key, youTube::comments)
 
     fun retry() {
+        // There's no video among them if they haven't been loaded.
+        if (details.value.let { it != null && it.video == null }) detailsTries.value++
         val controller = _player.value as? MediaController ?: return connect()
         controller.sendCustomCommand(PlaybackCommands.RETRY, Bundle.EMPTY)
     }
@@ -674,15 +687,19 @@ class VideoViewModel(
         return shorts.drop(shorts.indexOfFirst { it.id == videoId } + 1).take(DETAILS_AHEAD).map { it.id }
     }
 
-    private suspend fun loadDetails(videoId: String): VideoDetails = _shortDetails.value[videoId] ?: try {
-        youTube.details(videoId).also { details ->
-            if (_shorts.value != null) _shortDetails.update { (it + (videoId to details)).entries.toList().takeLast(MAX_DETAILS).associate { (id, known) -> id to known } }
-        }
+    private suspend fun loadDetails(videoId: String): VideoDetails = _shortDetails.value[videoId] ?: youTube.details(videoId).also { details ->
+        if (_shorts.value != null) _shortDetails.update { (it + (videoId to details)).entries.toList().takeLast(MAX_DETAILS).associate { (id, known) -> id to known } }
+    }
+
+    private suspend fun keptDetails(videoId: String) = downloads.details(videoId) ?: VideoDetails()
+
+    private suspend fun detailsOrNull(load: suspend () -> VideoDetails): VideoDetails? = try {
+        load()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w(TAG, "No details: ${e.safeDescription}")
-        downloads.details(videoId) ?: VideoDetails()
+        null
     }
 
     override fun onCleared() {

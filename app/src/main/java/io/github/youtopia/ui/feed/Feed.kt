@@ -85,7 +85,7 @@ fun Feed(
                 when (status) {
                     FeedStatus.Idle -> {}
                     FeedStatus.Loading, FeedStatus.LoadingMore -> CircularWavyProgressIndicator()
-                    is FeedStatus.Failed -> CenteredMessage(status.error.message()) { RetryButton(onRetry) }
+                    is FeedStatus.Failed -> CenteredMessage(status.error.message()) { RetryButton(status.error, onRetry) }
                     FeedStatus.HasMore, FeedStatus.End -> empty()
                 }
             }
@@ -178,7 +178,7 @@ private fun ErrorRow(failure: FeedStatus.Failed, onRetry: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(failure.error.message(), textAlign = TextAlign.Center)
-            RetryButton(onRetry)
+            RetryButton(failure.error, onRetry)
         }
     }
 }

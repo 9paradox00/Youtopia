@@ -139,7 +139,7 @@ private fun Options(state: OptionsState, onRetry: () -> Unit, content: @Composab
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )
-            RetryButton(onRetry)
+            RetryButton(state.error, onRetry)
         }
         is OptionsState.Ready -> content(state.options)
     }

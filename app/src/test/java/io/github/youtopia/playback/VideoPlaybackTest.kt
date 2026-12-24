@@ -25,6 +25,7 @@ import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.PlayerSettings
 import io.reactivex.Observable
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -39,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -48,6 +50,7 @@ class VideoPlaybackTest {
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
     private val core = FakeCore { FakeCore.refusal("") }
     private val settings = MutableStateFlow(PlayerSettings())
+    private val isOnline = MutableStateFlow(true)
     private var segments = emptyList<SponsorSegment>()
     private val skipped = mutableListOf<SkipSegment>()
 
@@ -60,7 +63,7 @@ class VideoPlaybackTest {
         YouTubeRepository(stub(), stub<MediaItemService>("getSponsorSegmentsObserve" to { Observable.just(segments) }), stub(), stub()),
         DownloadRepository(RuntimeEnvironment.getApplication(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
         settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {},
-        ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onRelated = { _, _ -> }, volume = Volume(player),
+        ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onDetails = { _, _ -> }, volume = Volume(player), isOnline = isOnline,
     )
 
     @After
@@ -109,6 +112,48 @@ class VideoPlaybackTest {
         runMainLooperUntil { playback.status.value.error != null }
         assertEquals(AppError.Network, playback.status.value.error)
         assertEquals(listOf("a"), videos.opened)
+    }
+
+    @Test
+    fun goesOnByItselfOnceTheInternetIsBack() {
+        isOnline.value = false
+        videos.errors += IOException("No route")
+        open(positionMs = 6_000)
+        runMainLooperUntil { playback.status.value.error != null }
+        ShadowLooper.idleMainLooper(1, TimeUnit.HOURS)
+        assertEquals(AppError.Network, playback.status.value.error)
+        assertEquals(1, videos.opened.size)
+        isOnline.value = true
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        assertNull(playback.status.value.error)
+        assertTrue(player.currentPosition >= 6_000)
+        assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun staysPausedOnceTheInternetIsBack() {
+        isOnline.value = false
+        videos.errors += IOException("No route")
+        open()
+        runMainLooperUntil { playback.status.value.error != null }
+        player.pause()
+        isOnline.value = true
+        ShadowLooper.idleMainLooper(1, TimeUnit.MINUTES)
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        assertFalse(player.playWhenReady)
+    }
+
+    @Test
+    fun whatHasBeenOpenedAnewIsLeftAlone() {
+        isOnline.value = false
+        videos.errors += IOException("No route")
+        open()
+        runMainLooperUntil { playback.status.value.error != null }
+        open()
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        isOnline.value = true
+        ShadowLooper.idleMainLooper(1, TimeUnit.MINUTES)
+        assertEquals(listOf("a", "a"), videos.opened)
     }
 
     @Test

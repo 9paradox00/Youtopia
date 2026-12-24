@@ -21,6 +21,8 @@ fun Context.isOnline(): Flow<Boolean> = callbackFlow {
             trySend(false)
         }
     }
+    // Without a network there'd be no word of it.
+    if (connectivity.activeNetwork == null) trySend(false)
     connectivity.registerDefaultNetworkCallback(callback)
     awaitClose { connectivity.unregisterNetworkCallback(callback) }
 }.distinctUntilChanged()

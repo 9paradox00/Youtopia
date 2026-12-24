@@ -119,7 +119,7 @@ fun PlaylistsScreen(
                         val error = state.error
                         when {
                             state.isLoading -> CircularWavyProgressIndicator()
-                            error != null -> CenteredMessage(error.message()) { RetryButton(viewModel::refresh) }
+                            error != null -> CenteredMessage(error.message()) { RetryButton(error, viewModel::refresh) }
                             else -> CenteredMessage(stringResource(R.string.no_playlists)) {
                                 Button({ isNaming = true }.felt()) { Text(stringResource(R.string.create)) }
                             }

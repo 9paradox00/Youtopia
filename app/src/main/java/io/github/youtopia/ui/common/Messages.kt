@@ -15,16 +15,24 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
 import io.github.youtopia.R
+import io.github.youtopia.appContainer
 import io.github.youtopia.data.AppError
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.touch.felt
+import kotlinx.coroutines.flow.first
 
 
 @Composable
@@ -70,6 +78,21 @@ fun CenteredMessage(
 
 @Composable
 fun RetryButton(onClick: () -> Unit) = Button(onClick.felt()) { Text(stringResource(R.string.retry)) }
+
+/** Presses itself once the network is back, if that's what was missing. */
+@Composable
+fun RetryButton(error: AppError, onClick: () -> Unit) {
+    RetryButton(onClick)
+    if (error != AppError.Network) return
+    val isOnline = LocalContext.current.appContainer.isOnline
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val currentOnClick by rememberUpdatedState(onClick)
+    LaunchedEffect(isOnline, lifecycle) {
+        isOnline.first { !it }
+        isOnline.first { it }
+        lifecycle.withStarted { currentOnClick() }
+    }
+}
 
 /** Round glass, as the other buttons of the floating bars. */
 @Composable
