@@ -7,9 +7,13 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Metadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.Clock
+import androidx.media3.common.util.CodecSpecificDataUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.MediaSource
@@ -170,12 +174,15 @@ class FileExports(
     /** An app may only write into the phone's folders through an open file, not by its path. */
     private class Into(private val output: FileOutputStream) : Muxer.Factory {
         private val usual = InAppMp4Muxer.Factory()
-        override fun create(path: String): Muxer = OnlyKnownMetadata(Mp4Muxer.Builder(output).build())
+        override fun create(path: String): Muxer = Forgiving(Mp4Muxer.Builder(output).build())
         override fun getSupportedSampleMimeTypes(trackType: Int) = usual.getSupportedSampleMimeTypes(trackType)
     }
 
-    /** What a file can't tell, Mp4Muxer fails at instead of leaving it out. */
-    private class OnlyKnownMetadata(private val muxer: Muxer) : Muxer by muxer {
+    /** Keeps Mp4Muxer from what it fails at. */
+    private class Forgiving(private val muxer: Muxer) : Muxer by muxer {
+        override fun addTrack(format: Format): Int = muxer.addTrack(format.withVp9Details())
+
+        /** What a file can't tell is left out. */
         override fun addMetadataEntry(metadataEntry: Metadata.Entry) {
             if (MuxerUtil.isMetadataSupported(metadataEntry)) muxer.addMetadataEntry(metadataEntry)
         }
@@ -186,6 +193,19 @@ class FileExports(
         const val FOLDER = "Youtopia"
         const val PROGRESS_MS = 300L
     }
+}
+
+/**
+ * Mp4Muxer reads these from the first picture, and fails if that takes less than 132 bytes, as a black one does (Media3
+ * 1.11.2). They're the same for all of YouTube's VP9 but HDR.
+ */
+@OptIn(UnstableApi::class)
+internal fun Format.withVp9Details(): Format {
+    if (sampleMimeType != MimeTypes.VIDEO_VP9 || initializationData.isNotEmpty() || ColorInfo.isTransferHdr(colorInfo)) return this
+    val details = CodecSpecificDataUtil.buildVp9CodecPrivateInitializationData(
+        /* profile= */ 0, /* level= */ 0, /* bitDepth= */ 8, /* chromaSubsampling= */ 0,
+    )
+    return buildUpon().setInitializationData(details).build()
 }
 
 /** Without what a file's name can't have, and not longer than file systems allow. */
