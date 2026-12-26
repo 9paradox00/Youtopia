@@ -39,7 +39,8 @@ class FullscreenState(val isFullscreen: Boolean, val set: (Boolean) -> Unit)
  * leaving full screen can't rely on turning.
  *
  * Whether the screen turns along with the phone is up to the user's setting in the system: unless full screen is asked
- * for, nothing is requested, and with auto-rotation off the system offers to turn with a button of its own.
+ * for, nothing is requested, and with auto-rotation off the system offers to turn with a button of its own. Only a video
+ * that's sideways already is never left upside down: it goes from one side to the other whatever the setting is.
  *
  * @param isPortraitVideo such a video takes the whole screen without turning
  * @param isMinimized such a video leaves the screen to others, however the window is
@@ -56,11 +57,6 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
 
     // Next time such a window comes with full screen again.
     LaunchedEffect(isForVideoAlone) { if (!isForVideoAlone && choice == false) choice = null }
-
-    DisposableEffect(activity, orientation) {
-        activity?.requestedOrientation = orientation
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
-    }
 
     val bars = remember(activity) {
         activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
@@ -95,6 +91,21 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
             }
         }
     }
+    // Turned sideways by the system's own offer rather than by the app, and locked so.
+    val lockedSideways = system.rotation.takeIf { !system.isAutomatic && it in listOf(Surface.ROTATION_90, Surface.ROTATION_270) }
+    var isUpsideDown by remember { mutableStateOf(false) }
+    val mayTurnOver = isPhone && isFullscreen && isForVideoAlone && !isAsked && lockedSideways != null
+    if (mayTurnOver) {
+        OnPhoneTurned { hold ->
+            // Held upright it's left to the system again: it only offers to turn if nothing is asked for.
+            isUpsideDown = hold != PhoneHold.Upright && hold.rotation != lockedSideways
+        }
+    }
+    val asked = if (mayTurnOver && isUpsideDown && activity?.isInMultiWindowMode != true) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else orientation
+    DisposableEffect(activity, asked) {
+        activity?.requestedOrientation = asked
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
     // Locked sideways, as after the system's own offer to turn, it would turn back at once. Being turned upright the
     // system moves the lock along.
     if (orientation == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT && !system.isAutomatic && system.isLockedUpright) {
@@ -115,19 +126,26 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
             // The phone may still be held sideways, so it has to be told.
             !fullscreen && isForVideoAlone -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             !fullscreen || isPortraitVideo -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            // To either side only if the system turns the screen at all.
-            else -> ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+            // To the side the phone is held on, with auto-rotation off as well.
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
     }
 }
 
-/** How a phone is held. */
-internal enum class PhoneHold { Upright, Sideways }
+/** How a phone is held. @property rotation what the screen has to be turned by for it, one of [Surface]'s */
+internal enum class PhoneHold(val rotation: Int) {
+    Upright(Surface.ROTATION_0),
+
+    /** Turned to the left, that is, counterclockwise. */
+    Left(Surface.ROTATION_90),
+    Right(Surface.ROTATION_270),
+}
 
 /** Null if it's in between, so as not to change back and forth. @param angle clockwise from upright, in degrees */
 internal fun phoneHold(angle: Int): PhoneHold? = when (angle) {
     in 0..30, in 330..359 -> PhoneHold.Upright
-    in 60..120, in 240..300 -> PhoneHold.Sideways
+    in 60..120 -> PhoneHold.Right
+    in 240..300 -> PhoneHold.Left
     // Lying flat it has none, and upside down is no way to hold it.
     else -> null
 }
@@ -159,16 +177,18 @@ private fun OnPhoneTurned(onTurned: (PhoneHold) -> Unit) {
  * What the user has the system do about the phone being turned.
  *
  * @property isAutomatic whether the screen turns along. Otherwise the system offers it with a button of its own.
- * @property isLockedUpright how the screen stays while it isn't
+ * @property rotation how the screen stays while it isn't, one of [Surface]'s
  */
-private data class SystemRotation(val isAutomatic: Boolean, val isLockedUpright: Boolean)
+private data class SystemRotation(val isAutomatic: Boolean, val rotation: Int) {
+    val isLockedUpright: Boolean get() = rotation == Surface.ROTATION_0
+}
 
 @Composable
 private fun rememberSystemRotation(): SystemRotation {
     val resolver = LocalContext.current.contentResolver
     fun read() = SystemRotation(
         isAutomatic = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1) != 0,
-        isLockedUpright = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, Surface.ROTATION_0) == Surface.ROTATION_0,
+        rotation = Settings.System.getInt(resolver, Settings.System.USER_ROTATION, Surface.ROTATION_0),
     )
     var rotation by remember { mutableStateOf(read()) }
     DisposableEffect(resolver) {

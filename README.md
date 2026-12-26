@@ -77,7 +77,8 @@ On some phones, such as vivo, showing things on the lock screen is off for every
 “Account and settings” opens the system screen where it's turned on. If the app isn't allowed notifications, that row says so.
 
 The video turns with the phone: sideways it opens in full screen, upright it goes back. If auto-rotate is off in the system,
-the screen doesn't turn by itself: Android offers it with its own button.
+the screen doesn't turn by itself: Android offers it with its own button. Only a video that's sideways already still turns
+over to the other side with the phone, so it's never upside down.
 
 ## Shorts
 
