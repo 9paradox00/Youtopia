@@ -7,12 +7,15 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.withStarted
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.BuildConfig
 import io.github.youtopia.R
 import io.github.youtopia.data.safeDescription
@@ -34,7 +37,8 @@ class InstallDeclinedException : Exception()
 /**
  * Installs an APK over the app itself. Android checks that it's signed with the same key, and refuses any other.
  *
- * The first time it asks the user whether the app may install anything, and later on goes without questions.
+ * The first time it asks the user whether the app may install anything, and later on goes without questions. Android 11
+ * and older ask every time.
  */
 class UpdateInstaller(private val context: Context) {
     private val installer = context.packageManager.packageInstaller
@@ -50,7 +54,8 @@ class UpdateInstaller(private val context: Context) {
      * not fit, the APK is downloaded whole.
      */
     suspend fun install(source: ReleaseSource, update: AppUpdate, onStep: (UpdateState) -> Unit) {
-        var profile = if (update.profileSizeBytes > 0) {
+        // It's made for the newest ones, see profile.py. Older ones find theirs in the APK.
+        var profile = if (update.profileSizeBytes > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             withContext(Dispatchers.IO) {
                 runCatching { source.profile(update) }.onFailure { Log.w(TAG, "No profile: ${it.safeDescription}") }.getOrNull()
             }
@@ -85,8 +90,10 @@ class UpdateInstaller(private val context: Context) {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
                 setSize(update.sizeBytes)
-                setInstallReason(PackageManager.INSTALL_REASON_USER)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setInstallReason(PackageManager.INSTALL_REASON_USER)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
             }
             val id = installer.createSession(params)
             try {
@@ -152,8 +159,9 @@ class UpdateInstaller(private val context: Context) {
         ContextCompat.registerReceiver(context, receiver, IntentFilter(ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
         try {
             // The system writes its answer into the intent.
-            val flags = PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            commit(PendingIntent.getBroadcast(context, id, Intent(ACTION).setPackage(context.packageName), flags).intentSender)
+            val intent = Intent(ACTION).setPackage(context.packageName)
+            val answer = PendingIntentCompat.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT, /* isMutable= */ true)
+            commit(checkNotNull(answer).intentSender)
             for (answer in answers) {
                 when (val status = answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -162,7 +170,7 @@ class UpdateInstaller(private val context: Context) {
                         // Android doesn't let an app that's out of sight open anything.
                         val lifecycle = ProcessLifecycleOwner.get().lifecycle
                         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) context.showUpdateNotice(
-                            context.getString(R.string.update_ready), context.getString(R.string.tap_to_install),
+                            AppLanguage.of(context).getString(R.string.update_ready), AppLanguage.of(context).getString(R.string.tap_to_install),
                         )
                         lifecycle.withStarted {
                             context.startActivity(checkNotNull(question).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

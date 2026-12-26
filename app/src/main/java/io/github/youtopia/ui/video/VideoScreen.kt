@@ -2,6 +2,7 @@ package io.github.youtopia.ui.video
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,6 +85,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Channel
@@ -595,9 +598,15 @@ private fun FitMiniWindow(window: MiniWindow, takenBottom: TakenBottom) {
 @Composable
 private fun VideoGlow(video: Video) {
     val surface = MaterialTheme.colorScheme.surface
+    val context = LocalContext.current
+    // Android 11 and older can't blur: there it's made so small that nothing but the colours is left, with no soft lower edge.
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val picture: Any? = if (canBlur) video.thumbnailUrl else remember(context, video.thumbnailUrl) {
+        ImageRequest.Builder(context).data(video.thumbnailUrl).size(8, 5).precision(Precision.EXACT).build()
+    }
     Box(Modifier.fillMaxSize().background(surface)) {
         AsyncImage(
-            model = video.thumbnailUrl,
+            model = picture,
             contentDescription = null,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(72.dp, BlurredEdgeTreatment.Unbounded)
                 .graphicsLayer { alpha = 0.75f },
@@ -605,7 +614,7 @@ private fun VideoGlow(video: Video) {
         )
         Box(
             Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0f to surface.copy(alpha = 0.25f), 0.65f to surface.copy(alpha = 0.85f)),
+                Brush.verticalGradient(0f to surface.copy(alpha = 0.25f), (if (canBlur) 0.65f to surface.copy(alpha = 0.85f) else 0.6f to surface)),
             ),
         )
     }

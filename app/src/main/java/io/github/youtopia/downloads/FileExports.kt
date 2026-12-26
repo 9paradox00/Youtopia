@@ -1,11 +1,17 @@
 package io.github.youtopia.downloads
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.Format
@@ -33,6 +39,7 @@ import androidx.media3.transformer.Transformer
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.keepGoing
+import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -103,12 +110,43 @@ class FileExports(
         val video = info.video
         val source = source(video)
         val folder = "${if (video.isSoundOnly) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES}/$FOLDER"
+        val name = fileName(info.channel?.name ?: video.author, video.title, video.isSoundOnly)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            intoCollection(folder, name, video.isSoundOnly) { mux(source, video.isSoundOnly, it, onProgress) }
+        } else {
+            intoFolder(folder, name) { mux(source, video.isSoundOnly, it, onProgress) }
+        }
+        return folder
+    }
+
+    /** Needs the permission to write there, see [mayWriteFiles]. */
+    private suspend fun intoFolder(folder: String, name: String, write: suspend (FileOutputStream) -> Unit) {
+        @Suppress("DEPRECATION")
+        val directory = File(Environment.getExternalStorageDirectory(), folder)
+        // Others don't see it until it's whole.
+        val part = File(directory, ".$name.part")
+        try {
+            withContext(Dispatchers.IO) {
+                directory.mkdirs()
+                FileOutputStream(part)
+            }.use { write(it) }
+            val file = freeName(directory, name)
+            withContext(Dispatchers.IO) { if (!part.renameTo(file)) throw IOException("The file can't be named") }
+            MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
+        } catch (e: Exception) {
+            withContext(NonCancellable + Dispatchers.IO) { part.delete() }
+            throw e
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private suspend fun intoCollection(folder: String, name: String, isSoundOnly: Boolean, write: suspend (FileOutputStream) -> Unit) {
         val collection =
-            if (video.isSoundOnly) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            if (isSoundOnly) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             else MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName(info.channel?.name ?: video.author, video.title, video.isSoundOnly))
-            put(MediaStore.MediaColumns.MIME_TYPE, if (video.isSoundOnly) "audio/mp4" else "video/mp4")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, if (isSoundOnly) "audio/mp4" else "video/mp4")
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             // Others don't see it until it's whole.
             put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -117,11 +155,10 @@ class FileExports(
         val uri = withContext(Dispatchers.IO) { resolver.insert(collection, values) } ?: throw IOException("No place for the file")
         try {
             val file = withContext(Dispatchers.IO) { resolver.openFileDescriptor(uri, "rw") } ?: throw IOException("The file can't be written")
-            file.use { mux(source, video.isSoundOnly, FileOutputStream(it.fileDescriptor), onProgress) }
+            file.use { write(FileOutputStream(it.fileDescriptor)) }
             withContext(Dispatchers.IO) {
                 resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
-            return folder
         } catch (e: Exception) {
             withContext(NonCancellable + Dispatchers.IO) { resolver.delete(uri, null, null) }
             throw e
@@ -206,6 +243,18 @@ internal fun Format.withVp9Details(): Format {
         /* profile= */ 0, /* level= */ 0, /* bitDepth= */ 8, /* chromaSubsampling= */ 0,
     )
     return buildUpon().setInitializationData(details).build()
+}
+
+/** Whether files can be saved without asking the user: from Android 10 on always. */
+fun Context.mayWriteFiles(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+    ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+/** Like "Title (2).mp4" if there's one already, as newer Android versions do by themselves. */
+internal fun freeName(directory: File, name: String): File {
+    val dot = name.lastIndexOf('.')
+    return generateSequence(1) { it + 1 }
+        .map { File(directory, if (it == 1) name else "${name.take(dot)} ($it)${name.drop(dot)}") }
+        .first { !it.exists() }
 }
 
 /** Without what a file's name can't have, and not longer than file systems allow. */

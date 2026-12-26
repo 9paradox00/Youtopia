@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.touch
 
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.runtime.Composable
@@ -99,8 +100,13 @@ fun TouchSettings(isEnabled: Boolean, content: @Composable () -> Unit) {
 }
 
 /** A simple motor only buzzes, and that at every press is worse than nothing. */
-private fun Vibrator.isCrisp(): Boolean =
-    areEffectsSupported(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_CLICK).none { it == Vibrator.VIBRATION_EFFECT_SUPPORT_NO }
+private fun Vibrator.isCrisp(): Boolean = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+        areEffectsSupported(VibrationEffect.EFFECT_TICK, VibrationEffect.EFFECT_CLICK).none { it == Vibrator.VIBRATION_EFFECT_SUPPORT_NO }
+    // The nearest that older ones tell.
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O -> hasAmplitudeControl()
+    else -> false
+}
 
 /** What's worth even a buzz. */
 private val RARE = setOf(Touch.Hold.type, Touch.Refused.type)

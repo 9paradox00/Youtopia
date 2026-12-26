@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
@@ -51,6 +52,8 @@ abstract class LongWorkService<S>(private val id: Int) : Service() {
         checkNotNull(getSystemService<PowerManager>()).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Youtopia:work")
             .apply { setReferenceCounted(false) }
     }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.of(newBase))
 
     override fun onBind(intent: Intent): IBinder? = null
 
@@ -114,7 +117,8 @@ inline fun <reified T : LongWorkService<*>> Context.keepGoing() = keepGoing(Inte
 internal fun Context.keepGoing(service: Intent) {
     try {
         ContextCompat.startForegroundService(this, service)
-    } catch (e: ForegroundServiceStartNotAllowedException) {
+    } catch (e: IllegalStateException) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || e !is ForegroundServiceStartNotAllowedException) throw e
         // Then it goes on for as long as Android lets it.
         Log.w("LongWork", "Not allowed: ${e.message}")
     }

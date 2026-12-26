@@ -149,7 +149,7 @@ fun BoxScope.PlaybackSettingsSheet(
                     onChange = onAutoplay,
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                SwitchRow(
+                if (canHavePictureInPicture) SwitchRow(
                     title = stringResource(R.string.picture_in_picture),
                     hint = stringResource(R.string.picture_in_picture_hint),
                     checked = pictureInPicture,

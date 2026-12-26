@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.LocalPlainPanels
 import kotlinx.coroutines.channels.BufferOverflow
@@ -39,7 +40,7 @@ class Notices(private val context: Context) {
         channel.trySend(text)
     }
 
-    fun tell(@StringRes text: Int) = tell(context.getString(text))
+    fun tell(@StringRes text: Int) = tell(AppLanguage.of(context).getString(text))
 }
 
 /** Shows the [notices] over all the screens. */

@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.account
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.UserAccount
@@ -55,6 +57,7 @@ import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.GlassTopBar
 import io.github.youtopia.ui.glass.QuestionSheet
 import io.github.youtopia.ui.glass.StatusBarBlur
+import io.github.youtopia.ui.glass.canHaveGlass
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.links.LinksHelp
@@ -66,6 +69,7 @@ import io.github.youtopia.ui.updates.UpdatesViewModel
 import io.github.youtopia.ui.updates.VersionRow
 import io.github.youtopia.ui.video.Choice
 import io.github.youtopia.ui.video.SkipSheet
+import io.github.youtopia.ui.video.canHavePictureInPicture
 import io.github.youtopia.ui.video.skipText
 
 
@@ -182,7 +186,7 @@ fun AccountScreen(
                         checked = shortsAtOnce,
                         onChange = viewModel::setShortsAtOnce,
                     )
-                    SwitchRow(
+                    if (canHavePictureInPicture) SwitchRow(
                         title = stringResource(R.string.picture_in_picture),
                         hint = stringResource(R.string.picture_in_picture_hint),
                         checked = pictureInPicture,
@@ -203,8 +207,11 @@ fun AccountScreen(
                     LockScreenRow()
                 }
             }
-            SectionTitle(stringResource(R.string.links))
-            GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
+            // Older ones ask every time which app is to open a link, and there's nothing to set up.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SectionTitle(stringResource(R.string.links))
+                GlassSurface(Modifier.fillMaxWidth()) { LinksRow { isExplainingLinks = true } }
+            }
             SectionTitle(stringResource(R.string.appearance))
             GlassSurface(Modifier.fillMaxWidth()) {
                 Column {
@@ -212,7 +219,7 @@ fun AccountScreen(
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.language)) },
                         modifier = Modifier.clickable(onClick = { isChoosingLanguage = true }.felt()),
-                        supportingContent = { Text(remember { chosenLanguage(context) }?.ownName() ?: stringResource(R.string.language_of_phone)) },
+                        supportingContent = { Text(remember { AppLanguage.chosen(context) }?.ownName() ?: stringResource(R.string.language_of_phone)) },
                         leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_language), contentDescription = null) },
                         colors = onGlass(),
                     )
@@ -229,7 +236,7 @@ fun AccountScreen(
                         checked = touchFeedback,
                         onChange = viewModel::setTouchFeedback,
                     )
-                    SwitchRow(
+                    if (canHaveGlass) SwitchRow(
                         title = stringResource(R.string.reduce_transparency),
                         hint = stringResource(R.string.reduce_transparency_hint),
                         checked = reduceTransparency,
@@ -257,7 +264,9 @@ fun AccountScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             navigation = { BackButton(onBack) },
         )
-        GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            GlassSheet(isExplainingLinks, onDismiss = { isExplainingLinks = false }) { LinksHelp() }
+        }
         GlassSheet(isExplainingGestures, onDismiss = { isExplainingGestures = false }) { GesturesHelp() }
         SkipSheet(isChoosingSkip, skipped, viewModel::setSkip, onDismiss = { isChoosingSkip = false })
         LanguageSheet(isChoosingLanguage, onDismiss = { isChoosingLanguage = false })

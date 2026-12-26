@@ -20,6 +20,7 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.AppError
@@ -30,9 +31,9 @@ import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.Playlist
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.Refused
 import io.github.youtopia.data.SkipCategory
-import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Subtitles
@@ -362,7 +363,7 @@ class VideoViewModel(
     } catch (e: Exception) {
         Log.w(TAG, "No title of a playlist: ${e.safeDescription}")
         null
-    } ?: context.getString(R.string.playlist)
+    } ?: AppLanguage.of(context).getString(R.string.playlist)
 
     /** @param feed what to go through from this one on, which goes on as its end comes near */
     fun openShorts(video: Video, feed: FeedPager, startMs: Long? = null) {
@@ -601,7 +602,7 @@ class VideoViewModel(
             } catch (e: Exception) {
                 Log.w(TAG, "No comment deleted: ${e.safeDescription}")
                 val reason = (e as? Refused)?.reason
-                val problem = context.getString(if (e is Refused) R.string.comment_deletion_refused else R.string.comment_not_deleted)
+                val problem = AppLanguage.of(context).getString(if (e is Refused) R.string.comment_deletion_refused else R.string.comment_not_deleted)
                 notices.tell(listOfNotNull(problem, reason).joinToString("\n"))
             } finally {
                 deleting -= comment.id

@@ -6,6 +6,7 @@ import android.net.http.HttpEngine
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,15 +21,16 @@ import java.time.Duration
  *
  * Names are still looked up the way the phone is set to, private DNS included.
  *
- * @property engine null on Android 13 without its updates, there everything goes through the older client
+ * @property engine null on Android 11 and older, and on later ones without their updates: there everything goes through the
+ * older client
  */
 class HttpStack(context: Context) {
-    val engine: HttpEngine? = if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 7) create(context) else null
+    val engine: HttpEngine? = if (hasHttpEngine()) create(context) else null
 
     fun open(url: String): HttpURLConnection {
         val address = URL(url)
-        val isForEngine = address.protocol == "https" && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 7
-        return (if (isForEngine) engine?.openConnection(address) else null) as? HttpURLConnection
+        val isForEngine = address.protocol == "https"
+        return (if (isForEngine && hasHttpEngine()) engine?.openConnection(address) else null) as? HttpURLConnection
             ?: address.openConnection() as HttpURLConnection
     }
 
@@ -71,3 +73,8 @@ class HttpStack(context: Context) {
         val REMEMBERED: Duration = Duration.ofDays(1)
     }
 }
+
+/** Whether this Android has the engine: it came with an update of a part of the system. */
+@ChecksSdkIntAtLeast(api = 7, extension = Build.VERSION_CODES.S)
+internal fun hasHttpEngine(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 7

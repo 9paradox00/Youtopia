@@ -1,5 +1,6 @@
 package io.github.youtopia
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,6 +27,11 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     /** What another app has asked to open. */
     private var link by mutableStateOf<YouTubeLink?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppLanguage.applyTo(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

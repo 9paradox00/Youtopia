@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.content.pm.verify.domain.DomainVerificationManager
 import android.content.pm.verify.domain.DomainVerificationUserState
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,12 +40,12 @@ import io.github.youtopia.R
 import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.touch.felt
 
-
 private const val YOUTUBE_APP = "com.google.android.youtube"
 
 private enum class LinksState { On, Partly, Off }
 
 /** Whether links to YouTube open in this app, which only the user can allow, and only in the system's settings. */
+@RequiresApi(Build.VERSION_CODES.S)
 private fun Context.linksState(): LinksState {
     val state = getSystemService(DomainVerificationManager::class.java)?.getDomainVerificationUserState(packageName)
     val sites = state?.hostToStateMap?.values.orEmpty()
@@ -55,6 +57,7 @@ private fun Context.linksState(): LinksState {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.S)
 @Composable
 fun LinksRow(onClick: () -> Unit) {
     val context = LocalContext.current
@@ -79,6 +82,7 @@ fun LinksRow(onClick: () -> Unit) {
 }
 
 /** What to do in the settings, for a sheet. */
+@RequiresApi(Build.VERSION_CODES.S)
 @Composable
 fun LinksHelp() {
     val context = LocalContext.current
@@ -122,6 +126,7 @@ private fun Context.isInstalled(app: String): Boolean = try {
     false
 }
 
+@RequiresApi(Build.VERSION_CODES.S)
 private fun Context.openLinkSettings(app: String) {
     val address = Uri.fromParts("package", app, null)
     try {

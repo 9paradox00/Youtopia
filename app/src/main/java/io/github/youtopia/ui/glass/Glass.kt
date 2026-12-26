@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.PowerManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -97,6 +98,9 @@ fun denseGlass(): GlassStyle {
 /** Corners that ease into the edges, as the glass has them. */
 fun smoothShape(radius: Dp): Shape = ContinuousRoundedCornerShape(radius)
 
+/** Whether Android can draw glass. Older versions always have plain panels, see [GlassSettings]. */
+val canHaveGlass: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
 /** Whether glass is replaced with plain panels. */
 val LocalPlainPanels = staticCompositionLocalOf { false }
 
@@ -109,7 +113,7 @@ fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) 
     val isPowerSaving = rememberIsPowerSaveMode()
     val context = LocalContext.current
     val isWeak = remember(context) { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
-    CompositionLocalProvider(LocalPlainPanels provides (reduceTransparency || isPowerSaving || isWeak), content = content)
+    CompositionLocalProvider(LocalPlainPanels provides (!canHaveGlass || reduceTransparency || isPowerSaving || isWeak), content = content)
 }
 
 /**
@@ -131,7 +135,7 @@ fun GlassScreen(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
         Box(modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().hazeSource(state, BACKGROUND_LAYER)) { background() }
+            Box(Modifier.matchParentSize().glassSource(state, BACKGROUND_LAYER)) { background() }
             content()
         }
     }
@@ -148,7 +152,10 @@ fun Modifier.drawnOnce(alpha: () -> Float = { 1f }): Modifier = graphicsLayer {
 
 /** Marks scrolling content, which the glass floating over it refracts. */
 @Composable
-fun Modifier.glassContent(): Modifier = hazeSource(LocalHazeState.current, CONTENT_LAYER)
+fun Modifier.glassContent(): Modifier = glassSource(LocalHazeState.current, CONTENT_LAYER)
+
+/** Without glass there's nothing to keep a copy of what's drawn for. */
+private fun Modifier.glassSource(state: HazeState, layer: Float) = if (canHaveGlass) hazeSource(state, layer) else this
 
 /**
  * Soft patches of the wallpaper's colours: something for the glass to show without catching the eye.

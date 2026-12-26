@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +50,9 @@ enum class LockScreenPlayer {
 
 fun lockScreenPlayer(context: Context): LockScreenPlayer {
     val notifications = context.getSystemService(NotificationManager::class.java)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return if (notifications.areNotificationsEnabled()) LockScreenPlayer.Allowed else LockScreenPlayer.NotificationsOff
+    }
     // Made the first time something plays.
     val channel = notifications.getNotificationChannel(PlaybackService.CHANNEL)
     return when {
@@ -70,7 +75,11 @@ fun LockScreenRow() {
     }
     val open = {
         context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            },
         )
     }
     Row(

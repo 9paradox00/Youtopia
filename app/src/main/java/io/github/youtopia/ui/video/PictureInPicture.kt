@@ -9,9 +9,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.os.Build
+import android.util.Log
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +35,10 @@ import androidx.media3.session.R as Media3R
 import io.github.youtopia.R
 import kotlin.math.roundToInt
 
+/** Whether Android has small windows for video. */
+@get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
+val canHavePictureInPicture: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+
 /** Whether the app is shown in the small window. */
 @Composable
 fun rememberIsInPictureInPicture(): Boolean {
@@ -45,7 +53,7 @@ fun rememberIsInPictureInPicture(): Boolean {
 }
 
 /**
- * Lets the system turn the app into a small window with the video when the user leaves it, while [isEnabled].
+ * Has the app turn into a small window with the video when the user leaves it, while [isEnabled].
  *
  * @param bounds of the player in the window, null while it's moving
  */
@@ -62,31 +70,59 @@ fun AutoPictureInPicture(
     val isSupported = remember(activity) {
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
-    if (!isSupported) return
+    if (!isSupported || !canHavePictureInPicture) return
 
     PlaybackActionReceiver(player)
     val currentBounds by rememberUpdatedState(bounds)
+    val lastParams = remember { mutableStateOf<PictureInPictureParams?>(null) }
     LaunchedEffect(activity, isEnabled, isPlaying, videoWidth, videoHeight) {
         snapshotFlow { currentBounds() }.collect { bounds ->
             val params = PictureInPictureParams.Builder()
-                .setAutoEnterEnabled(isEnabled)
+                .enterAutomatically(isEnabled)
                 .setActions(listOf(playbackAction(activity, isPlaying)))
             if (videoWidth > 0 && videoHeight > 0) {
                 params.setAspectRatio(aspectRatio(videoWidth, videoHeight))
                 if (isEnabled) bounds?.let { params.setSourceRectHint(pictureIn(it, videoWidth, videoHeight)) }
             }
-            activity.setPictureInPictureParams(params.build())
+            lastParams.value = params.build().also(activity::setPictureInPictureParams)
+        }
+    }
+    if (isEnabled && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) OnLeaving {
+        try {
+            lastParams.value?.let(activity::enterPictureInPictureMode)
+        } catch (e: IllegalStateException) {
+            // Without the window the sound still goes on.
+            Log.w("PictureInPicture", "No window: ${e.message}")
         }
     }
     // Other screens have no video to show.
     DisposableEffect(activity) {
-        onDispose { activity.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) }
+        onDispose { activity.setPictureInPictureParams(PictureInPictureParams.Builder().enterAutomatically(false).build()) }
+    }
+}
+
+/** From Android 12 on the system does it by itself, before that the app has to ask for it as it's being left. */
+@RequiresApi(Build.VERSION_CODES.O)
+private fun PictureInPictureParams.Builder.enterAutomatically(isEnabled: Boolean) = apply {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(isEnabled)
+}
+
+/** Tells that the user is leaving the app for the home screen or another one. */
+@Composable
+private fun OnLeaving(onLeaving: () -> Unit) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val currentOnLeaving by rememberUpdatedState(onLeaving)
+    DisposableEffect(activity) {
+        val listener = Runnable { currentOnLeaving() }
+        activity.addOnUserLeaveHintListener(listener)
+        onDispose { activity.removeOnUserLeaveHintListener(listener) }
     }
 }
 
 /**
  * The only button in the small window, which has no room for more. It's sent back to the app as a broadcast.
  */
+@RequiresApi(Build.VERSION_CODES.O)
 private fun playbackAction(context: Context, isPlaying: Boolean): RemoteAction {
     fun action(control: Int, icon: Int, title: Int) = RemoteAction(
         Icon.createWithResource(context, icon),

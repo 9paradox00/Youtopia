@@ -3,6 +3,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Channel
@@ -71,8 +72,8 @@ class LinkViewModel(
             LinkState.Found(LinkTarget.ToVideo(video(link), link.startMs, link.playlistId?.let { Playlist(it, title = "") }))
         is YouTubeLink.ToPlaylist -> {
             val title = when (link.id) {
-                Playlist.WATCH_LATER -> context.getString(R.string.watch_later)
-                else -> youTube.playlistTitle(link.id) ?: context.getString(R.string.playlist)
+                Playlist.WATCH_LATER -> AppLanguage.of(context).getString(R.string.watch_later)
+                else -> youTube.playlistTitle(link.id) ?: AppLanguage.of(context).getString(R.string.playlist)
             }
             LinkState.Found(LinkTarget.ToPlaylist(Playlist(link.id, title)))
         }

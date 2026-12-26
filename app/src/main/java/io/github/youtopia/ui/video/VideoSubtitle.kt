@@ -1,6 +1,7 @@
 package io.github.youtopia.ui.video
 
 import android.icu.text.CompactDecimalFormat
+import android.icu.text.DateFormatSymbols
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
 import android.icu.text.RelativeDateTimeFormatter.Direction
@@ -9,9 +10,7 @@ import io.github.youtopia.data.Video
 import io.github.youtopia.data.VideoDetails
 import java.time.DateTimeException
 import java.time.LocalDate
-import java.time.Month
 import java.time.Period
-import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -91,7 +90,8 @@ private fun parseDate(date: String, locale: Locale): LocalDate? {
 
 private fun monthNamed(name: String, locale: Locale): Int? = listOf(locale, Locale.ENGLISH).firstNotNullOfOrNull { language ->
     val start = name.lowercase(language)
-    val months = Month.entries.map { it.getDisplayName(TextStyle.FULL, language).lowercase(language) }
+    // The way they are in a date: "мая", not "май". On old Android versions java.time only knows the latter.
+    val months = DateFormatSymbols.getInstance(language).getMonths(DateFormatSymbols.FORMAT, DateFormatSymbols.WIDE).map { it.lowercase(language) }
     // "juil." has to be told from "juin".
     (months.indexOfFirst { it.startsWith(start) }.takeIf { it >= 0 } ?: months.indexOfFirst { it.take(3) == start.take(3) }.takeIf { it >= 0 })?.plus(1)
 }

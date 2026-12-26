@@ -3,8 +3,10 @@ package io.github.youtopia.updates
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.BuildConfig
 import io.github.youtopia.R
 import kotlinx.coroutines.CoroutineScope
@@ -17,17 +19,22 @@ class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         // Otherwise it was put there by hand, or by a computer.
-        val source = context.packageManager.getInstallSourceInfo(context.packageName)
-        if (source.installingPackageName != context.packageName) return
+        if (context.installer() != context.packageName) return
         val result = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             delay(OPENING_MS)
             val isOpen = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-            if (!isOpen) context.showUpdateNotice(
-                context.getString(R.string.updated_to, BuildConfig.VERSION_NAME), context.getString(R.string.tap_to_open),
-            )
+            val app = AppLanguage.of(context.applicationContext)
+            if (!isOpen) app.showUpdateNotice(app.getString(R.string.updated_to, BuildConfig.VERSION_NAME), app.getString(R.string.tap_to_open))
             result.finish()
         }
+    }
+
+    private fun Context.installer(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        packageManager.getInstallSourceInfo(packageName).installingPackageName
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.getInstallerPackageName(packageName)
     }
 
     private companion object {

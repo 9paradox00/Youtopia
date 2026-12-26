@@ -1,9 +1,7 @@
 package io.github.youtopia
 
 import android.content.Context
-import android.os.Build
 import android.os.SystemClock
-import android.os.ext.SdkExtensions
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
@@ -26,13 +24,14 @@ import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.KeptHome
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.QuickClient
-import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.QuickStreams
+import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
+import io.github.youtopia.data.hasHttpEngine
 import io.github.youtopia.data.isDataSaved
 import io.github.youtopia.data.isOnline
 import io.github.youtopia.data.networkChanges
@@ -149,7 +148,7 @@ class AppContainer(val context: Context) {
     val notices = Notices(context)
     val exports by lazy {
         FileExports(context, downloads, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
-            val text = if (it is ExportState.Done) context.getString(R.string.file_saved, it.folder) else context.getString(R.string.file_not_saved)
+            val text = if (it is ExportState.Done) AppLanguage.of(context).getString(R.string.file_saved, it.folder) else AppLanguage.of(context).getString(R.string.file_not_saved)
             notices.tell(text)
         }
     }
@@ -194,7 +193,7 @@ class AppContainer(val context: Context) {
     @OptIn(UnstableApi::class)
     private fun createHttp(): DataSource.Factory {
         val older = DefaultHttpDataSource.Factory().setUserAgent(DefaultHeaders.APP_USER_AGENT).setAllowCrossProtocolRedirects(true)
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) < 7) return older
+        if (!hasHttpEngine()) return older
         val engine = httpStack.engine ?: return older
         return HttpEngineDataSource.Factory(engine, Dispatchers.IO.asExecutor()).setUserAgent(DefaultHeaders.APP_USER_AGENT)
     }

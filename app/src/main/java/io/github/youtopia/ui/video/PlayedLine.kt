@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.video
 
+import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS
 import android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS
@@ -95,7 +96,11 @@ private fun areButtonsAboutToGo(isOn: Boolean): Boolean {
         val stay = if (isOn == wasOn) SHOWN_FOR_MS else SHOWN_AFTER_TOUCH_FOR_MS
         wasOn = isOn
         // The user may have asked for more time in the settings of the phone.
-        val allowed = accessibility.getRecommendedTimeoutMillis(stay, FLAG_CONTENT_ICONS or FLAG_CONTENT_CONTROLS)
+        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            accessibility.getRecommendedTimeoutMillis(stay, FLAG_CONTENT_ICONS or FLAG_CONTENT_CONTROLS)
+        } else {
+            stay
+        }
         delay((allowed - BACKING_FADE_MS).milliseconds)
         areAboutToGo = true
     }

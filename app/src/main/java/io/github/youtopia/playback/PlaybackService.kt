@@ -35,6 +35,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.openAppIntent
@@ -66,6 +67,8 @@ class PlaybackService : MediaSessionService() {
     private lateinit var like: PlayingLike
 
     private val pauseUnseen = PauseUnseen(this, app()) { session?.player?.pause() }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.of(newBase))
 
     override fun onCreate() {
         super.onCreate()

@@ -1,6 +1,7 @@
 package io.github.youtopia.downloads
 
 import android.app.Notification
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
@@ -8,6 +9,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Scheduler
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.openAppIntent
@@ -18,6 +20,8 @@ class VideoDownloadService : DownloadService(
     NOTIFICATION_ID, DEFAULT_FOREGROUND_NOTIFICATION_UPDATE_INTERVAL, CHANNEL, R.string.downloads, 0,
 ) {
     private val notifications by lazy { DownloadNotificationHelper(this, CHANNEL) }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.of(newBase))
 
     override fun getDownloadManager(): DownloadManager = appContainer.downloads.manager
 

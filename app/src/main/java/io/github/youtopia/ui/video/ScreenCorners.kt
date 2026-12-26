@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.video
 
+import android.os.Build
 import android.view.RoundedCorner
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
@@ -25,8 +26,15 @@ fun screenCornerInsets(size: Dp, gap: Dp): WindowInsets {
     val window = LocalWindowInfo.current.containerSize
     // The largest one for all of them: what faces each other stays symmetrical, however the phone is turned.
     val screenRadius = remember(view, window) {
+        // Older ones don't tell.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@remember 0
         val insets = view.rootWindowInsets
-        CORNERS.maxOf { insets?.getRoundedCorner(it)?.radius ?: 0 }
+        listOf(
+            RoundedCorner.POSITION_TOP_LEFT,
+            RoundedCorner.POSITION_TOP_RIGHT,
+            RoundedCorner.POSITION_BOTTOM_LEFT,
+            RoundedCorner.POSITION_BOTTOM_RIGHT,
+        ).maxOf { insets?.getRoundedCorner(it)?.radius ?: 0 }
     }
     val inset = with(LocalDensity.current) { cornerInset(screenRadius.toFloat(), size.toPx() / 2, gap.toPx()) }
     return WindowInsets(inset, inset, inset, inset)
@@ -35,10 +43,3 @@ fun screenCornerInsets(size: Dp, gap: Dp): WindowInsets {
 /** How much further from both edges a circle has to be to keep the [gap] to the curve as well. */
 fun cornerInset(screenRadius: Float, radius: Float, gap: Float): Int =
     ceil((screenRadius - radius - gap).coerceAtLeast(0f) * (1 - 1 / sqrt(2f))).toInt()
-
-private val CORNERS = listOf(
-    RoundedCorner.POSITION_TOP_LEFT,
-    RoundedCorner.POSITION_TOP_RIGHT,
-    RoundedCorner.POSITION_BOTTOM_LEFT,
-    RoundedCorner.POSITION_BOTTOM_RIGHT,
-)

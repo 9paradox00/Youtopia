@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.session.R as Media3R
+import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.openAppIntent
 
@@ -21,7 +22,7 @@ fun Context.showUpdateNotice(title: String, text: String) {
     val notifications = NotificationManagerCompat.from(this)
     notifications.createNotificationChannel(
         NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-            .setName(getString(R.string.updates))
+            .setName(AppLanguage.of(this).getString(R.string.updates))
             .setSound(null, null)
             .build(),
     )

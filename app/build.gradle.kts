@@ -41,6 +41,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time on Android 7.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -52,6 +54,8 @@ android {
         // The core has Cronet on its classpath but doesn't use it. The library is 5 MB per ABI and isn't
         // aligned for 16 KB memory pages, which newer Android versions warn about.
         jniLibs.excludes += "**/libcronet.*.so"
+        // As it would be without Android 7 and 8: newer ones run it right out of the APK.
+        dex.useLegacyPackaging = false
     }
 
     // The tests check that the app can read what this makes.
@@ -66,6 +70,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(project(":mediaserviceinterfaces"))
     implementation(project(":youtubeapi"))
     implementation(project(":sharedutils"))

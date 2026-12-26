@@ -29,13 +29,18 @@ class App : Application(), SingletonImageLoader.Factory {
         RxHelper.setupGlobalErrorHandler()
         // Must come before any call to the core: gives it a context, its storage and the language.
         GlobalPreferences.instance(this)
-        tellLanguage(resources.configuration.locales[0])
+        takeLanguage()
         container = AppContainer(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        tellLanguage(newConfig.locales[0])
+        takeLanguage()
+    }
+
+    private fun takeLanguage() {
+        AppLanguage.setDefault(this)
+        tellLanguage(AppLanguage.of(this).resources.configuration.locales[0])
     }
 
     /**
@@ -44,7 +49,7 @@ class App : Application(), SingletonImageLoader.Factory {
      */
     private fun tellLanguage(locale: Locale) = LocaleManager.instance().run {
         language = locale.toLanguageTag()
-        country = locale.country.ifEmpty { getSystemService(android.app.LocaleManager::class.java).systemLocales[0]?.country.orEmpty() }
+        country = locale.country.ifEmpty { AppLanguage.ofPhone(this@App)?.country.orEmpty() }
     }
 
     @OptIn(ExperimentalCoilApi::class)

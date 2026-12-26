@@ -1,6 +1,9 @@
 package io.github.youtopia.ui.downloads
 
+import android.Manifest
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +48,7 @@ import io.github.youtopia.downloads.DownloadState
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.downloads.VideoDownload
+import io.github.youtopia.downloads.mayWriteFiles
 import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
@@ -209,7 +213,10 @@ private fun DownloadActions(
     onRemove: (VideoDownload) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val exports = LocalContext.current.appContainer.exports
+    val context = LocalContext.current
+    val exports = context.appContainer.exports
+    // Refused, it fails, and the sheet says so.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { exports.start(download) }
     val export = exports.states.collectAsStateWithLifecycle().value[download.info.id]
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(download.statusText(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
@@ -240,7 +247,10 @@ private fun DownloadActions(
                 )
             }
             if (download.state == DownloadState.Done && (export == null || export == ExportState.Failed)) {
-                Button({ exports.start(download) }.felt(Touch.Done)) { Text(stringResource(R.string.save_file)) }
+                val save = {
+                    if (context.mayWriteFiles()) exports.start(download) else permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                }
+                Button(save.felt(Touch.Done)) { Text(stringResource(R.string.save_file)) }
             }
             if (download.state is DownloadState.Failed) {
                 Button(

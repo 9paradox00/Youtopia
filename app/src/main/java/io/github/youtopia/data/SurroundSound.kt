@@ -3,6 +3,7 @@ package io.github.youtopia.data
 import android.content.Context
 import android.media.AudioManager
 import android.media.Spatializer
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -20,11 +21,15 @@ import org.json.JSONObject
  */
 @OptIn(UnstableApi::class)
 class SurroundSound(private val context: Context) {
-    private val spatializer by lazy { context.getSystemService(AudioManager::class.java).spatializer }
+    /** Null before Android 12L, which can't. */
+    private val spatializer by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) context.getSystemService(AudioManager::class.java).spatializer else null
+    }
 
     /** @param mimeType one of [TYPES] */
     fun canPlay(mimeType: String): Boolean {
-        val isSpatial = spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
+        val isSpatial = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2 &&
+            spatializer?.immersiveAudioLevel.let { it != null && it != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE }
         return if (mimeType == MimeTypes.AUDIO_AAC) isSpatial else isDecoded(mimeType) || !isSpatial && isPassedOn(mimeType)
     }
 
