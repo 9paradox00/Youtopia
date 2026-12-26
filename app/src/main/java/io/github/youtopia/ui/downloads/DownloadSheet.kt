@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import io.github.youtopia.downloads.DownloadState
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.KeptCopies
 import io.github.youtopia.downloads.VideoDownload
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.glass.GlassGroup
@@ -130,7 +130,7 @@ private fun OptionRows(options: List<DownloadOption>, free: Long, onSelect: (Dow
 @Composable
 private fun Options(state: OptionsState, onRetry: () -> Unit, content: @Composable (DownloadOptions) -> Unit) {
     when (state) {
-        OptionsState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+        OptionsState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
         is OptionsState.Failed -> Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 when (val error = state.error) {

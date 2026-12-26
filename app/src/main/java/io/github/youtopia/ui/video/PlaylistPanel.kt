@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Video
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.rememberDeviceFling
@@ -121,7 +121,7 @@ fun PlaylistPanel(
             items(videos, key = { it.id }) { VideoRow(it, onClick = { onVideoClick(it) }, isOpen = it.id == video.id) }
             when (val status = state.status) {
                 FeedStatus.LoadingMore -> item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
                 }
                 is FeedStatus.Failed -> item {
                     Column(

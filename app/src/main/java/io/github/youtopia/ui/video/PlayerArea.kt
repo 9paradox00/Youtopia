@@ -306,7 +306,7 @@ fun PlayerOverlay(
             WindowInsets(0)
         }
         if (player == null || state == null) {
-            if (error == null) PlayerSpinner(Modifier.align(Alignment.Center))
+            if (error == null) PlayerSpinner(Modifier.align(Alignment.Center), width = sizes.play)
         } else {
             // Above the bar with the time, whether that's shown or not: this way it doesn't jump.
             val skipNoteBottom = sizes.bar + ControlsPadding * 2 + if (onLike != null) (sizes.like - SkipNoteHeight) / 2 else 0.dp
@@ -350,7 +350,7 @@ fun PlayerOverlay(
                     insets = insets,
                 )
             }
-            if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center))
+            if (state.isBuffering && !areControlsVisible) PlayerSpinner(Modifier.align(Alignment.Center), width = sizes.play)
             SkipNote(
                 skipped.takeIf { !isSeeking && error == null },
                 onUndoSkip,

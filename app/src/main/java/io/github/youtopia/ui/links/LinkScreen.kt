@@ -1,5 +1,4 @@
 package io.github.youtopia.ui.links
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.ui.common.BackButton
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.CenteredMessage
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.appViewModel
@@ -33,7 +33,7 @@ fun LinkScreen(
 
     GlassScreen {
         when (val current = state) {
-            is LinkState.Loading, is LinkState.Found -> CircularWavyProgressIndicator(Modifier.align(Alignment.Center))
+            is LinkState.Loading, is LinkState.Found -> Cassette(Modifier.align(Alignment.Center))
             is LinkState.NoChannel -> CenteredMessage(stringResource(R.string.channel_not_found)) { RetryButton(viewModel::load) }
             is LinkState.Failed -> CenteredMessage(current.error.message()) { RetryButton(current.error, viewModel::load) }
         }

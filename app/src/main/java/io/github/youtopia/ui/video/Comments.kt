@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +69,7 @@ import io.github.youtopia.data.Comment
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.countWithMark
 import io.github.youtopia.ui.common.Avatar
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.common.rememberDeviceFling
@@ -265,7 +265,7 @@ private fun CommentsList(
                         RetryButton(status.error, pager::loadMore)
                     }
                     FeedStatus.End -> if (state.comments.isEmpty()) Text(stringResource(R.string.no_comments))
-                    else -> CircularWavyProgressIndicator()
+                    else -> Cassette()
                 }
             }
         }

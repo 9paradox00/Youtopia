@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +85,8 @@ import io.github.youtopia.downloads.VideoDownload
 import io.github.youtopia.ui.common.ActionButton
 import io.github.youtopia.ui.common.ActionRow
 import io.github.youtopia.ui.common.Avatar
+import io.github.youtopia.ui.common.Cassette
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.SubscribeButton
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.downloads.percentText
@@ -292,7 +293,7 @@ fun DownloadIcon(state: DownloadState?, size: Dp) {
         DownloadState.Done -> Icon(Icons.Default.Check, contentDescription = null, modifier, MaterialTheme.colorScheme.primary)
         is DownloadState.Failed -> Icon(Icons.Default.Warning, contentDescription = null, modifier, MaterialTheme.colorScheme.error)
         is DownloadState.Running -> CircularProgressIndicator({ state.progress }, modifier, strokeWidth = 2.dp)
-        is DownloadState.Waiting -> CircularProgressIndicator(modifier, strokeWidth = 2.dp)
+        is DownloadState.Waiting -> Box(modifier, Alignment.Center) { SmallCassette(width = size) }
     }
 }
 
@@ -394,7 +395,7 @@ fun VideoInfo(
             chat?.let { item(key = "chat", span = fullWidth) { it(Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp)) } }
             if (details == null) {
                 item(key = "loading", span = fullWidth) {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
                 }
                 return@LazyVerticalGrid
             }

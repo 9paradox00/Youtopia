@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -92,6 +91,7 @@ import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Video
 import io.github.youtopia.playback.UpNext
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.feed.Thumbnail
 import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassIconButton
@@ -270,7 +270,7 @@ private fun BoxScope.UsualControls(
             AnotherVideoButton(Media3R.drawable.media3_icon_previous, R.string.previous_video, state.hasPrevious, sizes.anotherVideo, player::seekToPrevious)
         }
         if (state.isBuffering) {
-            Box(Modifier.size(sizes.play), Alignment.Center) { PlayerSpinner() }
+            Box(Modifier.size(sizes.play), Alignment.Center) { PlayerSpinner(width = sizes.play) }
         } else {
             PlayPauseButton(player, state.isEnded, sizes.play)
         }
@@ -528,8 +528,7 @@ private fun PlayPauseButton(player: Player, isEnded: Boolean, size: Dp) {
 val ControlsPadding = 8.dp
 
 @Composable
-fun PlayerSpinner(modifier: Modifier = Modifier) =
-    CircularWavyProgressIndicator(modifier, color = Color.White, trackColor = Color.White.copy(alpha = 0.25f))
+fun PlayerSpinner(modifier: Modifier = Modifier, width: Dp) = Cassette(modifier, width, isOverPicture = true)
 
 @Composable
 private fun TimeText(text: String, modifier: Modifier = Modifier) =

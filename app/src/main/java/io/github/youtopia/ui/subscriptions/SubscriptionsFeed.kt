@@ -22,7 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +51,7 @@ import io.github.youtopia.data.Video
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.CenteredMessage
 import io.github.youtopia.ui.common.RetryButton
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.common.windowRoom
 import io.github.youtopia.ui.feed.Feed
@@ -254,7 +254,7 @@ private fun ChannelActions(isOpening: Boolean, canOpen: Boolean, onShowAll: () -
     // It's found through its videos.
     if (canOpen) GlassPill(onOpen) {
         Text(stringResource(R.string.to_channel), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        if (isOpening) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        if (isOpening) SmallCassette()
     }
 }
 

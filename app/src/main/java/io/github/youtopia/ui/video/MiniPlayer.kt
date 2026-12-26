@@ -134,7 +134,7 @@ fun MiniPlayer(player: Player?, state: PlayerUiState?, window: MiniWindow, onExp
             HiddenEdge(isAtRight = window.isHiddenAtRight)
         } else if (player != null && state != null) {
             if (state.isBuffering) {
-                PlayerSpinner(Modifier.align(Alignment.Center).size(36.dp))
+                PlayerSpinner(Modifier.align(Alignment.Center), width = 48.dp)
             } else {
                 PlayPause(player, state.isEnded, Modifier.align(Alignment.Center))
             }

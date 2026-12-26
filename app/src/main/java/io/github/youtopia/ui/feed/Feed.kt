@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +34,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.data.Video
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.CenteredMessage
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.message
@@ -88,7 +88,7 @@ fun Feed(
             Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
                 when (status) {
                     FeedStatus.Idle -> {}
-                    FeedStatus.Loading, FeedStatus.LoadingMore -> CircularWavyProgressIndicator()
+                    FeedStatus.Loading, FeedStatus.LoadingMore -> Cassette()
                     is FeedStatus.Failed -> CenteredMessage(status.error.message()) { RetryButton(status.error, onRetry) }
                     FeedStatus.HasMore, FeedStatus.End -> empty()
                 }
@@ -175,7 +175,7 @@ fun Feed(
         if (status is FeedStatus.Failed && status.isMore) fullWidthItem("more error") { ErrorRow(status, onRetry) }
         if (status == FeedStatus.LoadingMore) {
             fullWidthItem("loading more") {
-                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
             }
         }
     }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +57,7 @@ import coil3.compose.AsyncImage
 import io.github.youtopia.R
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.ui.common.BackButton
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.CenteredMessage
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.appViewModel
@@ -118,7 +118,7 @@ fun PlaylistsScreen(
                     Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                         val error = state.error
                         when {
-                            state.isLoading -> CircularWavyProgressIndicator()
+                            state.isLoading -> Cassette()
                             error != null -> CenteredMessage(error.message()) { RetryButton(error, viewModel::refresh) }
                             else -> CenteredMessage(stringResource(R.string.no_playlists)) {
                                 Button({ isNaming = true }.felt()) { Text(stringResource(R.string.create)) }

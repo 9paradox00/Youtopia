@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -63,6 +62,7 @@ import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.downloads.DownloadState
 import io.github.youtopia.downloads.KeptCopies
+import io.github.youtopia.ui.common.Cassette
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.appViewModel
@@ -311,7 +311,7 @@ private fun PlaylistChoice(video: Video, playlists: PlaylistsForVideo, viewModel
             return@Column
         }
         when (playlists) {
-            PlaylistsForVideo.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularWavyProgressIndicator() }
+            PlaylistsForVideo.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
             is PlaylistsForVideo.Failed -> Column(
                 Modifier.fillMaxWidth().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

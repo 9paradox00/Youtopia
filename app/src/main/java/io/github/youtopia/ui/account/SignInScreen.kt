@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.ui.common.BackButton
+import io.github.youtopia.ui.common.Cassette
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.common.message
 import io.github.youtopia.ui.glass.GlassScreen
@@ -83,7 +83,7 @@ fun SignInScreen(
             contentAlignment = Alignment.Center,
         ) {
             when (val current = state) {
-                SignInState.Loading, SignInState.Done -> CircularWavyProgressIndicator()
+                SignInState.Loading, SignInState.Done -> Cassette()
                 is SignInState.Code -> Panel { Code(current.code) }
                 is SignInState.Failed -> Panel {
                     Text(current.error.message(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
@@ -135,7 +135,7 @@ private fun Code(code: String) {
         openActivationPage(context)
     }.felt()) { Text(stringResource(R.string.copy_and_open)) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        SmallCassette()
         Text(stringResource(R.string.waiting_for_confirmation), style = MaterialTheme.typography.bodyMedium)
     }
     Text(

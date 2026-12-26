@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Refused
 import io.github.youtopia.ui.common.Avatar
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.smoothShape
 import io.github.youtopia.ui.touch.Touch
@@ -191,7 +191,7 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
             )
             FilledIconButton(onSend.felt(), Modifier.size(48.dp), enabled = text.text.isNotBlank() && !isGoing) {
                 if (isGoing) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    SmallCassette()
                 } else {
                     Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), Modifier.size(20.dp))
                 }
