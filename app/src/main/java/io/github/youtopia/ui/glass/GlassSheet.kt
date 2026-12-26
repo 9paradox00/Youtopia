@@ -18,14 +18,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -52,6 +56,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
@@ -60,12 +65,16 @@ import kotlinx.coroutines.flow.collectLatest
 /**
  * A sheet of glass that floats up from the bottom, over a dimmed screen. It's drawn in the screen's own window, so it
  * refracts what's under it. Back, a tap beside it or a swipe down closes it.
+ *
+ * @param isWide whether it's as wide as the window, rather than no wider than is good for reading. What's in it has to
+ * keep out of a camera's cutout at the sides by itself.
  */
 @Composable
 fun BoxScope.GlassSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    isWide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(enabled = visible, onBack = onDismiss)
@@ -96,9 +105,9 @@ fun BoxScope.GlassSheet(
             modifier = Modifier
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .displayCutoutPadding()
+                .windowInsetsPadding(if (isWide) WindowInsets.displayCutout.only(WindowInsetsSides.Vertical) else WindowInsets.displayCutout)
                 .padding(8.dp)
-                .widthIn(max = 640.dp)
+                .widthIn(max = if (isWide) Dp.Unspecified else 640.dp)
                 .fillMaxWidth()
                 .dragDown(drag, below),
             shape = smoothShape(36.dp),
