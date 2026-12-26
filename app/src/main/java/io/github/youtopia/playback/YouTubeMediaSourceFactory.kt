@@ -13,7 +13,6 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifest
-import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.CompositeMediaSource
@@ -147,7 +146,7 @@ class YouTubeMediaSourceFactory(
             val source = when (val source = found.source) {
                 is StreamSource.DashManifest -> {
                     val manifest = withContext(Dispatchers.Default) {
-                        DashManifestParser().parse(Uri.EMPTY, source.xml.inputStream()).withSubtitles(source.subtitles)
+                        ManifestParser().parse(Uri.EMPTY, source.xml.inputStream()).withSubtitles(source.subtitles)
                     }
                     voices = manifest.voices()
                     qualities = manifest.qualities()
