@@ -45,6 +45,8 @@ Under other licenses:
   V8, inside J2V8         BSD 3-Clause (text 4)                   https://chromium.googlesource.com/v8/v8
   regex by Florian Ingerl GNU GPL 2 with the Classpath Exception (text 5), as its files say
       Its source code: https://github.com/florianingerl/com.florianingerl.util.regex
+  desugar_jdk_libs        GNU GPL 2 with the Classpath Exception (text 5)
+      Parts of OpenJDK for older versions of Android. Its source code: https://github.com/google/desugar_jdk_libs
   Cronet API              BSD 3-Clause (text 6)                   https://chromium.googlesource.com/chromium/src
   Protocol Buffers        BSD 3-Clause (text 7)                   https://github.com/protocolbuffers/protobuf
   dnsjava                 BSD 2-Clause (text 8)                   https://github.com/dnsjava/dnsjava
