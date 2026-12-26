@@ -23,6 +23,7 @@ import io.github.youtopia.R
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Comment
+import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
@@ -70,9 +71,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -92,7 +95,7 @@ class VideoViewModel(
     private val settingsRepository: SettingsRepository,
     private val markRepository: MarkRepository,
     private val downloads: DownloadRepository,
-    accounts: AccountRepository,
+    private val accounts: AccountRepository,
     private val isOnline: Flow<Boolean>,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -278,10 +281,14 @@ class VideoViewModel(
             }
         }
         viewModelScope.launch { settings.map { it.shortsGoOn }.distinctUntilChanged().collect { _player.value?.repeatMode = repeatMode } }
-        if (_video.value != null) connect()
+        val restored = _video.value
+        if (restored != null) {
+            connect()
+            if (restored.isShorts) shortsJob = viewModelScope.launch { follow(goingOnFrom(listOf(restored))) }
+        }
     }
 
-    fun open(video: Video) = open(video, shortsOf(video))
+    fun open(video: Video) = if (video.isShorts) openShorts(video, listOf(video)) else open(video, shorts = null)
 
     /**
      * Plays the video an address leads to.
@@ -290,8 +297,9 @@ class VideoViewModel(
      * @param playlist what to go on with, once it's found there
      */
     fun open(video: Video, startMs: Long?, playlist: Playlist?) {
-        open(video, shortsOf(video), startMs = startMs)
-        if (playlist != null && !video.isShorts) playlistJob = viewModelScope.launch { goOnWith(playlist, video.id) }
+        if (video.isShorts) return openShorts(video, listOf(video), startMs)
+        open(video, shorts = null, startMs = startMs)
+        if (playlist != null) playlistJob = viewModelScope.launch { goOnWith(playlist, video.id) }
     }
 
     /** Shows the open video large again. @param startMs where to go on, null to leave it where it is */
@@ -333,9 +341,27 @@ class VideoViewModel(
     } ?: context.getString(R.string.playlist)
 
     /** @param feed what to go through from this one on, which goes on as its end comes near */
-    fun openShorts(video: Video, feed: FeedPager) {
-        open(video, feed.state.value.shorts().takeIf { shorts -> shorts.any { it.id == video.id } } ?: listOf(video))
+    fun openShorts(video: Video, feed: FeedPager, startMs: Long? = null) {
+        open(video, feed.state.value.shorts().takeIf { shorts -> shorts.any { it.id == video.id } } ?: listOf(video), startMs = startMs)
         shortsJob = viewModelScope.launch { follow(feed) }
+    }
+
+    /** @param shelf the ones shown beside it, itself included. Any others come after them. */
+    fun openShorts(video: Video, shelf: List<Video>, startMs: Long? = null) = openShorts(video, goingOnFrom(shelf), startMs)
+
+    private fun goingOnFrom(shelf: List<Video>) = FeedPager(viewModelScope, continuesShorts = true).also { feed ->
+        feed.load {
+            flow {
+                emit(listOf(FeedGroup(title = null, shelf, next = null)))
+                emitAll(anyShorts())
+            }
+        }
+    }
+
+    /** Those of the account, so not before it's known. */
+    private fun anyShorts(): Flow<List<FeedGroup>> = flow {
+        accounts.state.filterNotNull().first()
+        emitAll(youTube.anyShorts())
     }
 
     /**
@@ -419,11 +445,24 @@ class VideoViewModel(
             val index = shorts.indexOfFirst { it.id == video?.id }
             if (index < 0) return@collect
             _shorts.value = shorts
+            tellPlayerOf(shorts, index)
             // After a failure not again and again, but with the next one.
             val canLoad = state.status == FeedStatus.HasMore || state.status is FeedStatus.Failed && lastId != video?.id
             lastId = video?.id
-            if (canLoad && shorts.size - index <= SHORTS_AHEAD) feed.loadMore()
+            if (canLoad && shorts.size - index <= SHORTS_AHEAD) if (state.status is FeedStatus.Failed) feed.retry() else feed.loadMore()
         }
+    }
+
+    /** Of those that have come since it was given the ones around the open one: it gets the next ones ready. */
+    private fun tellPlayerOf(shorts: List<Video>, index: Int) {
+        val controller = _player.value ?: return
+        controller.repeatMode = repeatMode
+        // Otherwise it's about to be given them all.
+        if (controller.mediaItemCount == 0 || controller.currentMediaItem?.mediaId != shorts[index].id) return
+        val lastId = controller.getMediaItemAt(controller.mediaItemCount - 1).mediaId
+        val last = shorts.indexOfFirst { it.id == lastId }
+        val end = minOf(shorts.size, index + SHORTS_AROUND + 1)
+        if (last in index..<end) controller.addMediaItems(shorts.subList(last + 1, end).map(VideoItems::create))
     }
 
     private fun setShorts(shorts: List<Video>?) {

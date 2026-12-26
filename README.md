@@ -86,6 +86,9 @@ Shorts have a tab of their own: a grid of covers, from which a video opens in fu
 swiped away. New Shorts from subscriptions come first, then general ones, the same for everybody: the core asks for them
 without the account.
 
+A Short repeats until it's closed or swiped away. One opened from any other place, like the home screen, is followed by the
+others beside it, and then by those from subscriptions mixed with general ones.
+
 - A swipe up or down plays the next or previous one, a swipe left opens the author's channel. Back returns to the video.
 - A tap pauses, two taps like, and each further tap adds a heart.
 - Holding near the edge plays at double speed, holding in the middle opens a menu: speed, “Scroll by itself”, “Only the

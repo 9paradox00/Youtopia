@@ -34,6 +34,7 @@ import io.github.youtopia.ui.channel.ChannelScreen
 import io.github.youtopia.ui.common.NoticesHost
 import io.github.youtopia.ui.common.appViewModel
 import io.github.youtopia.ui.feed.FeedPager
+import io.github.youtopia.ui.feed.LocalOpenShelf
 import io.github.youtopia.ui.glass.LocalTakenBottom
 import io.github.youtopia.ui.glass.TakenBottom
 import io.github.youtopia.ui.history.HistoryScreen
@@ -100,6 +101,10 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         focus.clearFocus()
         videos.openShorts(video, feed)
     }
+    val openShelf = { video: Video, shelf: List<Video> ->
+        focus.clearFocus()
+        videos.openShorts(video, shelf)
+    }
     val openPlaylist = { playlist: Playlist, video: Video, feed: FeedPager ->
         focus.clearFocus()
         videos.openPlaylist(playlist, video, feed)
@@ -160,6 +165,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
             LocalIsInFront provides isInFront,
             LocalEnqueue provides videos::enqueue,
             LocalTakenBottom provides takenBottom,
+            LocalOpenShelf provides openShelf,
             LocalOpenChannelOf provides openChannelOf,
         ) {
             Screens(
@@ -241,7 +247,8 @@ private fun Screens(
                 )
             }
             entry<ChannelKey> {
-                CompositionLocalProvider(LocalOpenChannelOf provides null) {
+                // Its own Shorts go on with more of them.
+                CompositionLocalProvider(LocalOpenChannelOf provides null, LocalOpenShelf provides null) {
                     ChannelScreen(
                         channel = it.channel,
                         videoId = it.videoId,

@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -98,6 +99,14 @@ class YouTubeRepository(
      * asks for each of them separately, so it takes a few seconds.
      */
     fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup(isRecommended = true)) }
+
+    /** The same ones in no order, those from the subscriptions among the others. They come all at once. */
+    fun anyShorts(): Flow<List<FeedGroup>> = flow {
+        val groups = mutableListOf<FeedGroup>()
+        shorts().catch { if (groups.isEmpty()) throw it }.collect { groups += it }
+        val videos = mixed(groups.map { it.videos.shuffled() }.shuffled())
+        emit(listOf(FeedGroup(title = null, videos, next = groups.firstNotNullOfOrNull { it.next })))
+    }
 
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {

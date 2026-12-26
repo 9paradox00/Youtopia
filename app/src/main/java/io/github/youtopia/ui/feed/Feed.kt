@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -42,6 +43,9 @@ import io.github.youtopia.ui.common.windowRoom
 import io.github.youtopia.ui.glass.GlassSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+
+/** Opens one of a row of Shorts, to go on with the others of the row. Null where they're opened like any video. */
+val LocalOpenShelf = staticCompositionLocalOf<((video: Video, shelf: List<Video>) -> Unit)?> { null }
 
 /**
  * Videos one under another, or in several columns where there's room, with Shorts in rows of their own. Asks for more
@@ -115,6 +119,7 @@ fun Feed(
         bottom = contentPadding.calculateBottomPadding(),
     )
     val fling = rememberDeviceFling()
+    val openShelf = LocalOpenShelf.current
     val sections = remember(state.sections, isDense, columns) { if (isDense && !room.isWide) state.sections.inFullRows(columns) else state.sections }
     val isShortsGrid = !hasRows && hasShortsInGrid && state.sections.all { it.isShorts }
     LazyVerticalGrid(
@@ -150,7 +155,9 @@ fun Feed(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         flingBehavior = fling,
                     ) {
-                        items(section.videos, key = { it.id }) { ShortsCard(it, onClick = { onVideoClick(it) }) }
+                        items(section.videos, key = { it.id }) {
+                            ShortsCard(it, onClick = { if (openShelf != null) openShelf(it, section.videos) else onVideoClick(it) })
+                        }
                     }
                 }
             } else {
