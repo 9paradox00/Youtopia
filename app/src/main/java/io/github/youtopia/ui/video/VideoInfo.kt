@@ -400,7 +400,7 @@ fun VideoInfo(
             }
             if (comments != null) {
                 item(key = "comments", span = fullWidth) {
-                    CommentsCard(comments, onComments, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp))
+                    CommentsCard(comments, details?.comments, onComments, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp))
                 }
             }
             items(details.related, key = { "video ${it.id}" }, contentType = { "video" }) {

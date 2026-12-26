@@ -341,6 +341,7 @@ fun VideoScreen(
                         CommentsPanel(
                             visible = areCommentsShown,
                             comments = comments,
+                            count = details?.comments,
                             thread = thread,
                             marks = marks,
                             listState = commentsState,

@@ -16,6 +16,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
+import io.github.youtopia.data.CommentCounts
 import io.github.youtopia.data.DismissedVideos
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
@@ -51,8 +52,10 @@ class AppContainer(val context: Context) {
     /** For work that outlives any screen. */
     private val scope = CoroutineScope(SupervisorJob())
 
+    private val commentCounts = CommentCounts()
     private val core by lazy {
         RememberedDns.giveToCore(context, scope)
+        commentCounts.listenToCore()
         YouTubeServiceManager.instance()
     }
 
@@ -61,7 +64,7 @@ class AppContainer(val context: Context) {
         context.isOnline().shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
     }
 
-    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }) }
+    val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }, commentCounts::of) }
     private val guestHome by lazy { GuestHome(history::lastWatched, youTube::related, youTube::popular) }
     /** The feed of the selected account, or the one for a guest. */
     fun home(): Flow<List<FeedGroup>> = if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()

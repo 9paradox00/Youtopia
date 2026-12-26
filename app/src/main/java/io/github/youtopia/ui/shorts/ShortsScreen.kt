@@ -311,6 +311,7 @@ fun ShortsScreen(
                         CommentsPanel(
                             visible = areCommentsOpen,
                             comments = comments,
+                            count = openDetails?.comments,
                             thread = thread,
                             marks = marks,
                             listState = commentsState,

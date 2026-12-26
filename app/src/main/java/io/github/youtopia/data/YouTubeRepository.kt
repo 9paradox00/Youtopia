@@ -34,6 +34,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * Feeds, search and what else there is to know about a video, from the core.
  *
  * @param account the selected account's id, null without one: YouTube tells them different things
+ * @param commentCount see [CommentCounts.of]
  */
 class YouTubeRepository(
     private val content: ContentService,
@@ -41,6 +42,7 @@ class YouTubeRepository(
     private val comments: CommentsService,
     private val chats: LiveChatService,
     private val account: () -> Int? = { null },
+    private val commentCount: (videoId: String) -> String? = { null },
 ) : MarkService {
     private val detailsLock = Mutex()
     private val lastDetails = object : LinkedHashMap<Any, VideoDetails>() {
@@ -223,6 +225,7 @@ class YouTubeRepository(
                 .sortedBy { it.startMs },
             related = metadata.related(videoId),
             commentsKey = metadata.commentsKey,
+            comments = commentCount(videoId),
             chatKey = metadata.liveChatKey?.takeIf { metadata.isLive },
             channel = metadata.channelId?.let { id ->
                 Channel(

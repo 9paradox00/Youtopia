@@ -104,6 +104,7 @@ data class SubscribedChannel(
  * @property isLiked by the user
  * @property related what YouTube suggests to watch after it, the best first
  * @property commentsKey what to ask for the comments with, null if there are none to ask for
+ * @property comments how many there are, like "1.5K", null for none or if it isn't known
  * @property chatKey what to ask for the live chat with, null if there's none: only while the stream is on
  * @property video the video itself, for when only its id was known. Null if YouTube doesn't have it.
  */
@@ -112,6 +113,7 @@ class VideoDetails(
     val chapters: List<Chapter> = emptyList(),
     val related: List<Video> = emptyList(),
     val commentsKey: String? = null,
+    val comments: String? = null,
     val chatKey: String? = null,
     val channel: Channel? = null,
     val likes: String? = null,

@@ -56,8 +56,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
@@ -80,9 +85,9 @@ import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
 import kotlinx.coroutines.flow.first
 
-/** The first comment, and the way to the others. */
+/** The first comment, and the way to the others. @param count how many there are, like "1.5K" */
 @Composable
-fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CommentsCard(pager: CommentsPager, count: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val state by pager.state.collectAsStateWithLifecycle()
     LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
     GlassSurface(modifier.fillMaxWidth()) {
@@ -90,7 +95,7 @@ fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier =
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.comments), style = MaterialTheme.typography.titleSmall)
+            Text(withCount(stringResource(R.string.comments), count), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val first = state.comments.firstOrNull()
                 if (first != null) Avatar(first.authorPhotoUrl, contentDescription = null, size = 24.dp)
@@ -115,6 +120,7 @@ fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier =
 /**
  * The comments, or the replies to one of them, over what's under the player: the video goes on above.
  *
+ * @param count how many there are, like "1.5K", null if it isn't known
  * @param thread null for the comments themselves
  * @param listState of the comments themselves, which stays while the replies are open
  * @param handlesBack whether Back goes back in here
@@ -124,6 +130,7 @@ fun CommentsCard(pager: CommentsPager, onClick: () -> Unit, modifier: Modifier =
 fun CommentsPanel(
     visible: Boolean,
     comments: CommentsPager?,
+    count: String?,
     thread: CommentThread?,
     marks: Map<Mark, Boolean>,
     listState: LazyListState,
@@ -138,6 +145,7 @@ fun CommentsPanel(
     InfoPanel(
         visible = visible && comments != null,
         title = stringResource(if (thread != null) R.string.replies else R.string.comments),
+        count = count.takeIf { thread == null },
         onBack = if (thread != null) ({ onReplies(null) }) else null,
         onDismiss = onDismiss,
     ) {
@@ -153,6 +161,13 @@ fun CommentsPanel(
     }
 }
 
+/** The count is beside the title, and quieter. */
+@Composable
+private fun withCount(title: String, count: String?): AnnotatedString = buildAnnotatedString {
+    append(title)
+    if (count != null) withStyle(SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Normal)) { append("  $count") }
+}
+
 /** Glass over what's under the player: the video goes on above. @param onBack null if there's nowhere to */
 @Composable
 fun InfoPanel(
@@ -160,6 +175,7 @@ fun InfoPanel(
     title: String,
     onBack: (() -> Unit)?,
     onDismiss: () -> Unit,
+    count: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val drag = rememberSheetDrag(onDismiss)
@@ -181,7 +197,7 @@ fun InfoPanel(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                     Text(
-                        title,
+                        withCount(title, count),
                         Modifier.weight(1f).padding(horizontal = 12.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

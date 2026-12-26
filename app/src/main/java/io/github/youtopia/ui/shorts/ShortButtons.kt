@@ -87,7 +87,7 @@ fun ShortButtons(
     val places = ((room - AuthorHeight) / ButtonHeight).toInt()
     Author(details, marks, actions)
     Like(details, isLiked, actions.like)
-    if (details == null || details.commentsKey != null) PlainButton(stringResource(R.string.comments), null, actions.openComments) {
+    if (details == null || details.commentsKey != null) PlainButton(stringResource(R.string.comments), details?.comments, actions.openComments) {
         ShadedIcon(ImageVector.vectorResource(R.drawable.ic_comment_filled))
     }
     if (places >= 4) PlainButton(stringResource(R.string.save_to_playlist), null, actions.save) {
