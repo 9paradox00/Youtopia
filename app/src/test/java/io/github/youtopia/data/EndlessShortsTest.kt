@@ -44,7 +44,7 @@ class EndlessShortsTest {
                 ShortsPage(List(10) { ShortsPage.Entry("p${last++}", null) }, "token$last")
             },
             subscribed = { if (isOffline) throw IOException() else subscribed.map(::short) },
-            find = { if (isQuickWayThere) FoundShort("Title of $it", "Channel", VideoStreams(StreamSource.Hls(it), false, 1f)) else null },
+            find = { if (isQuickWayThere) QuickVideo("Title of $it", "Channel", VideoStreams(StreamSource.Hls(it), false, 1f)) else null },
             usual = { flowOf(listOf(FeedGroup(null, listOf(short("core")), null))) },
         )
     }

@@ -69,6 +69,16 @@ class QueuePlayer(
         invalidateState()
     }
 
+    /** What the current [video] is, if nothing but its id has been known. */
+    fun learn(video: Video) {
+        val item = player.currentMediaItem?.takeIf { it.mediaId == video.id && it.mediaMetadata.title.isNullOrBlank() } ?: return
+        val known = VideoItems.video(item)
+        val learned = video.copy(isShorts = known.isShorts, isSoundOnly = known.isSoundOnly)
+        queue.open(learned)
+        // It goes on playing.
+        player.replaceMediaItem(player.currentMediaItemIndex, VideoItems.create(learned))
+    }
+
     fun change(change: QueueChange) {
         when (change.action) {
             QueueChange.Action.PlayNext -> queue.enqueue(change.video, isFirst = true)

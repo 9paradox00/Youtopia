@@ -13,7 +13,7 @@ import androidx.media3.exoplayer.source.preload.DefaultPreloadManager.PreloadSta
 import androidx.media3.exoplayer.source.preload.PreloadException
 import androidx.media3.exoplayer.source.preload.PreloadManagerListener
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.safeDescription
 import kotlinx.coroutines.CoroutineScope
@@ -75,7 +75,7 @@ class ShortsAhead(
     private val manager: DefaultPreloadManager,
     private val control: ShortsAheadControl,
     private val loading: PortionLoadControl,
-    private val streams: ShortStreams,
+    private val streams: QuickStreams,
     private val scope: CoroutineScope,
 ) {
     private class Known(val item: MediaItem, val place: Int)
@@ -100,7 +100,7 @@ class ShortsAhead(
             around.collectLatest {
                 if (it.current?.isShorts != true) return@collectLatest
                 // It's only a small request each.
-                streams.lookUpAhead(it.next.takeWhile(Video::isShorts).map(Video::id))
+                streams.lookUpAhead(it.next.takeWhile(Video::isShorts))
                 while (!hasEnough()) delay(CHECK_MS)
                 known[it.current.id]?.let { known -> load(known.place, it.current, it.next, it.previous) }
             }

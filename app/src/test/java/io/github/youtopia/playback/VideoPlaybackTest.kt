@@ -16,8 +16,8 @@ import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
 import io.github.youtopia.data.FakeCore
-import io.github.youtopia.data.FoundShort
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickVideo
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.StreamSource
@@ -58,7 +58,7 @@ class VideoPlaybackTest {
     private var segments = emptyList<SponsorSegment>()
     private val skipped = mutableListOf<SkipSegment>()
 
-    private val shorts = ShortStreams(scope, ask = { FoundShort("", null, VideoStreams(StreamSource.Hls(it), isLive = false, volume = 1f)) }, core.streams::streams, now = { 0 })
+    private val shorts = QuickStreams(scope, ask = { id, _ -> QuickVideo("", null, VideoStreams(StreamSource.Hls(id), isLive = false, volume = 1f)) }, core.streams::streams, now = { 0 })
 
     private val ahead = ShortsAheadControl().let {
         ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, PortionLoadControl(), shorts, scope)

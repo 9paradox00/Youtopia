@@ -28,7 +28,13 @@ class FakeVideos : MediaSource.Factory {
                 .setDurationUs(10 * C.MICROS_PER_SECOND).setDefaultPositionUs(0).setWindowPositionInFirstPeriodUs(0).build(),
         )
         return object : FakeMediaSource(timeline.takeIf { error == null }) {
-            override fun getMediaItem() = mediaItem
+            private var item = mediaItem
+            override fun getMediaItem() = item
+            // As the real ones do.
+            override fun canUpdateMediaItem(mediaItem: MediaItem) = VideoItems.areSame(item, mediaItem)
+            override fun updateMediaItem(mediaItem: MediaItem) {
+                item = mediaItem
+            }
             override fun maybeThrowSourceInfoRefreshError() = if (error != null) throw error else super.maybeThrowSourceInfoRefreshError()
         }
     }

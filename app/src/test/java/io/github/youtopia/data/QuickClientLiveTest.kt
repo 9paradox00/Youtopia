@@ -25,8 +25,8 @@ import org.robolectric.annotation.Config
 @OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
-class QuickShortsLiveTest {
-    private val quick by lazy { QuickShorts(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+class QuickClientLiveTest {
+    private val quick by lazy { QuickClient(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
 
     @Before
     fun setUp() {
@@ -39,7 +39,7 @@ class QuickShortsLiveTest {
         val (page, pageTime) = measureTimedValue { quick.page(null) }
         println("Page of ${page.entries.size} in $pageTime")
         assertTrue(page.entries.size > 3)
-        val (found, time) = measureTimedValue { page.entries.map { async { measureTimedValue { quick.find(it.id) } } }.awaitAll() }
+        val (found, time) = measureTimedValue { page.entries.map { async { measureTimedValue { quick.find(it.id, isWhole = false) } } }.awaitAll() }
         println("Found in $time: ${found.map { it.duration.inWholeMilliseconds }}")
         val shorts = found.mapNotNull { it.value }
         assertTrue(shorts.size > found.size / 2)

@@ -23,7 +23,7 @@ import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
 import io.github.youtopia.data.NetworkRetry
 import io.github.youtopia.data.SkipSegment
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.data.Video
@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 class VideoPlayback(
     private val player: ExoPlayer,
     private val streams: StreamRepository,
-    private val shorts: ShortStreams,
+    private val quick: QuickStreams,
     private val youTube: YouTubeRepository,
     private val downloads: DownloadRepository,
     settings: Flow<PlayerSettings>,
@@ -346,8 +346,7 @@ class VideoPlayback(
         // YouTube has stopped giving the streams away: they have expired, or the client has fallen out of favour.
         if (httpStatus != null && canFailAgain(position ?: 0)) {
             recoveryJob = scope.launch {
-                val isShort = player.currentMediaItem?.let(VideoItems::video)?.isShorts == true
-                if (!isShort || !shorts.refuse(videoId.orEmpty())) streams.switchClient(renewOnly = (position ?: 0) > 0)
+                if (!quick.refuse(videoId.orEmpty())) streams.switchClient(renewOnly = (position ?: 0) > 0)
                 reload(position)
             }
             return

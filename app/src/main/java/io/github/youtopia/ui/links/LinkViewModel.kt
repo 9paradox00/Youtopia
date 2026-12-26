@@ -10,17 +10,16 @@ import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.data.YouTubeRepository
+import io.github.youtopia.data.pictureOf
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.data.toAppError
 import io.github.youtopia.downloads.DownloadRepository
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 
 /** What a link has turned out to lead to, with all that its screen needs. */
@@ -45,7 +44,6 @@ class LinkViewModel(
     private val link: YouTubeLink,
     private val youTube: YouTubeRepository,
     private val downloads: DownloadRepository,
-    private val lookUpAhead: (videoId: String) -> Unit,
 ) : ViewModel() {
     private val _state = MutableStateFlow<LinkState>(LinkState.Loading)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -86,25 +84,14 @@ class LinkViewModel(
     }
 
     /**
-     * It's played in any case: should something be wrong with it, the player tells what exactly. The rest is learned
-     * later then, only the notification stays without a title.
+     * It's played at once: what it's called is learned meanwhile. Should something be wrong with it, the player tells what
+     * exactly.
      */
-    private suspend fun video(link: YouTubeLink.ToVideo): Video {
-        val known = downloads.copies(link.id).first().shown?.video?.copy(isSoundOnly = false) ?: try {
-            // The player needs more than the title, and it may as well be on its way.
-            lookUpAhead(link.id)
-            withTimeoutOrNull(DETAILS_TIMEOUT) { youTube.details(link.id).video }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "No details: ${e.safeDescription}")
-            null
-        }
-        return (known ?: Video(link.id, title = "")).copy(isShorts = link.isShorts)
-    }
+    private suspend fun video(link: YouTubeLink.ToVideo): Video =
+        (downloads.copies(link.id).first().shown?.video?.copy(isSoundOnly = false) ?: Video(link.id, title = "", thumbnailUrl = pictureOf(link.id)))
+            .copy(isShorts = link.isShorts)
 
     private companion object {
         const val TAG = "Link"
-        val DETAILS_TIMEOUT = 4.seconds
     }
 }

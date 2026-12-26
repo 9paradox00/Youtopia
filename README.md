@@ -98,9 +98,16 @@ others beside it, and then by the same mix.
   picture”, saving, downloading.
 - Comments open below the video, which gets smaller and goes on playing.
 
-The next two are prepared ahead (`ShortsAhead`): the beginning of the first is loaded, and the streams of the second are
-found. This starts once enough of the open one has been loaded. That one is loaded piece by piece, and what has been shown is
+The next ones are prepared ahead (`ShortsAhead`): the beginnings of three are loaded, and the streams of the one after them
+are found. This starts once enough of the open one has been loaded. That one is loaded piece by piece, and what has been shown is
 kept in a cache (up to 100 MB), so repeating and going back don't use data.
+
+## Opening videos
+
+What a video is played from is asked for the quick way first (`QuickStreams`): on behalf of a client of YouTube's that needs
+no proof and has no puzzles to solve, many at a time if need be. What it doesn't give, like live streams, videos for kids or
+for adults, comes from the core, which knows the account but takes longer. Should YouTube close the quick way, the core is
+left for everything. Surround sound is only given to the core, so by the quick way it's stereo.
 
 ## Touch feedback
 

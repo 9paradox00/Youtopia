@@ -23,15 +23,15 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
-class ShortStreamsTest {
+class QuickStreamsTest {
     private val asked = mutableListOf<String>()
-    private var answer: suspend (String) -> FoundShort? = { FoundShort("T", "A", streams("quick")) }
+    private var answer: suspend (String) -> QuickVideo? = { QuickVideo("T", "A", streams("quick")) }
     private var now = 0L
-    private val shorts = ShortStreams(
+    private val shorts = QuickStreams(
         CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        ask = {
-            asked += it
-            answer(it)
+        ask = { id, isWhole ->
+            asked += if (isWhole) "$id whole" else id
+            answer(id)
         },
         usual = { streams("usual") },
         now = { now },
@@ -39,13 +39,15 @@ class ShortStreamsTest {
 
     private fun streams(from: String) = VideoStreams(StreamSource.Hls(from), isLive = false, volume = 1f)
 
-    private suspend fun way(id: String) = (shorts.streams(id).source as StreamSource.Hls).url
+    private fun short(id: String) = Video(id, id, isShorts = true)
+
+    private suspend fun way(id: String) = (shorts.streams(short(id)).source as StreamSource.Hls).url
 
     @Test
     fun oneThatIsLookedUpAheadIsAskedForOnce() = runTest {
-        shorts.lookUpAhead(listOf("a", "b"))
+        shorts.lookUpAhead(listOf(short("a"), short("b")))
         assertEquals("quick", way("a"))
-        shorts.lookUpAhead(listOf("a", "b"))
+        shorts.lookUpAhead(listOf(short("a"), short("b")))
         assertEquals(listOf("a", "b"), asked)
         now = 6 * 60 * 60 * 1000L
         way("a")
@@ -55,8 +57,8 @@ class ShortStreamsTest {
     @Test
     fun severalAreAskedForAtATime() = runTest {
         val wait = CompletableDeferred<Unit>()
-        answer = { wait.await().let { FoundShort("T", null, streams("quick")) } }
-        shorts.lookUpAhead(listOf("a", "b", "c"))
+        answer = { wait.await().let { QuickVideo("T", null, streams("quick")) } }
+        shorts.lookUpAhead(listOf(short("a"), short("b"), short("c")))
         assertEquals(listOf("a", "b", "c"), asked)
         val first = async { way("a") }
         wait.complete(Unit)
@@ -77,7 +79,7 @@ class ShortStreamsTest {
         answer = { throw IOException() }
         val e = assertThrows(AppException::class.java) { runTest { way("a") } }
         assertEquals(AppError.Network, e.error)
-        answer = { FoundShort("T", null, streams("quick")) }
+        answer = { QuickVideo("T", null, streams("quick")) }
         runTest { assertEquals("quick", way("a")) }
     }
 
@@ -109,7 +111,7 @@ class ShortStreamsTest {
     @Test
     fun manifestIsMadeOfWhatYouTubeTells() {
         GlobalPreferences.instance(RuntimeEnvironment.getApplication())
-        val found = ShortStreams.read(player(sound = "\"trackAbsoluteLoudnessLkfs\": -8, \"loudnessTargetLkfs\": -14"))!!
+        val found = QuickStreams.read(player(sound = "\"trackAbsoluteLoudnessLkfs\": -8, \"loudnessTargetLkfs\": -14"), isWhole = false)!!
         assertEquals("Title", found.title)
         assertEquals("Channel", found.author)
         val xml = (found.streams.source as StreamSource.DashManifest).xml.decodeToString()
@@ -119,10 +121,54 @@ class ShortStreamsTest {
     }
 
     @Test
+    fun subtitlesAndFramesComeWithTheWhole() {
+        GlobalPreferences.instance(RuntimeEnvironment.getApplication())
+        val player = player()
+            .put("captions", JSONObject("""{"playerCaptionsTracklistRenderer": {"captionTracks": [
+                {"baseUrl": "https://www.youtube.com/api/timedtext?v=a&lang=en", "languageCode": "en", "name": {"simpleText": "English"}, "isTranslatable": true},
+                {"baseUrl": "https://www.youtube.com/api/timedtext?v=a&kind=asr&lang=en", "languageCode": "en", "kind": "asr", "name": {"simpleText": "English"}, "isTranslatable": true}],
+                "translationLanguages": [{"languageCode": "en", "languageName": {"simpleText": "English"}}, {"languageCode": "ru", "languageName": {"simpleText": "Russian"}}]}}"""))
+            .put("storyboards", JSONObject("""{"playerStoryboardSpecRenderer": {"spec": "https://i.ytimg.com/sb/a/storyboard3_L§L/§N.jpg?sqp=x|48#27#100#10#10#0#default#rs§1|160#90#60#5#5#2000#M§M#rs§2"}}""".replace('§', '$')))
+        val whole = QuickStreams.read(player, isWhole = true)!!
+        val subtitles = (whole.streams.source as StreamSource.DashManifest).subtitles
+        assertEquals(
+            listOf("en" to Subtitles.Kind.Author, "en" to Subtitles.Kind.Automatic, "ru" to Subtitles.Kind.Translated),
+            subtitles.map { it.subtitles.language to it.subtitles.kind },
+        )
+        assertEquals(160, whole.storyboard?.frameWidth)
+        val short = QuickStreams.read(player, isWhole = false)!!
+        assertTrue((short.streams.source as StreamSource.DashManifest).subtitles.isEmpty())
+        assertNull(short.storyboard)
+    }
+
+    @Test
     fun whatNeedsTheCoreIsLeftToIt() {
-        assertNull(ShortStreams.read(player(url = "https://r1.googlevideo.com/videoplayback?itag=248&n=abc")))
-        assertNull(ShortStreams.read(player(status = "LOGIN_REQUIRED")))
-        assertNull(ShortStreams.read(player(isLive = true)))
-        assertNull(ShortStreams.read(JSONObject()))
+        assertNull(QuickStreams.read(player(url = "https://r1.googlevideo.com/videoplayback?itag=248&n=abc"), isWhole = false))
+        assertNull(QuickStreams.read(player(status = "LOGIN_REQUIRED"), isWhole = false))
+        assertNull(QuickStreams.read(player(isLive = true), isWhole = false))
+        assertNull(QuickStreams.read(JSONObject(), isWhole = false))
+    }
+
+    @Test
+    fun ordinaryOneIsAskedForAsAWhole() = runTest {
+        val board = Storyboard(1_000, 5, 5, 160, 90) { "" }
+        answer = { QuickVideo("T", null, streams("quick"), board) }
+        way("a")
+        assertNull("a Short has none", shorts.storyboard("a"))
+        shorts.streams(Video("a", "A"))
+        assertEquals("what's known of the Short isn't enough", listOf("a", "a whole"), asked)
+        assertEquals(board, shorts.storyboard("a"))
+        way("a")
+        assertEquals("but not the other way round", 2, asked.size)
+    }
+
+    @Test
+    fun whatIsOnNowIsLeftToTheCore() = runTest {
+        val stream = Video("a", "A", isLive = true)
+        shorts.lookUpAhead(listOf(stream))
+        assertEquals("usual", (shorts.streams(stream).source as StreamSource.Hls).url)
+        assertEquals(emptyList<String>(), asked)
+        assertFalse("it isn't the quick way that has let it down", shorts.refuse("a"))
+        assertNull(shorts.storyboard("a"))
     }
 }

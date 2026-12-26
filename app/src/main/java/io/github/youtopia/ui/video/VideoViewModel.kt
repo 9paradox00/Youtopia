@@ -31,7 +31,7 @@ import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.SkipCategory
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Subtitles
@@ -100,7 +100,7 @@ class VideoViewModel(
     private val settingsRepository: SettingsRepository,
     private val markRepository: MarkRepository,
     private val endlessShorts: EndlessShorts,
-    private val shortStreams: ShortStreams,
+    private val quickStreams: QuickStreams,
     private val downloads: DownloadRepository,
     private val accounts: AccountRepository,
     private val isOnline: Flow<Boolean>,
@@ -375,7 +375,7 @@ class VideoViewModel(
     }
 
     fun lookUpAnyShort() {
-        viewModelScope.launch { shortStreams.lookUpAhead(endlessShorts.first().take(SHORTS_READY).map(Video::id)) }
+        viewModelScope.launch { quickStreams.lookUpAhead(endlessShorts.first().take(SHORTS_READY)) }
     }
 
     fun prepareAnyShort() {
@@ -429,7 +429,10 @@ class VideoViewModel(
         setVideo(video)
         setMinimized(false)
         val controller = _player.value
-        if (controller != null) play(controller) else connect()
+        if (controller != null) return play(controller)
+        // It may as well be on its way while the player is being made.
+        quickStreams.lookUpAhead(listOf(video))
+        connect()
     }
 
     /** Loads the rest as it comes near, and tells the player of it. */
@@ -771,7 +774,7 @@ class VideoViewModel(
     }
 
     private suspend fun loadStoryboard(videoId: String): Storyboard? = try {
-        youTube.storyboard(videoId)
+        quickStreams.storyboard(videoId) ?: youTube.storyboard(videoId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

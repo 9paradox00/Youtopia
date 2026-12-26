@@ -152,4 +152,20 @@ class QueuePlayerTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(Around(c, listOf(d), b), queue.around.value)
     }
+
+    @Test
+    fun whatTheVideoIsMayBeLearnedWhileItsPlaying() {
+        open(Video("a", ""))
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        queue.learn(b)
+        assertEquals("not about another one", "", queue.mediaMetadata.title.toString())
+        queue.learn(Video("a", "A", author = "Channel"))
+        runMainLooperUntil { queue.mediaMetadata.title == "A" }
+        assertEquals("A", queue.mediaMetadata.title)
+        assertEquals("Channel", queue.mediaMetadata.artist)
+        assertEquals("it goes on", listOf("a"), videos.opened)
+        assertEquals("A", queue.around.value.current?.title)
+        queue.learn(Video("a", "Other"))
+        assertEquals("only if nothing is known", "A", queue.mediaMetadata.title)
+    }
 }

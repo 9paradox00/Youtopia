@@ -38,7 +38,7 @@ class ShortsPage(val entries: List<Entry>, val next: String?) {
  * To be used on the main thread, [scope] included, which outlives any screen.
  *
  * @param account whose they are, once it's known
- * @param page some more that everybody gets, see [ShortRequests.page]
+ * @param page some more that everybody gets, see [QuickRequests.page]
  * @param subscribed new ones of the account
  * @param find what one of a page is called: a page doesn't tell
  * @param usual the core's way to all of them, in case YouTube changes something about these
@@ -49,7 +49,7 @@ class EndlessShorts(
     private val account: suspend () -> String,
     private val page: suspend (token: String?) -> ShortsPage,
     private val subscribed: suspend () -> List<Video>,
-    private val find: suspend (videoId: String) -> FoundShort?,
+    private val find: suspend (videoId: String) -> QuickVideo?,
     private val usual: () -> Flow<List<FeedGroup>>,
 ) {
     private val store: DataStore<Kept> = DataStoreFactory.create(
@@ -114,7 +114,7 @@ class EndlessShorts(
         unseen(usual().toList().flatten().flatMap { it.videos })
     }
 
-    private fun ShortsPage.Entry.toVideo(found: FoundShort) =
+    private fun ShortsPage.Entry.toVideo(found: QuickVideo) =
         Video(id, found.title, found.author, found.author, pictureUrl, isShorts = true)
 
     private suspend fun unseen(videos: List<Video>): List<Video> = kept().seen.toSet().let { seen -> videos.filter { it.id !in seen } }

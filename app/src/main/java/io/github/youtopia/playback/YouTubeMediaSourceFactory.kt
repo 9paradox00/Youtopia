@@ -25,8 +25,7 @@ import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.youtopia.data.AppException
-import io.github.youtopia.data.ShortStreams
-import io.github.youtopia.data.StreamRepository
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.StreamSource
 import io.github.youtopia.data.toAppError
 import io.github.youtopia.downloads.DownloadRepository
@@ -60,8 +59,7 @@ class ResolvedVideo(
  */
 @OptIn(UnstableApi::class)
 class YouTubeMediaSourceFactory(
-    private val streams: StreamRepository,
-    private val shorts: ShortStreams,
+    private val streams: QuickStreams,
     private val downloads: DownloadRepository,
     private val scope: CoroutineScope,
     http: DataSource.Factory,
@@ -89,7 +87,7 @@ class YouTubeMediaSourceFactory(
     }
 
     /** Looks up the streams, then plays them through one of the factories. */
-    private inner class ResolvingMediaSource(private val item: MediaItem) : CompositeMediaSource<Int>() {
+    private inner class ResolvingMediaSource(@Volatile private var item: MediaItem) : CompositeMediaSource<Int>() {
         // All of these are used on the playback thread.
         private var job: Job? = null
         private var isReleased = false
@@ -97,6 +95,13 @@ class YouTubeMediaSourceFactory(
         private var error: IOException? = null
 
         override fun getMediaItem(): MediaItem = item
+
+        /** Something may be learned about the video while it's playing. */
+        override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean = VideoItems.areSame(item, mediaItem)
+
+        override fun updateMediaItem(mediaItem: MediaItem) {
+            item = mediaItem
+        }
 
         override fun prepareSourceInternal(mediaTransferListener: TransferListener?) {
             super.prepareSourceInternal(mediaTransferListener)
@@ -136,7 +141,7 @@ class YouTubeMediaSourceFactory(
 
         private suspend fun resolveOnline(): MediaSource {
             val isShort = VideoItems.video(item).isShorts
-            val found = if (isShort) shorts.streams(item.mediaId) else streams.streams(item.mediaId)
+            val found = streams.streams(VideoItems.video(item))
             var voices = emptyList<Voice>()
             var qualities = emptyList<Quality>()
             val source = when (val source = found.source) {

@@ -24,10 +24,11 @@ import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.MarkRepository
-import io.github.youtopia.data.QuickShorts
+import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.RememberedDns
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.StreamRepository
+import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
 import io.github.youtopia.data.isOnline
@@ -50,7 +51,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
@@ -80,33 +80,37 @@ class AppContainer(val context: Context) {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
     val streams by lazy { StreamRepository(core) }
-    private val quickShorts by lazy { QuickShorts(context.getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
-    val shortStreams by lazy {
+    private val quickClient by lazy { QuickClient(context.getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+    val quickStreams by lazy {
         // The core is what the first request goes through.
         core
-        ShortStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickShorts::find, streams::streams, SystemClock::elapsedRealtime)
+        QuickStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::find, streams::streams, SystemClock::elapsedRealtime)
     }
     /** Those to choose from. */
     fun shorts(): Flow<List<FeedGroup>> {
         core
-        return youTube.shorts(hasAccount = accounts.state.value?.selected != null, quickShorts::page)
+        return youTube.shorts(hasAccount = accounts.state.value?.selected != null, quickClient::page)
     }
     /** Those that come without choosing. */
     val endlessShorts by lazy {
         EndlessShorts(
             file = context.filesDir.resolve("shorts.json"),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            account = { accounts.state.filterNotNull().first().selected?.id?.toString().orEmpty() },
-            page = quickShorts::page,
+            account = ::account,
+            page = quickClient::page,
             subscribed = { if (accounts.state.value?.selected != null) youTube.subscribedShorts() else emptyList() },
-            find = shortStreams::find,
+            find = quickStreams::find,
             usual = youTube::anyShorts,
         )
     }
 
-    /** For a video that's about to be opened: the core keeps the last one it has looked up. It goes on without the screen. */
-    fun lookUpAhead(videoId: String) {
-        scope.launch { streams.lookUpAhead(videoId) }
+    /** The key of the selected account once it's known, empty for a guest. */
+    private suspend fun account(): String = accounts.state.filterNotNull().first().selected?.id?.toString().orEmpty()
+
+    /** For the [first] video of a feed: it's likely to be opened. Also has the core ready, for what only it can get. */
+    suspend fun getReady(first: Video) {
+        withContext(Dispatchers.Main.immediate) { quickStreams.lookUpAhead(listOf(first)) }
+        streams.getReady(first.id)
     }
     /** One for all that keeps streams: they share a file. */
     private val database by lazy(::createDatabase)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.DismissedVideos
 import io.github.youtopia.data.FeedGroup
+import io.github.youtopia.data.Video
 import io.github.youtopia.ui.feed.FeedPager
 import io.github.youtopia.ui.feed.FeedState
 import io.github.youtopia.ui.feed.videos
@@ -33,7 +34,7 @@ class AccountFeedViewModel(
     accounts: AccountRepository,
     isForShorts: Boolean = false,
     dismissed: DismissedVideos? = null,
-    getReady: suspend (videoId: String) -> Unit = {},
+    getReady: suspend (first: Video) -> Unit = {},
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
     val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
@@ -47,7 +48,9 @@ class AccountFeedViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
-        viewModelScope.launch { getReady(pager.state.mapNotNull { it.videos().firstOrNull()?.id }.first()) }
+        viewModelScope.launch {
+            getReady(pager.state.mapNotNull { it.videos().firstOrNull() }.first())
+        }
         // For good only when they can't come back.
         if (dismissed != null) viewModelScope.launch {
             combine(pager.state, dismissed.told) { state, told -> state.videos().map { it.id }.filter { it in told } }

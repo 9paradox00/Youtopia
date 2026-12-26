@@ -9,6 +9,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.FeedbackEndpoint
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItemStoryboard
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
 import kotlin.time.Duration.Companion.seconds
@@ -100,7 +101,7 @@ class YouTubeRepository(
     /**
      * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody.
      *
-     * @param page see [QuickShorts.page]
+     * @param page see [QuickClient.page]
      */
     fun shorts(hasAccount: Boolean, page: suspend (token: String?) -> ShortsPage): Flow<List<FeedGroup>> = channelFlow {
         val others = async { shortsPage(null, page) }
@@ -116,7 +117,7 @@ class YouTubeRepository(
         val found = page(token)
         val videos = found.entries.map { entry ->
             async(Dispatchers.IO) {
-                attempt { ShortRequests.details(entry.id, entry.params, entry.pictureUrl) }.getOrNull()?.let { item -> item.toVideo()?.copy(dismissal = item.toDismissal()) }
+                attempt { QuickRequests.details(entry.id, entry.params, entry.pictureUrl) }.getOrNull()?.let { item -> item.toVideo()?.copy(dismissal = item.toDismissal()) }
             }
         }.awaitAll().filterNotNull()
         if (videos.isEmpty()) null else FeedGroup(title = null, videos, next = found.next?.let { { shortsPage(it, page) } })
@@ -134,7 +135,7 @@ class YouTubeRepository(
     }
 
     /** Only the new ones from the subscriptions. */
-    suspend fun subscribedShorts(): List<Video> = withContext(Dispatchers.IO) { ShortRequests.subscribed()?.toFeedGroup(isRecommended = true)?.videos.orEmpty() }
+    suspend fun subscribedShorts(): List<Video> = withContext(Dispatchers.IO) { QuickRequests.subscribed()?.toFeedGroup(isRecommended = true)?.videos.orEmpty() }
 
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {
@@ -271,7 +272,7 @@ class YouTubeRepository(
                     title = title,
                     author = metadata.author?.takeIf { it.isNotBlank() },
                     subtitle = metadata.secondTitle?.toString()?.takeIf { it.isNotBlank() },
-                    thumbnailUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                    thumbnailUrl = pictureOf(videoId),
                     badge = metadata.badgeText?.takeIf { it.isNotBlank() },
                     isLive = metadata.isLive,
                 )
@@ -418,18 +419,7 @@ class YouTubeRepository(
      * playing.
      */
     suspend fun storyboard(videoId: String): Storyboard? {
-        val storyboard = mediaItems.getStoryboardObserve(videoId).awaitCore() ?: return null
-        // To be asked for before any URL: the core needs it for them.
-        val size = storyboard.groupSize
-        if (minOf(size.durationEachMS, size.colCount, size.rowCount, size.width, size.height) <= 0) return null
-        return Storyboard(
-            frameMs = size.durationEachMS.toLong(),
-            columns = size.colCount,
-            rows = size.rowCount,
-            frameWidth = size.width,
-            frameHeight = size.height,
-            sheetUrl = storyboard::getGroupUrl,
-        )
+        return mediaItems.getStoryboardObserve(videoId).awaitCore()?.toStoryboard()
     }
 
     /** The parts to skip, in order, empty if nobody has marked any. */
@@ -542,3 +532,20 @@ class YouTubeRepository(
         val WIDE_GAP = Regex(" +\u00A0 +")
     }
 }
+
+internal fun MediaItemStoryboard.toStoryboard(): Storyboard? {
+    // To be asked for before any URL: the core needs it for them.
+    val size = groupSize
+    if (minOf(size.durationEachMS, size.colCount, size.rowCount, size.width, size.height) <= 0) return null
+    return Storyboard(
+        frameMs = size.durationEachMS.toLong(),
+        columns = size.colCount,
+        rows = size.rowCount,
+        frameWidth = size.width,
+        frameHeight = size.height,
+        sheetUrl = ::getGroupUrl,
+    )
+}
+
+/** The picture that every video has. */
+fun pictureOf(videoId: String) = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"

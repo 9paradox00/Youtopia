@@ -42,13 +42,13 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
- * Shorts the quick way. The core asks for them one after another, as a TV: before the first of them it has to prove it's
+ * Videos the quick way. The core asks for them one after another, as a TV: before the first of them it has to prove it's
  * one and to solve YouTube's puzzle, which takes it some three and a half seconds. The client used here needs neither and
- * may ask for many at once. It has no account, so it's only for what everybody may see.
+ * may ask for many at once. It has no account, so it's only for what everybody may see. And the same for lists of Shorts.
  *
  * <p>It's Java because what it takes from the core is internal there, which only Kotlin minds.
  */
-final class ShortRequests {
+final class QuickRequests {
     private static final String PLAYER_URL = "https://www.youtube.com/youtubei/v1/player";
     private static final String FIRST_URL = "https://www.youtube.com/youtubei/v1/reel/reel_item_watch";
     private static final String SEQUENCE_URL = "https://www.youtube.com/youtubei/v1/reel/reel_watch_sequence";
@@ -59,7 +59,7 @@ final class ShortRequests {
     private static final int ANY_TIMESTAMP = 20522;
     private static final String NONCE = "0123456789abcdef";
 
-    private ShortRequests() {
+    private QuickRequests() {
     }
 
     /** Who's asking, for one without an account: YouTube takes those who don't tell for robots. */
@@ -81,12 +81,17 @@ final class ShortRequests {
                 .header("X-Youtube-Client-Version", CLIENT.getClientVersion()), body, visitor);
     }
 
-    /** The core's view of the same, for it to make a manifest of. */
-    static MediaItemFormatInfo formats(JSONObject player) {
+    /**
+     * The core's view of the same, for it to make a manifest of.
+     *
+     * @param isWhole whether with subtitles and the frames to seek by: there are over a hundred translations to go through
+     */
+    static MediaItemFormatInfo formats(JSONObject player, boolean isWhole) {
         // Nothing else is needed, and the core reads it slowly. It'd skip the first line.
         JSONObject needed = new JSONObject();
         try {
             for (String name : new String[]{"streamingData", "videoDetails", "playabilityStatus"}) needed.put(name, player.opt(name));
+            if (isWhole) for (String name : new String[]{"captions", "storyboards"}) needed.put(name, player.opt(name));
         } catch (JSONException e) {
             return null;
         }

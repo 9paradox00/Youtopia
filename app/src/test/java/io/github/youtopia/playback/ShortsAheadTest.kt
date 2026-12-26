@@ -6,7 +6,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager.PreloadStatus
 import androidx.media3.test.utils.robolectric.RobolectricUtil.runMainLooperUntil
-import io.github.youtopia.data.ShortStreams
+import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.stub
 import java.io.IOException
@@ -45,7 +45,7 @@ class ShortsAheadTest {
     private val control = ShortsAheadControl()
     private val ahead = control.let {
         val manager = DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), ShortsAheadOrder(), it).setMediaSourceFactory(videos).build()
-        ShortsAhead(player, manager, it, PortionLoadControl(), ShortStreams(scope, { id -> lookedUp += id; null }, { error("Not asked for") }, { 0 }), scope).apply { follow(around) }
+        ShortsAhead(player, manager, it, PortionLoadControl(), QuickStreams(scope, { id, _ -> lookedUp += id; null }, { error("Not asked for") }, { 0 }), scope).apply { follow(around) }
     }
 
     @After

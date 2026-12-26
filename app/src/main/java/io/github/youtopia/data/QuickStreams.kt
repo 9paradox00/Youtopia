@@ -9,26 +9,32 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import org.json.JSONObject
 
-/** What the quick way tells of a Short. @property author the channel */
-class FoundShort(val title: String, val author: String?, val streams: VideoStreams)
+/**
+ * What the quick way tells of a video.
+ *
+ * @property author the channel
+ * @property storyboard only if it was asked for as a whole
+ */
+class QuickVideo(val title: String, val author: String?, val streams: VideoStreams, val storyboard: Storyboard? = null)
 
 /**
- * Where to get Shorts from. They're to begin at once, so each is asked for the quick way, see [ShortRequests], and
+ * Where to get videos from. They're to begin at once, so each is asked for the quick way, see [QuickRequests], and
  * several at a time. The usual way, the core's, is for what that doesn't give: it's slower, but knows the account.
  *
  * To be used on the main thread, [scope] included, which outlives any screen.
  *
- * @param ask the quick way, null if it doesn't give this one
+ * @param ask the quick way, null if it doesn't give this one. As a whole it's with what Shorts have no use for: subtitles
+ * and the frames to seek by.
  * @param usual the core's way
  * @param now in milliseconds, only to compare
  */
-class ShortStreams(
+class QuickStreams(
     private val scope: CoroutineScope,
-    private val ask: suspend (videoId: String) -> FoundShort?,
+    private val ask: suspend (videoId: String, isWhole: Boolean) -> QuickVideo?,
     private val usual: suspend (videoId: String) -> VideoStreams,
     private val now: () -> Long,
 ) {
-    private class Asked(val answer: Deferred<FoundShort?>, val atMs: Long)
+    private class Asked(val answer: Deferred<QuickVideo?>, val isWhole: Boolean, val atMs: Long)
 
     /** The last ones. */
     private val asked = object : LinkedHashMap<String, Asked>() {
@@ -36,16 +42,34 @@ class ShortStreams(
     }
     private val refusals = HashMap<String, Int>()
 
-    fun lookUpAhead(videoIds: List<String>) = videoIds.forEach { if (!isRefused(it)) answer(it) }
+    /** Those last given the quick way rather than the usual one. */
+    private val given = HashSet<String>()
 
-    /** Null if the quick way doesn't give it. Fails if there's no network. */
-    suspend fun find(videoId: String): FoundShort? = try {
-        answer(videoId).await()
+    fun lookUpAhead(videos: List<Video>) = videos.forEach { if (!it.isLive && !isRefused(it.id)) answer(it.id, isWhole = !it.isShorts) }
+
+    /** What a Short is. Null if the quick way doesn't give it. Fails if there's no network. */
+    suspend fun find(videoId: String): QuickVideo? = find(videoId, isWhole = false)
+
+    private suspend fun find(videoId: String, isWhole: Boolean): QuickVideo? = try {
+        answer(videoId, isWhole).await()
     } catch (e: IOException) {
         throw AppException(AppError.Network, e)
     }
 
-    suspend fun streams(videoId: String): VideoStreams = (if (isRefused(videoId)) null else find(videoId)?.streams) ?: usual(videoId)
+    suspend fun streams(video: Video): VideoStreams {
+        // What's on now is only given the usual way.
+        val found = if (video.isLive || isRefused(video.id)) null else find(video.id, isWhole = !video.isShorts)
+        if (found == null) {
+            given -= video.id
+            return usual(video.id)
+        }
+        given += video.id
+        return found.streams
+    }
+
+    /** Of a video that has been looked up already, null if it isn't known. */
+    suspend fun storyboard(videoId: String): Storyboard? =
+        if (videoId in given) asked[videoId]?.takeIf { it.isWhole }?.answer?.await()?.storyboard else null
 
     /**
      * For when YouTube doesn't give what it has promised. The first time new promises may do: the network has changed, or
@@ -54,7 +78,7 @@ class ShortStreams(
      * @return false if it was the usual way already
      */
     fun refuse(videoId: String): Boolean {
-        if (isRefused(videoId)) return false
+        if (videoId !in given || isRefused(videoId)) return false
         refusals.merge(videoId, 1, Int::plus)
         // The others are no better.
         asked.clear()
@@ -63,11 +87,11 @@ class ShortStreams(
 
     private fun isRefused(videoId: String) = (refusals[videoId] ?: 0) >= MAX_REFUSALS
 
-    private fun answer(videoId: String): Deferred<FoundShort?> {
-        asked[videoId]?.takeIf { now() - it.atMs < FRESH_MS && !it.hasFailed }?.let { return it.answer }
+    private fun answer(videoId: String, isWhole: Boolean): Deferred<QuickVideo?> {
+        asked[videoId]?.takeIf { (it.isWhole || !isWhole) && now() - it.atMs < FRESH_MS && !it.hasFailed }?.let { return it.answer }
         val answer = scope.async {
             try {
-                ask(videoId)
+                ask(videoId, isWhole)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -78,7 +102,7 @@ class ShortStreams(
             }
         }
         asked.remove(videoId)
-        asked[videoId] = Asked(answer, now())
+        asked[videoId] = Asked(answer, isWhole, now())
         return answer
     }
 
@@ -94,17 +118,26 @@ class ShortStreams(
         private const val FRESH_MS = 5 * 60 * 60 * 1000L
 
         /** @return null if it can't be played like this */
-        internal fun read(player: JSONObject): FoundShort? {
+        internal fun read(player: JSONObject, isWhole: Boolean): QuickVideo? {
             val details = player.optJSONObject("videoDetails") ?: return null
             if (player.optJSONObject("playabilityStatus")?.optString("status") != "OK" || details.optBoolean("isLive")) return null
             val formats = player.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats") ?: return null
             // With a puzzle to solve they'd be slow, or not given at all. That's what the core is for.
             if ((0..<formats.length()).any { formats.getJSONObject(it).optString("url").let { url -> url.isEmpty() || PUZZLE in url } }) return null
-            val info = ShortRequests.formats(player)?.takeIf { it.containsDashFormats() } ?: return null
-            return FoundShort(
+            // Neither can what was on until lately: it's still in pieces.
+            val info = QuickRequests.formats(player, isWhole)?.takeIf { it.containsDashFormats() && !it.isInSegments() } ?: return null
+            return QuickVideo(
                 title = details.optString("title"),
                 author = details.optString("author").takeIf { it.isNotBlank() },
-                streams = VideoStreams(StreamSource.DashManifest(info.createMpdStream().use { it.readBytes() }), isLive = false, volumeFor(player)),
+                streams = VideoStreams(
+                    StreamSource.DashManifest(
+                        xml = info.createMpdStream().use { it.readBytes() },
+                        subtitles = if (isWhole) info.subtitleTracks() else emptyList(),
+                    ),
+                    isLive = false,
+                    volumeFor(player),
+                ),
+                storyboard = if (isWhole) info.createStoryboard()?.toStoryboard() else null,
             )
         }
 

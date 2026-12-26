@@ -199,9 +199,9 @@ fun HomeScreen(
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app.streams::getReady, source = app::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app::getReady, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.streams::getReady, app::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app::getReady, app::shorts)
                             }
                         },
                         gridState = grids.getValue(tab),
