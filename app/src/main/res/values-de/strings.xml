@@ -236,6 +236,8 @@
     <string name="autoplay_hint">Das nächste Video startet nach %1$d Sekunden von selbst</string>
     <string name="shorts_go_on">Von selbst weiterblättern</string>
     <string name="shorts_go_on_hint">Der nächste Short kommt, sobald dieser zu Ende ist</string>
+    <string name="shorts_at_once">Shorts sofort öffnen</string>
+    <string name="shorts_at_once_hint">Der Tab „Shorts“ beginnt mit einem zufälligen Video. Sonst zeigt er alle zur Auswahl</string>
     <string name="clear_picture">Nur das Bild</string>
     <string name="show_all">Tasten anzeigen</string>
     <string name="more_text">mehr</string>

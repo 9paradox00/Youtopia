@@ -236,6 +236,8 @@
     <string name="autoplay_hint">Наступне відео почнеться саме за %1$d секунд</string>
     <string name="shorts_go_on">Гортати автоматично</string>
     <string name="shorts_go_on_hint">Коли ролик закінчується, починається наступний</string>
+    <string name="shorts_at_once">Shorts одразу</string>
+    <string name="shorts_at_once_hint">Вкладка Shorts відкриває випадковий ролик. Якщо вимкнено, показує всі на вибір</string>
     <string name="clear_picture">Лише відео</string>
     <string name="show_all">Показати кнопки</string>
     <string name="more_text">ще</string>

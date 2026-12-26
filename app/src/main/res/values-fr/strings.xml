@@ -236,6 +236,8 @@
     <string name="autoplay_hint">La vidéo suivante démarre toute seule au bout de %1$d secondes</string>
     <string name="shorts_go_on">Défilement automatique</string>
     <string name="shorts_go_on_hint">Le Short suivant arrive dès que celui-ci est terminé</string>
+    <string name="shorts_at_once">Ouvrir un Short directement</string>
+    <string name="shorts_at_once_hint">L’onglet Shorts commence par un Short au hasard. Sinon, il les affiche tous pour choisir</string>
     <string name="clear_picture">Image seule</string>
     <string name="show_all">Afficher les boutons</string>
     <string name="more_text">plus</string>

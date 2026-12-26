@@ -236,6 +236,8 @@
     <string name="autoplay_hint">Следующее видео начнётся само через %1$d секунд</string>
     <string name="shorts_go_on">Листать само</string>
     <string name="shorts_go_on_hint">Когда ролик заканчивается, начинается следующий</string>
+    <string name="shorts_at_once">Shorts сразу</string>
+    <string name="shorts_at_once_hint">Вкладка Shorts открывает случайный ролик. Если выключено, показывает все на выбор</string>
     <string name="clear_picture">Только видео</string>
     <string name="show_all">Показать кнопки</string>
     <string name="more_text">ещё</string>

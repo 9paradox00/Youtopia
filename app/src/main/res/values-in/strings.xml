@@ -236,6 +236,8 @@
     <string name="autoplay_hint">Video berikutnya mulai sendiri dalam %1$d detik</string>
     <string name="shorts_go_on">Geser otomatis</string>
     <string name="shorts_go_on_hint">Short berikutnya muncul setelah yang ini selesai</string>
+    <string name="shorts_at_once">Langsung buka Shorts</string>
+    <string name="shorts_at_once_hint">Tab Shorts dimulai dengan video acak. Jika nonaktif, semuanya ditampilkan untuk dipilih</string>
     <string name="clear_picture">Hanya gambar</string>
     <string name="show_all">Tampilkan tombol</string>
     <string name="more_text">selengkapnya</string>

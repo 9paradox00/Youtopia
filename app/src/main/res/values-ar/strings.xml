@@ -236,6 +236,8 @@
     <string name="autoplay_hint">يبدأ الفيديو التالي تلقائيًا بعد %1$d ث</string>
     <string name="shorts_go_on">الانتقال التلقائي</string>
     <string name="shorts_go_on_hint">ينتقل إلى فيديو Shorts التالي عند انتهاء الحالي</string>
+    <string name="shorts_at_once">فتح Shorts مباشرةً</string>
+    <string name="shorts_at_once_hint">تبدأ علامة تبويب Shorts بفيديو عشوائي. وعند الإيقاف تعرض كل الفيديوهات للاختيار</string>
     <string name="clear_picture">الصورة فقط</string>
     <string name="show_all">إظهار الأزرار</string>
     <string name="more_text">المزيد</string>

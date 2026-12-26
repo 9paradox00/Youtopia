@@ -111,6 +111,17 @@ class SettingsRepository(context: Context) {
 
     suspend fun setHomeColumns(columns: Int) = edit { it[HOME_COLUMNS] = columns }
 
+    /** Whether the tab with Shorts opens one of them at once, or else shows them all to choose from. */
+    val shortsAtOnce: Flow<Boolean> = store.data
+        .catch { e ->
+            if (e !is IOException) throw e
+            emit(emptyPreferences())
+        }
+        .map { it[SHORTS_AT_ONCE] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setShortsAtOnce(enabled: Boolean) = edit { it[SHORTS_AT_ONCE] = enabled }
+
     /** Whether presses are felt. */
     val touchFeedback: Flow<Boolean> = store.data
         .catch { e ->
@@ -197,6 +208,7 @@ class SettingsRepository(context: Context) {
         private val QUALITY = intPreferencesKey("quality")
         private val SOUND_ONLY = booleanPreferencesKey("sound_only")
         private val AUTOPLAY = booleanPreferencesKey("autoplay")
+        private val SHORTS_AT_ONCE = booleanPreferencesKey("shorts_at_once")
         private val SHORTS_GO_ON = booleanPreferencesKey("shorts_go_on")
         private val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
         private val SKIP_CATEGORIES = stringSetPreferencesKey("skip_categories")

@@ -3,6 +3,7 @@ package io.github.youtopia.ui.video
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.foundation.layout.size
 import androidx.lifecycle.SavedStateHandle
@@ -57,6 +58,7 @@ import io.github.youtopia.ui.feed.FeedPager
 import io.github.youtopia.ui.feed.FeedState
 import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.videos
+import io.github.youtopia.ui.shorts.ShortsMix
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -267,6 +270,10 @@ class VideoViewModel(
         override fun onEvents(player: Player, events: Player.Events) = updateLoaded(player)
     }
 
+    /** What the tab with Shorts opens at once. */
+    private val shortsMix = ShortsMix(viewModelScope, SystemClock::elapsedRealtime, ::anyShorts)
+    val shortsMixState: StateFlow<FeedState> = shortsMix.pager.state
+
     private var connection: ListenableFuture<MediaController>? = null
 
     /** Where to begin the open video, instead of where it was left. */
@@ -281,6 +288,8 @@ class VideoViewModel(
             }
         }
         viewModelScope.launch { settings.map { it.shortsGoOn }.distinctUntilChanged().collect { _player.value?.repeatMode = repeatMode } }
+        // Another account has others.
+        viewModelScope.launch { accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().drop(1).collect { shortsMix.forget() } }
         val restored = _video.value
         if (restored != null) {
             connect()
@@ -364,6 +373,14 @@ class VideoViewModel(
         emitAll(youTube.anyShorts())
     }
 
+    /** False if there's none yet: [shortsMixState] tells of it. */
+    fun openAnyShort(): Boolean {
+        openShorts(shortsMix.next() ?: return false, shortsMix.pager)
+        return true
+    }
+
+    fun retryShortsMix() = shortsMix.pager.retry()
+
     /**
      * Plays the playlist from this video on.
      *
@@ -444,6 +461,7 @@ class VideoViewModel(
             val shorts = state.shorts()
             val index = shorts.indexOfFirst { it.id == video?.id }
             if (index < 0) return@collect
+            if (feed === shortsMix.pager) video?.id?.let(shortsMix::onSeen)
             _shorts.value = shorts
             tellPlayerOf(shorts, index)
             // After a failure not again and again, but with the next one.

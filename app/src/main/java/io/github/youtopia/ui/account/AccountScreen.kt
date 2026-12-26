@@ -83,6 +83,7 @@ fun AccountScreen(
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
     val skipped by viewModel.skipCategories.collectAsStateWithLifecycle()
     val autoplay by viewModel.autoplay.collectAsStateWithLifecycle()
+    val shortsAtOnce by viewModel.shortsAtOnce.collectAsStateWithLifecycle()
     val pictureInPicture by viewModel.pictureInPicture.collectAsStateWithLifecycle()
     val pauseOnLeave by viewModel.pauseOnLeave.collectAsStateWithLifecycle()
     val pauseOnScreenOff by viewModel.pauseOnScreenOff.collectAsStateWithLifecycle()
@@ -174,6 +175,12 @@ fun AccountScreen(
                         hint = stringResource(R.string.autoplay_hint, UpNext.COUNTDOWN_MS / 1000),
                         checked = autoplay,
                         onChange = viewModel::setAutoplay,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.shorts_at_once),
+                        hint = stringResource(R.string.shorts_at_once_hint),
+                        checked = shortsAtOnce,
+                        onChange = viewModel::setShortsAtOnce,
                     )
                     SwitchRow(
                         title = stringResource(R.string.picture_in_picture),

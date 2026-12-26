@@ -236,6 +236,8 @@
     <string name="autoplay_hint">%1$d 秒後に次の動画が自動で始まります</string>
     <string name="shorts_go_on">自動で次へ</string>
     <string name="shorts_go_on_hint">終わると次のショートに進みます</string>
+    <string name="shorts_at_once">ショートをすぐに再生</string>
+    <string name="shorts_at_once_hint">ショート タブを開くとランダムに 1 本再生します。オフにすると一覧から選べます</string>
     <string name="clear_picture">映像のみ</string>
     <string name="show_all">ボタンを表示</string>
     <string name="more_text">もっと見る</string>

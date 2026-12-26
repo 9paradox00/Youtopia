@@ -48,6 +48,12 @@ class AccountViewModel(
         viewModelScope.launch { settings.setAutoplay(enabled) }
     }
 
+    val shortsAtOnce: StateFlow<Boolean> = settings.shortsAtOnce.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setShortsAtOnce(enabled: Boolean) {
+        viewModelScope.launch { settings.setShortsAtOnce(enabled) }
+    }
+
     val pictureInPicture: StateFlow<Boolean> =
         settings.player.map { it.pictureInPicture }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 

@@ -236,6 +236,8 @@
     <string name="autoplay_hint">अगला वीडियो %1$d सेकंड में अपने-आप शुरू होता है</string>
     <string name="shorts_go_on">अपने-आप आगे बढ़ें</string>
     <string name="shorts_go_on_hint">यह Short खत्म होते ही अगला आ जाता है</string>
+    <string name="shorts_at_once">Shorts तुरंत खोलें</string>
+    <string name="shorts_at_once_hint">Shorts टैब किसी भी एक वीडियो से शुरू होता है. बंद होने पर चुनने के लिए सभी दिखाता है</string>
     <string name="clear_picture">सिर्फ़ वीडियो</string>
     <string name="show_all">बटन दिखाएं</string>
     <string name="more_text">ज़्यादा</string>

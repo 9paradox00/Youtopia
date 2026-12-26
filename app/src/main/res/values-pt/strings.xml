@@ -236,6 +236,8 @@
     <string name="autoplay_hint">O próximo vídeo começa sozinho em %1$d segundos</string>
     <string name="shorts_go_on">Passar sozinho</string>
     <string name="shorts_go_on_hint">O próximo Short aparece quando este termina</string>
+    <string name="shorts_at_once">Abrir um Short direto</string>
+    <string name="shorts_at_once_hint">A aba Shorts começa com um vídeo aleatório. Caso contrário, mostra todos para escolher</string>
     <string name="clear_picture">Só a imagem</string>
     <string name="show_all">Mostrar os botões</string>
     <string name="more_text">mais</string>

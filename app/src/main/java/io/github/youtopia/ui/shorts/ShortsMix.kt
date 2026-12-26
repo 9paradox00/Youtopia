@@ -1,0 +1,54 @@
+package io.github.youtopia.ui.shorts
+
+import io.github.youtopia.data.FeedGroup
+import io.github.youtopia.data.Video
+import io.github.youtopia.ui.feed.FeedPager
+import io.github.youtopia.ui.feed.FeedStatus
+import io.github.youtopia.ui.feed.videos
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Shorts for those who don't want to choose: each time it goes on after the last one that was seen, so none comes twice
+ * until they're loaded anew. To be used on the main thread, [scope] included.
+ *
+ * @param now in milliseconds, only to compare
+ */
+class ShortsMix(scope: CoroutineScope, private val now: () -> Long, private val load: () -> Flow<List<FeedGroup>>) {
+    val pager = FeedPager(scope, continuesShorts = true)
+    private var seenId: String? = null
+    private var loadedAt: Long? = null
+
+    /** The next one to show, null if it's still to come: [pager] tells how that goes. */
+    fun next(): Video? {
+        val isFresh = loadedAt.let { it != null && now() - it < FRESH_MS }
+        if (isFresh) unseen()?.let { return it }
+        // What's being loaded already is what's needed.
+        if (!isFresh || pager.state.value.status != FeedStatus.Loading) {
+            forget()
+            loadedAt = now()
+            pager.load(load)
+        }
+        return unseen()
+    }
+
+    private fun unseen(): Video? {
+        val videos = pager.state.value.videos()
+        return videos.getOrNull(videos.indexOfFirst { it.id == seenId } + 1)
+    }
+
+    fun onSeen(videoId: String) {
+        seenId = videoId
+    }
+
+    /** For another account they're others. */
+    fun forget() {
+        loadedAt = null
+        seenId = null
+    }
+
+    private companion object {
+        /** New ones may have come since. */
+        const val FRESH_MS = 60 * 60 * 1000L
+    }
+}

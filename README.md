@@ -82,12 +82,13 @@ over to the other side with the phone, so it's never upside down.
 
 ## Shorts
 
-Shorts have a tab of their own: a grid of covers, from which a video opens in full screen and repeats until it's closed or
-swiped away. New Shorts from subscriptions come first, then general ones, the same for everybody: the core asks for them
-without the account.
+Shorts have a tab of their own, which opens a random one at once, in full screen: those from subscriptions are mixed with
+general ones, the same for everybody (the core asks for them without the account). Back returns to the tab that was open
+before. With “Open a Short at once” turned off in the settings, the tab shows a grid of covers to choose from, those from
+subscriptions first.
 
 A Short repeats until it's closed or swiped away. One opened from any other place, like the home screen, is followed by the
-others beside it, and then by those from subscriptions mixed with general ones.
+others beside it, and then by the same mix.
 
 - A swipe up or down plays the next or previous one, a swipe left opens the author's channel. Back returns to the video.
 - A tap pauses, two taps like, and each further tap adds a heart.

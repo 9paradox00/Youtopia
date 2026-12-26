@@ -47,6 +47,7 @@ import io.github.youtopia.ui.playlists.LocalOpenChannelOf
 import io.github.youtopia.ui.playlists.PlaylistScreen
 import io.github.youtopia.ui.playlists.PlaylistsScreen
 import io.github.youtopia.ui.search.SearchScreen
+import io.github.youtopia.ui.shorts.AnyShort
 import io.github.youtopia.ui.shorts.ShortsScreen
 import io.github.youtopia.ui.video.VideoScreen
 import io.github.youtopia.ui.video.VideoViewModel
@@ -169,7 +170,7 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
             LocalOpenChannelOf provides openChannelOf,
         ) {
             Screens(
-                backStack, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
+                backStack, videos, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
                 if (isCovered) Modifier.unseen() else Modifier,
             )
         }
@@ -192,6 +193,7 @@ private fun Modifier.unseen() = drawWithContent {}.clearAndSetSemantics {}
 @Composable
 private fun Screens(
     backStack: NavBackStack<NavKey>,
+    videos: VideoViewModel,
     openVideo: (Video) -> Unit,
     openShorts: (Video, FeedPager) -> Unit,
     openPlaylist: (Playlist, Video, FeedPager) -> Unit,
@@ -214,6 +216,7 @@ private fun Screens(
                 HomeScreen(
                     onVideoClick = openVideo,
                     onShortsClick = openShorts,
+                    anyShort = AnyShort(videos.shortsMixState, videos::openAnyShort, videos::retryShortsMix),
                     onSearchClick = { backStack.open(SearchKey) },
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },

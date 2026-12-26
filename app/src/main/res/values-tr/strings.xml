@@ -236,6 +236,8 @@
     <string name="autoplay_hint">Sonraki video %1$d saniye içinde kendiliğinden başlar</string>
     <string name="shorts_go_on">Kendiliğinden geç</string>
     <string name="shorts_go_on_hint">Bu Short bitince sıradaki gelir</string>
+    <string name="shorts_at_once">Shorts’u hemen aç</string>
+    <string name="shorts_at_once_hint">Shorts sekmesi rastgele bir videoyla başlar. Kapalıysa hepsini seçmeniz için gösterir</string>
     <string name="clear_picture">Yalnızca görüntü</string>
     <string name="show_all">Düğmeleri göster</string>
     <string name="more_text">daha fazla</string>

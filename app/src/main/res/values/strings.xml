@@ -238,6 +238,8 @@
     <string name="autoplay_hint">The next video starts by itself in %1$d seconds</string>
     <string name="shorts_go_on">Scroll by itself</string>
     <string name="shorts_go_on_hint">The next Short comes once this one is over</string>
+    <string name="shorts_at_once">Open a Short at once</string>
+    <string name="shorts_at_once_hint">The Shorts tab starts with a random one. Otherwise it shows them all to choose from</string>
     <string name="clear_picture">Only the picture</string>
     <string name="show_all">Show the buttons</string>
     <string name="more_text">more</string>

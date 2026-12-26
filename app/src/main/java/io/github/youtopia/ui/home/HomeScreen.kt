@@ -63,6 +63,8 @@ import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
 import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.playlists.VideoMenus
+import io.github.youtopia.ui.shorts.AnyShort
+import io.github.youtopia.ui.shorts.WaitForShort
 import io.github.youtopia.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.youtopia.ui.subscriptions.SubscriptionsFeed
 import io.github.youtopia.ui.updates.UpdateSheet
@@ -78,6 +80,7 @@ private enum class Tab(val title: Int) {
 fun HomeScreen(
     onVideoClick: (Video) -> Unit,
     onShortsClick: (Video, FeedPager) -> Unit,
+    anyShort: AnyShort,
     onSearchClick: () -> Unit,
     onAccountClick: () -> Unit,
     onSignInClick: () -> Unit,
@@ -87,7 +90,10 @@ fun HomeScreen(
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
     val keepsHistory by accountViewModel.keepHistory.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var chosenTab by rememberSaveable { mutableStateOf(Tab.Home) }
+    // A Short is to be opened once there's one, over the tab that was chosen before: that's where Back leads from it.
+    var isShortAwaited by rememberSaveable { mutableStateOf(false) }
+    val tab = if (isShortAwaited) Tab.Shorts else chosenTab
     // Here rather than in the tabs, so that each keeps its place.
     val grids = Tab.entries.associateWith { rememberLazyGridState() }
     val savedTabs = rememberSaveableStateHolder()
@@ -99,6 +105,7 @@ fun HomeScreen(
     val navigation = if (windowRoom().isWide) NavigationPlace.Side else NavigationPlace.Bottom
     val padding = glassBarsPadding(navigation)
     val settings = LocalContext.current.appContainer.settings
+    val areShortsAtOnce by settings.shortsAtOnce.collectAsStateWithLifecycle(null)
     val columns by settings.homeColumns.collectAsStateWithLifecycle(1)
     val downloads = appViewModel { app, _ -> DownloadsViewModel(app.downloads) }
     val downloaded by downloads.downloads.collectAsStateWithLifecycle()
@@ -124,19 +131,38 @@ fun HomeScreen(
     val isChannelSelected = channels?.state?.collectAsStateWithLifecycle()?.value?.selected != null
 
     // Made anew under a Short that's come back to, it'd take the way back from it.
-    BackHandler(enabled = tab != Tab.Home && isInFront) { if (isChannelSelected) channels?.select(null) else tab = Tab.Home }
+    BackHandler(enabled = tab != Tab.Home && isInFront) {
+        when {
+            isShortAwaited -> isShortAwaited = false
+            isChannelSelected -> channels?.select(null)
+            else -> chosenTab = Tab.Home
+        }
+    }
+    // Something else has been opened meanwhile, or the tab isn't there any more.
+    LaunchedEffect(isInFront) { if (!isInFront) isShortAwaited = false }
+    LaunchedEffect(areShortsAtOnce) { if (areShortsAtOnce == true && chosenTab == Tab.Shorts) chosenTab = Tab.Home }
 
     fun onTabClick(clicked: Tab) {
         topBar.show()
+        if (clicked == Tab.Shorts && areShortsAtOnce != false) {
+            if (!isShortAwaited) isShortAwaited = !anyShort.open()
+            return
+        }
+        isShortAwaited = false
         val grid = if (isChannelSelected) channelGrid else grids.getValue(tab)
-        if (tab == clicked) scope.launch { grid.animateScrollToItem(0) } else tab = clicked
+        if (tab == clicked) scope.launch { grid.animateScrollToItem(0) } else chosenTab = clicked
     }
 
     GlassScreen {
         VideoMenus(onSignIn = { onGuestSignIn() }) {
             Box(Modifier.fillMaxSize().nestedScroll(topBar.nestedScrollConnection)) {
                 savedTabs.SaveableStateProvider(tab) {
-                    if (tab == Tab.Downloads) DownloadList(
+                    if (isShortAwaited) WaitForShort(
+                        short = anyShort,
+                        onReady = { isShortAwaited = !anyShort.open() },
+                        contentPadding = padding,
+                        modifier = Modifier.glassContent(),
+                    ) else if (tab == Tab.Downloads) DownloadList(
                         downloads = downloaded,
                         onClick = { onVideoClick(it.video) },
                         onMore = {
