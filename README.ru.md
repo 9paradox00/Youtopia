@@ -9,7 +9,7 @@
 
 Работает на Android 13 и новее.
 
-https://github.com/user-attachments/assets/a9ba3a81-a714-4f61-843a-31642f99d4dd
+https://github.com/user-attachments/assets/cdc214da-9b3d-44e0-a5b7-f7032c2a4c3f
 
 ## Языки
 

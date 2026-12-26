@@ -10,7 +10,7 @@ it isn't affiliated with YouTube or Google.
 
 Runs on Android 13 and newer (arm64). **[Download the APK](https://github.com/9paradox00/Youtopia-releases/releases/latest)**
 
-https://github.com/user-attachments/assets/915e2af1-0eaf-43b5-813e-a17c46998508
+https://github.com/user-attachments/assets/f3b32e87-5600-4722-b679-6a5f3bfda950
 
 <p>
 <img src="docs/screens/home.jpg" width="24%" alt="Home">
