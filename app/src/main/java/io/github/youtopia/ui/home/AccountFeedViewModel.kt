@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -29,12 +30,14 @@ import kotlinx.coroutines.launch
  *
  * @param isForShorts whether there's nothing else in it
  * @param getReady told of the first video once it's there
+ * @param kept see [FeedPager.load]
  */
 class AccountFeedViewModel(
     accounts: AccountRepository,
     isForShorts: Boolean = false,
     dismissed: DismissedVideos? = null,
     getReady: suspend (first: Video) -> Unit = {},
+    kept: suspend () -> List<FeedGroup> = { emptyList() },
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
     val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
@@ -49,7 +52,8 @@ class AccountFeedViewModel(
 
     init {
         viewModelScope.launch {
-            getReady(pager.state.mapNotNull { it.videos().firstOrNull() }.first())
+            // Not while they're from the last time: it'd only slow the new ones down.
+            getReady(pager.state.filterNot { it.isKept }.mapNotNull { it.videos().firstOrNull() }.first())
         }
         // For good only when they can't come back.
         if (dismissed != null) viewModelScope.launch {
@@ -60,7 +64,7 @@ class AccountFeedViewModel(
             accounts.state.filterNotNull()
                 .map { it.selected?.id }
                 .distinctUntilChanged()
-                .collect { pager.load(source) }
+                .collect { pager.load(kept, source) }
         }
     }
 

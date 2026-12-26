@@ -23,6 +23,7 @@ import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
+import io.github.youtopia.data.KeptHome
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.RememberedDns
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
@@ -73,7 +75,14 @@ class AppContainer(val context: Context) {
     val youTube by lazy { YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService, { accounts.state.value?.selected?.id }, commentCounts::of) }
     private val guestHome by lazy { GuestHome(history::lastWatched, youTube::related, youTube::popular) }
     /** The feed of the selected account, or the one for a guest. */
-    fun home(): Flow<List<FeedGroup>> = if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()
+    fun home(): Flow<List<FeedGroup>> = keptHome.keeping(if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos())
+
+    val keptHome by lazy {
+        KeptHome(context.filesDir.resolve("home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), ::account).also { kept ->
+            // Even if they come back: they're not worth a place there.
+            scope.launch(Dispatchers.Main.immediate) { dismissed.hidden.collect { it.forEach(kept::forget) } }
+        }
+    }
 
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val dismissed by lazy {

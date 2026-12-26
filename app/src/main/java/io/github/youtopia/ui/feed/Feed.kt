@@ -97,6 +97,11 @@ fun Feed(
         return
     }
 
+    // The error comes above the video that the grid holds on to, out of sight.
+    LaunchedEffect(status) {
+        if (status is FeedStatus.Failed && !status.isMore && gridState.firstVisibleItemIndex <= 1) gridState.scrollToItem(0)
+    }
+
     // The status changes with every page, so a page too short to scroll is followed by the next one.
     LaunchedEffect(gridState, status) {
         if (status != FeedStatus.HasMore) return@LaunchedEffect

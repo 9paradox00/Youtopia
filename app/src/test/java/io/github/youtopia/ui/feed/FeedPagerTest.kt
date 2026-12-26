@@ -7,8 +7,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,5 +129,54 @@ class FeedPagerTest {
         assertEquals(listOf("abcd", "xy", "efgh"), rows(2, *feed))
         assertEquals("too few for a row", listOf("xy", "ab"), rows(3, section("a"), section("x", "y", shorts = true), section("b")))
         assertEquals("nothing after them", listOf("ab", "xy"), rows(3, section("a", "b"), section("x", "y", shorts = true)))
+    }
+
+    @Test
+    fun whatIsKeptGivesWayToTheNewOnes() {
+        val feed = MutableSharedFlow<List<FeedGroup>>()
+        pager.load(kept = { listOf(group(null, "a", "b")) }) { feed }
+        assertEquals(listOf("ab"), sections)
+        assertEquals(true, pager.state.value.isKept)
+        val generation = pager.state.value.generation
+        runBlocking { feed.emit(listOf(group(null, "c", "a"))) }
+        assertEquals("the same video may come again", listOf("ca"), sections)
+        assertEquals(false, pager.state.value.isKept)
+        assertEquals(generation + 1, pager.state.value.generation)
+    }
+
+    @Test
+    fun newOnesComeAfterWhatIsBeingLookedAt() {
+        val feed = MutableSharedFlow<List<FeedGroup>>()
+        pager.load(kept = { listOf(group(null, "a", "b"), FeedGroup(null, videos("s", "t", shorts = true), null), group(null, "c", "d")) }) { feed }
+        val generation = pager.state.value.generation
+        pager.onUsed(4)
+        pager.onUsed(1)
+        runBlocking { feed.emit(listOf(group(null, "d", "a", "e"))) }
+        assertEquals("the row of Shorts is one of the four", listOf("ab", "st", "c", "de"), sections)
+        assertEquals("it stays where it is", generation, pager.state.value.generation)
+        runBlocking { feed.emit(listOf(group(null, "f"))) }
+        assertEquals(listOf("ab", "st", "c", "de", "f"), sections)
+        pager.refresh()
+        runBlocking { feed.emit(listOf(group(null, "g"))) }
+        assertEquals("asked for by hand", listOf("g"), sections)
+    }
+
+    @Test
+    fun sameVideoIsNeverThereTwice() {
+        val feed = MutableSharedFlow<List<FeedGroup>>()
+        pager.load(kept = { listOf(group(null, "a", "b"), group(null, "b", "c"), group(null, "a")) }) { feed }
+        assertEquals(listOf("ab", "c"), sections)
+        pager.onUsed(3)
+        runBlocking { feed.emit(listOf(group(null, "c", "d"), group(null, "d", "b", "e"))) }
+        assertEquals(listOf("ab", "c", "d", "e"), sections)
+    }
+
+    @Test
+    fun whatIsKeptStaysWithoutTheNetwork() {
+        pager.load(kept = { listOf(group(null, "a")) }) { flow { throw IOException() } }
+        assertEquals(listOf("a"), sections)
+        assertEquals(FeedStatus.Failed(AppError.Network, isMore = false), status)
+        pager.load { flowOf(listOf(group(null, "b"))) }
+        assertEquals(listOf("b"), sections)
     }
 }

@@ -38,6 +38,8 @@ data class FeedState(
     val status: FeedStatus = FeedStatus.Idle,
     /** Changes when other videos come in place of the old ones, rather than after them. */
     val generation: Int = 0,
+    /** Whether the videos are from the last time, and the feed itself is still on its way. */
+    val isKept: Boolean = false,
 )
 
 /**
@@ -53,6 +55,18 @@ internal fun List<FeedSection>.inFullRows(columns: Int): List<FeedSection> {
         val whole = if (index == lastIndex) videos.size else videos.size - videos.size % columns
         left = videos.drop(whole)
         if (whole > 0) listOf(FeedSection(videos.take(whole))) else emptyList()
+    }
+}
+
+/** As many of them as there are [count] items in: a video, or a row of Shorts. */
+private fun List<FeedSection>.firstItems(count: Int): List<FeedSection> {
+    var left = count
+    return mapNotNull { section ->
+        when {
+            left <= 0 -> null
+            section.isShorts -> section.also { left-- }
+            else -> FeedSection(section.videos.take(left)).also { left -= it.videos.size }
+        }
     }
 }
 
@@ -77,6 +91,8 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     private var source: () -> Flow<List<FeedGroup>> = { error("load() hasn't been called") }
     private var job: Job? = null
     private val continuations = ArrayDeque<suspend () -> FeedGroup?>()
+    /** See [onUsed]. */
+    private var usedItems = 0
     private val seen = HashSet<String>()
     /** Whether next pages go into the last section rather than a new one. */
     private var lastSectionIsOpen = false
@@ -91,20 +107,51 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
         it._state.value = _state.value.copy(status = status)
     }
 
-    /** Drops what's there and loads another feed. */
-    fun load(source: () -> Flow<List<FeedGroup>>) {
+    /**
+     * Drops what's there and loads another feed.
+     *
+     * @param kept what to show until it comes, from the last time
+     */
+    fun load(kept: suspend () -> List<FeedGroup> = { emptyList() }, source: () -> Flow<List<FeedGroup>>) {
         this.source = source
+        usedItems = 0
         _state.update { FeedState(generation = it.generation + 1) }
-        refresh()
+        launch(FeedStatus.Loading, isMore = false) {
+            val ids = HashSet<String>()
+            val sections = kept().map { group -> FeedSection(group.videos.filter { ids.add(it.id) }) }.filter { it.videos.isNotEmpty() }
+            if (sections.isNotEmpty()) _state.update { it.copy(sections = sections, isKept = true) }
+            loadAnew()
+        }
+    }
+
+    /**
+     * The user looks through what's there from the last time. The new videos won't take its place then but come after it, not
+     * to pull it away from under the finger.
+     *
+     * @param items how many have been in sight, a row of Shorts being one of them
+     */
+    fun onUsed(items: Int) {
+        usedItems = maxOf(usedItems, items)
     }
 
     /** Loads the feed anew. What's there stays until the first page arrives. */
-    fun refresh() = launch(FeedStatus.Loading, isMore = false) {
+    fun refresh() {
+        usedItems = 0
+        launch(FeedStatus.Loading, isMore = false) { loadAnew() }
+    }
+
+    private suspend fun loadAnew() {
         continuations.clear()
         seen.clear()
         var sections = emptyList<FeedSection>()
-        val generation = _state.value.generation + 1
+        var generation = _state.value.generation + 1
         source().collect { groups ->
+            val shown = _state.value
+            if (shown.isKept && usedItems > 0) {
+                sections = shown.sections.firstItems(usedItems)
+                generation = shown.generation
+                sections.forEach { section -> section.videos.forEach { seen += it.id } }
+            }
             sections = sections + groups.mapNotNull(::addGroup)
             if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation)
         }

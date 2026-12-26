@@ -29,6 +29,7 @@ data class Video(
  *
  * @property token null if it has to be asked for first, with [panelId] and [params]
  */
+@Serializable
 data class Dismissal(val token: String?, val panelId: String? = null, val params: String? = null)
 
 /**

@@ -42,7 +42,7 @@ class ShortsMix(scope: CoroutineScope, private val now: () -> Long, private val 
     private fun reload() {
         forget()
         loadedAt = now()
-        pager.load(load)
+        pager.load(source = load)
     }
 
     private fun unseen(): Video? = pager.state.value.videos().after(seenId.value).firstOrNull()

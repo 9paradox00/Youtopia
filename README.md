@@ -109,6 +109,10 @@ no proof and has no puzzles to solve, many at a time if need be. What it doesn't
 for adults, comes from the core, which knows the account but takes longer. Should YouTube close the quick way, the core is
 left for everything. Surround sound is only given to the core, so by the quick way it's stereo.
 
+The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
+without a network. The new videos take its place once they're there, or come below what's being looked at if it's been
+scrolled already.
+
 ## Touch feedback
 
 Presses and gestures answer with a short vibration that tells what has happened:

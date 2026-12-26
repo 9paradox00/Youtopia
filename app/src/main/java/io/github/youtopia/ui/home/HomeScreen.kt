@@ -2,6 +2,7 @@ package io.github.youtopia.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -199,9 +200,9 @@ fun HomeScreen(
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app::getReady, source = app::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app::getReady, kept = app.keptHome::groups, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app::getReady, app::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app::getReady, source = app::shorts)
                             }
                         },
                         gridState = grids.getValue(tab),
@@ -278,6 +279,12 @@ private fun AccountFeed(
     val isLoaded = feed.sections.isNotEmpty() && feed.status != FeedStatus.Loading
     LaunchedEffect(isLoaded, feed.generation) { if (isLoaded) loaded() }
 
+    fun onUsed() = viewModel.pager.onUsed(items = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.plus(1 + USED_AHEAD) ?: 0)
+    if (feed.isKept) LaunchedEffect(gridState) {
+        gridState.interactionSource.interactions.first { it is DragInteraction.Start }
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }.collect { onUsed() }
+    }
+
     val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
     // Started once there's something to watch: what Android and the startup measurements count.
     ReportDrawnWhen { feed.sections.isNotEmpty() || feed.status is FeedStatus.Failed || feed.status == FeedStatus.End }
@@ -289,7 +296,10 @@ private fun AccountFeed(
     ) {
         Feed(
             state = feed,
-            onVideoClick = { onVideoClick(it, viewModel.pager) },
+            onVideoClick = {
+                onUsed()
+                onVideoClick(it, viewModel.pager)
+            },
             onLoadMore = viewModel::loadMore,
             onRetry = viewModel::retry,
             modifier = Modifier.glassContent(),
@@ -330,3 +340,6 @@ private suspend fun LazyGridState.awaitRest() {
 }
 
 private const val REST_MS = 100L
+
+/** How many of those just below what's in sight count as looked at: they may be there any moment. */
+private const val USED_AHEAD = 2
