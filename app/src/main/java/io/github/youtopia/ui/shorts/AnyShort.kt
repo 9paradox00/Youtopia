@@ -16,8 +16,13 @@ import io.github.youtopia.ui.feed.FeedState
 import io.github.youtopia.ui.feed.videos
 import kotlinx.coroutines.flow.StateFlow
 
-/** The way to a Short that isn't chosen. @property open false if there's none yet, and [state] tells how it goes */
-class AnyShort(val state: StateFlow<FeedState>, val open: () -> Boolean, val retry: () -> Unit)
+/**
+ * The way to a Short that isn't chosen.
+ *
+ * @property prepare has one ready to be opened at once
+ * @property open false if there's none yet, and [state] tells how it goes
+ */
+class AnyShort(val state: StateFlow<FeedState>, val prepare: () -> Unit, val open: () -> Boolean, val retry: () -> Unit)
 
 /** In place of the Shorts until there's one to open. @param onReady asks to open it */
 @Composable

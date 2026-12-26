@@ -216,7 +216,7 @@ private fun Screens(
                 HomeScreen(
                     onVideoClick = openVideo,
                     onShortsClick = openShorts,
-                    anyShort = AnyShort(videos.shortsMixState, videos::openAnyShort, videos::retryShortsMix),
+                    anyShort = AnyShort(videos.shortsMixState, videos::prepareAnyShort, videos::openAnyShort, videos::retryShortsMix),
                     onSearchClick = { backStack.open(SearchKey) },
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },

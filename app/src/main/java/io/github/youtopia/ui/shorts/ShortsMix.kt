@@ -19,17 +19,25 @@ class ShortsMix(scope: CoroutineScope, private val now: () -> Long, private val 
     private var seenId: String? = null
     private var loadedAt: Long? = null
 
+    private val isFresh get() = loadedAt.let { it != null && now() - it < FRESH_MS }
+
+    /** Loads them in advance, it takes a few seconds. */
+    fun prepare() {
+        if (!isFresh) reload()
+    }
+
     /** The next one to show, null if it's still to come: [pager] tells how that goes. */
     fun next(): Video? {
-        val isFresh = loadedAt.let { it != null && now() - it < FRESH_MS }
         if (isFresh) unseen()?.let { return it }
         // What's being loaded already is what's needed.
-        if (!isFresh || pager.state.value.status != FeedStatus.Loading) {
-            forget()
-            loadedAt = now()
-            pager.load(load)
-        }
+        if (!isFresh || pager.state.value.status != FeedStatus.Loading) reload()
         return unseen()
+    }
+
+    private fun reload() {
+        forget()
+        loadedAt = now()
+        pager.load(load)
     }
 
     private fun unseen(): Video? {

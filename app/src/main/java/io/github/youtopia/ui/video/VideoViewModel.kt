@@ -373,6 +373,8 @@ class VideoViewModel(
         emitAll(youTube.anyShorts())
     }
 
+    fun prepareAnyShort() = shortsMix.prepare()
+
     /** False if there's none yet: [shortsMixState] tells of it. */
     fun openAnyShort(): Boolean {
         openShorts(shortsMix.next() ?: return false, shortsMix.pager)

@@ -68,6 +68,14 @@ class ShortsMixTest {
     }
 
     @Test
+    fun isReadyAtOnceIfPrepared() {
+        mix.prepare()
+        mix.prepare()
+        assertEquals("a", next())
+        assertEquals(1, loads)
+    }
+
+    @Test
     fun isAskedForAgainAfterAFailure() {
         isOffline = true
         assertNull(next())

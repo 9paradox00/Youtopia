@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -199,6 +200,8 @@ fun HomeScreen(
                         isForShorts = tab == Tab.Shorts,
                         columns = if (tab == Tab.Home) columns else 1,
                         onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
+                        // Not before, so as not to slow the videos down.
+                        onLoaded = { if (tab == Tab.Home && areShortsAtOnce == true) anyShort.prepare() },
                     )
                 }
             }
@@ -252,10 +255,14 @@ private fun AccountFeed(
     isForShorts: Boolean,
     columns: Int,
     onVideoClick: (Video, FeedPager) -> Unit,
+    onLoaded: () -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
 
     KeepPlaceOfReturned(feed, gridState)
+    val loaded by rememberUpdatedState(onLoaded)
+    val isLoaded = feed.sections.isNotEmpty() && feed.status != FeedStatus.Loading
+    LaunchedEffect(isLoaded, feed.generation) { if (isLoaded) loaded() }
 
     val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
     // Started once there's something to watch: what Android and the startup measurements count.
