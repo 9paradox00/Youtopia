@@ -29,6 +29,7 @@ import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.StreamRepository
+import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
@@ -89,7 +90,7 @@ class AppContainer(val context: Context) {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
     val streams by lazy { StreamRepository(core) }
-    private val quickClient by lazy { QuickClient(context.getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+    private val quickClient by lazy { QuickClient(context.getSharedPreferences("shorts", Context.MODE_PRIVATE), SurroundSound(context)::canPlay) }
     val quickStreams by lazy {
         // The core is what the first request goes through.
         core

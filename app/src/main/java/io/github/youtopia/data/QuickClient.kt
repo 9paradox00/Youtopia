@@ -1,22 +1,30 @@
 package io.github.youtopia.data
 
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.core.content.edit
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /**
  * [QuickRequests] on behalf of the same visitor each time: to get to know a new one takes one more request, and the
  * first video is what's waited for.
+ *
+ * @param canPlay whether surround sound of this type is of use here, see [SurroundSound]
  */
-class QuickClient(private val kept: SharedPreferences) {
+class QuickClient(private val kept: SharedPreferences, private val canPlay: (mimeType: String) -> Boolean) {
     @Volatile
     private var isRenewed = false
 
     /** Null if it can't be had like this. @param isWhole see [QuickStreams] */
     suspend fun find(videoId: String, isWhole: Boolean): QuickVideo? = withContext(Dispatchers.IO) {
         val visitor = visitor()
+        val hasSurround = async { isWhole && hasSurround(videoId, visitor) }
         var answer = QuickRequests.player(videoId, visitor)
         // Either it's not for everybody, or YouTube doesn't believe the visitor any more.
         if (answer.asksToSignIn && !isRenewed) {
@@ -24,7 +32,20 @@ class QuickClient(private val kept: SharedPreferences) {
             val other = newVisitor()
             if (other != visitor) answer = QuickRequests.player(videoId, other)
         }
-        QuickStreams.read(answer, isWhole)
+        // It's only given to the core.
+        QuickStreams.read(answer, isWhole)?.takeUnless { hasSurround.await() }.also { hasSurround.cancel() }
+    }
+
+    /** Asked at the same time as for the rest, so that it takes no longer. False if there's no telling. */
+    private suspend fun hasSurround(videoId: String, visitor: String?): Boolean {
+        if (SurroundSound.TYPES.none(canPlay)) return false
+        return try {
+            withTimeoutOrNull(SOUNDS_MS) { runInterruptible { QuickRequests.sounds(videoId, visitor) } }
+                ?.let(SurroundSound::types).orEmpty().any(canPlay)
+        } catch (e: IOException) {
+            Log.w(TAG, "No telling whether there's surround sound: ${e.safeDescription}")
+            false
+        }
     }
 
     /** @param token see [QuickRequests.page] */
@@ -41,6 +62,10 @@ class QuickClient(private val kept: SharedPreferences) {
     private val JSONObject.asksToSignIn get() = optJSONObject("playabilityStatus")?.optString("status") == "LOGIN_REQUIRED"
 
     private companion object {
+        const val TAG = "Streams"
         const val VISITOR = "visitor"
+
+        /** It takes a tenth of that. */
+        const val SOUNDS_MS = 1_500L
     }
 }

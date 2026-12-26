@@ -53,8 +53,12 @@ final class QuickRequests {
     private static final String FIRST_URL = "https://www.youtube.com/youtubei/v1/reel/reel_item_watch";
     private static final String SEQUENCE_URL = "https://www.youtube.com/youtubei/v1/reel/reel_watch_sequence";
     private static final AppClient CLIENT = AppClient.VISIONOS;
-    /** Its number among YouTube's clients. */
-    private static final String CLIENT_ID = "101";
+    /**
+     * It tells of all the sound there is, surround included, which the other keeps to itself. But not where to get it:
+     * for that one has to prove who's asking.
+     */
+    private static final AppClient SOUND_CLIENT = AppClient.ANDROID;
+    private static final String SOUND_FIELDS = "streamingData.adaptiveFormats(mimeType,audioChannels)";
     /** The version of YouTube's player: only what this client doesn't get depends on it. The core has the same for such cases. */
     private static final int ANY_TIMESTAMP = 20522;
     private static final String NONCE = "0123456789abcdef";
@@ -69,16 +73,27 @@ final class QuickRequests {
 
     /** What the player needs, as YouTube tells it. */
     static JSONObject player(String videoId, String visitor) throws IOException {
-        String body = new QueryBuilder(CLIENT)
+        return player(CLIENT, videoId, visitor, null);
+    }
+
+    /** Of the same only what kinds of sound there are. */
+    static JSONObject sounds(String videoId, String visitor) throws IOException {
+        return player(SOUND_CLIENT, videoId, visitor, SOUND_FIELDS);
+    }
+
+    private static JSONObject player(AppClient client, String videoId, String visitor, String fields) throws IOException {
+        String body = new QueryBuilder(client)
                 .setVideoId(videoId)
                 .setVisitorData(visitor)
                 .setClientPlaybackNonce(NONCE)
                 .setSignatureTimestamp(ANY_TIMESTAMP)
                 .build();
-        return post(new Request.Builder().url(PLAYER_URL)
-                .header("User-Agent", CLIENT.getUserAgent())
-                .header("X-Youtube-Client-Name", CLIENT_ID)
-                .header("X-Youtube-Client-Version", CLIENT.getClientVersion()), body, visitor);
+        Request.Builder builder = new Request.Builder().url(PLAYER_URL)
+                .header("User-Agent", client.getUserAgent())
+                .header("X-Youtube-Client-Name", client.getInnerTubeName())
+                .header("X-Youtube-Client-Version", client.getClientVersion());
+        if (fields != null) builder.header("X-Goog-FieldMask", fields);
+        return post(builder, body, visitor);
     }
 
     /**

@@ -107,7 +107,8 @@ kept in a cache (up to 100 MB), so repeating and going back don't use data.
 What a video is played from is asked for the quick way first (`QuickStreams`): on behalf of a client of YouTube's that needs
 no proof and has no puzzles to solve, many at a time if need be. What it doesn't give, like live streams, videos for kids or
 for adults, comes from the core, which knows the account but takes longer. Should YouTube close the quick way, the core is
-left for everything. Surround sound is only given to the core, so by the quick way it's stereo.
+left for everything. Surround sound is only given to the core as well. Where the device can play it, as spatial sound or
+Dolby (`SurroundSound`), each video is asked at the same time whether it has any, and those that do come from the core.
 
 The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
 without a network. The new videos take its place once they're there, or come below what's being looked at if it's been

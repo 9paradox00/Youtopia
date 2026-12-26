@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
@@ -14,6 +15,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,7 +28,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class QuickClientLiveTest {
-    private val quick by lazy { QuickClient(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+    private var playable = emptySet<String>()
+    private val quick by lazy {
+        QuickClient(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) { it in playable }
+    }
 
     @Before
     fun setUp() {
@@ -50,5 +55,28 @@ class QuickClientLiveTest {
         connection.setRequestProperty("Range", "bytes=0-1000")
         assertEquals(206, connection.responseCode)
         assertTrue(quick.page(page.next).entries.isNotEmpty())
+    }
+
+    @Test
+    fun whatHasSurroundSoundIsLeftToTheCore() = runBlocking {
+        suspend fun isFound(id: String, isWhole: Boolean = true): Boolean {
+            val (found, time) = measureTimedValue { quick.find(id, isWhole) }
+            println("$id for $playable: ${found?.title} in $time")
+            return found != null
+        }
+        // Big Buck Bunny has it in all types, the other only in Dolby's.
+        assertTrue("it can't be played", isFound(BUNNY))
+        playable = setOf(MimeTypes.AUDIO_AAC)
+        assertFalse(isFound(BUNNY))
+        assertTrue("not in this type", isFound(DOLBY))
+        assertTrue("it has none", isFound("dQw4w9WgXcQ"))
+        playable = setOf(MimeTypes.AUDIO_E_AC3)
+        assertFalse(isFound(DOLBY))
+        assertTrue("not asked about", isFound(DOLBY, isWhole = false))
+    }
+
+    private companion object {
+        const val BUNNY = "aqz-KE-bpKQ"
+        const val DOLBY = "nK2WNlhKRZk"
     }
 }

@@ -35,7 +35,7 @@ class YouTubeRepositoryLiveTest {
         YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService)
     }
 
-    private val quick by lazy { QuickClient(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+    private val quick by lazy { QuickClient(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) { false } }
 
     @Before
     fun setUp() {
