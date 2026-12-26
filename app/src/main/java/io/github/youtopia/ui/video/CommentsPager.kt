@@ -23,11 +23,23 @@ class CommentsPager(
     private val load: suspend (key: String) -> CommentPage,
 ) {
     private var nextKey: String? = firstKey
+    private val removed = HashSet<String>()
     private val _state = MutableStateFlow(CommentsState())
     val state: StateFlow<CommentsState> = _state.asStateFlow()
 
     /** Puts the user's own one before the others, as YouTube does. */
     fun add(comment: Comment) = _state.update { it.copy(comments = listOf(comment) + it.comments) }
+
+    /** Puts it in place of the one with the same id, if that's here. */
+    fun replace(comment: Comment) = _state.update { state -> state.copy(comments = state.comments.map { if (it.id == comment.id) comment else it }) }
+
+    /** Also if it's still on a page to come. */
+    fun remove(comment: Comment) {
+        removed += comment.id
+        _state.update { it.copy(comments = it.comments.withoutRemoved()) }
+    }
+
+    private fun List<Comment>.withoutRemoved() = filter { it.id !in removed }
 
     /** The first page as well, or again what has failed. */
     fun loadMore() {
@@ -41,7 +53,7 @@ class CommentsPager(
                 val page = load(key)
                 nextKey = page.nextKey?.takeIf { page.comments.isNotEmpty() }
                 CommentsState(
-                    comments = (_state.value.comments + page.comments).distinctBy { it.id },
+                    comments = (_state.value.comments + page.comments).distinctBy { it.id }.withoutRemoved(),
                     status = if (nextKey == null) FeedStatus.End else FeedStatus.HasMore,
                 )
             } catch (e: CancellationException) {

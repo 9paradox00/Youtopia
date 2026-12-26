@@ -104,6 +104,13 @@
     <string name="send">Gửi</string>
     <string name="comment_refused">YouTube không nhận bình luận này.</string>
     <string name="comment_unknown">YouTube không trả lời. Trước khi gửi lại, hãy xem bình luận đã xuất hiện chưa.</string>
+    <string name="change_comment">Chỉnh sửa</string>
+    <string name="delete">Xóa</string>
+    <string name="delete_comment_title">Xóa bình luận?</string>
+    <string name="delete_comment_text">Bình luận sẽ bị xóa vĩnh viễn khỏi YouTube, cùng với các câu trả lời.</string>
+    <string name="comment_deleted">Đã xóa bình luận</string>
+    <string name="comment_not_deleted">Không xóa được bình luận. Hãy kiểm tra kết nối rồi thử lại.</string>
+    <string name="comment_deletion_refused">YouTube chưa xóa bình luận.</string>
     <string name="likes">Lượt thích: %1$s</string>
     <string name="like">Thích</string>
     <string name="remove_like">Bỏ thích</string>

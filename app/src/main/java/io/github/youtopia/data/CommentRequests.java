@@ -1,30 +1,31 @@
 package io.github.youtopia.data;
 
-import android.util.Base64;
-
 import com.liskovsoft.youtubeapi.common.helpers.PostDataHelper;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 
 import okhttp3.MediaType;
 import okhttp3.RequestBody;
 import okhttp3.internal.http.UnrepeatableRequestBody;
+import okio.Buffer;
 import okio.BufferedSink;
+import okio.ByteString;
 
 /**
- * Writes comments under videos, which the core can't do yet. How to ask for it is from
- * https://github.com/yuliskov/MediaServiceCore/pull/40. Replies need a proof that a TV doesn't have.
+ * Writes comments under videos, changes and deletes them, which the core can't do yet. How to ask for it is from
+ * https://github.com/yuliskov/MediaServiceCore/pull/40 and https://github.com/owenconnorz/StreamCloud. To reply isn't
+ * here yet, nor is to change a reply: that's asked for in another way.
  */
 final class CommentRequests {
-    private static final String CREATE_URL = "https://www.youtube.com/youtubei/v1/comment/create_comment";
+    private static final String URL = "https://www.youtube.com/youtubei/v1/comment/";
+    private static final int DELETE = 6;
 
     private CommentRequests() {
     }
@@ -34,39 +35,87 @@ final class CommentRequests {
      * @throws Refused if YouTube doesn't take it
      */
     static Comment create(String videoId, String text) throws IOException {
-        YouTubeRequests.Answer answer = YouTubeRequests.post(CREATE_URL, new OnceBody(body(videoId, text)));
+        return comment(post("create_comment", createBody(videoId, text)), text);
+    }
+
+    /**
+     * @return the comment as YouTube shows it now, without what it isn't told of here, like its likes
+     * @throws Refused if YouTube doesn't take it
+     */
+    static Comment update(String videoId, String commentId, String text) throws IOException {
+        return comment(post("update_comment", updateBody(videoId, commentId, text)), text);
+    }
+
+    /** @throws Refused if YouTube doesn't do it */
+    static void delete(String videoId, String commentId) throws IOException {
+        checkDone(parse(post("perform_comment_action", deleteBody(videoId, commentId))));
+    }
+
+    private static String post(String action, String body) throws IOException {
+        YouTubeRequests.Answer answer = YouTubeRequests.post(URL + action, new OnceBody(body));
         if (!answer.isDone) throw new Refused(YouTubeRequests.reason(answer.text));
-        return comment(answer.text, text);
+        return answer.text;
     }
 
-    static String body(String videoId, String text) throws IOException {
-        return PostDataHelper.createQueryTV("\"createCommentParams\":\"" + params(videoId) + "\",\"commentText\":" + JSONObject.quote(text));
+    static String createBody(String videoId, String text) {
+        // An empty message is the 5th field.
+        String params = params(new Buffer().write(field(2, videoId)).write(ByteString.of((byte) 0x2A, (byte) 0)).write(field(10, 7)));
+        return PostDataHelper.createQueryTV("\"createCommentParams\":\"" + params + "\",\"commentText\":" + JSONObject.quote(text));
     }
 
-    /** A protobuf message: the video is its field 2, the 5th is an empty message, and the 10th is 7. */
-    private static String params(String videoId) throws IOException {
-        byte[] id = videoId.getBytes(StandardCharsets.UTF_8);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(0x12);
-        out.write(id.length);
-        out.write(id);
-        out.write(new byte[]{0x2A, 0, 0x50, 7});
-        return URLEncoder.encode(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP), "UTF-8");
+    static String updateBody(String videoId, String commentId, String text) {
+        String params = params(new Buffer().write(field(1, commentId)).write(field(4, videoId)));
+        return PostDataHelper.createQueryTV("\"updateCommentParams\":\"" + params + "\",\"commentText\":" + JSONObject.quote(text));
     }
 
-    static Comment comment(String answer, String text) throws Refused {
-        JSONObject json;
+    static String deleteBody(String videoId, String commentId) {
+        String params = params(new Buffer().write(field(1, DELETE)).write(field(2, 2)).write(field(3, commentId)).write(field(5, videoId)));
+        return PostDataHelper.createQueryTV("\"actions\":[\"" + params + "\"]");
+    }
+
+    private static String params(Buffer message) {
         try {
-            json = new JSONObject(answer);
+            return URLEncoder.encode(message.readByteString().base64(), "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Of a protobuf message, with a number below 128. */
+    private static ByteString field(int number, int value) {
+        return ByteString.of((byte) (number << 3), (byte) value);
+    }
+
+    /** Of a protobuf message, with a text. */
+    private static ByteString field(int number, String value) {
+        ByteString text = ByteString.encodeUtf8(value);
+        Buffer field = new Buffer().writeByte(number << 3 | 2);
+        int length = text.size();
+        // Seven bits at a time: a reply's id may be longer than one byte tells.
+        for (; length > 0x7F; length >>>= 7) field.writeByte(length & 0x7F | 0x80);
+        return field.writeByte(length).write(text).readByteString();
+    }
+
+    private static JSONObject parse(String answer) throws Refused {
+        try {
+            return new JSONObject(answer);
         } catch (JSONException e) {
             throw new Refused(null);
         }
-        JSONObject result = json.optJSONObject("actionResult");
-        // Without a word about it, it's taken: to send it again would be worse.
-        if (result != null && !"STATUS_SUCCEEDED".equals(result.optString("status", "STATUS_SUCCEEDED"))) {
+    }
+
+    /** Without a word about it, it's done: to ask for it again would be worse. */
+    static void checkDone(JSONObject answer) throws Refused {
+        JSONObject result = find(answer, "actionResult", "status");
+        if (result != null && !"STATUS_SUCCEEDED".equals(result.optString("status"))) {
             throw new Refused(text(result.optJSONObject("feedbackText")));
         }
-        JSONObject comment = find(json.opt("actions"), "commentRenderer");
+    }
+
+    static Comment comment(String answer, String text) throws Refused {
+        JSONObject json = parse(answer);
+        checkDone(json);
+        JSONObject comment = find(json.opt("actions"), "commentRenderer", "commentId");
         if (comment == null) comment = new JSONObject();
         JSONObject thumbnail = comment.optJSONObject("authorThumbnail");
         JSONArray pictures = thumbnail != null ? thumbnail.optJSONArray("thumbnails") : null;
@@ -95,18 +144,19 @@ final class CommentRequests {
         return text.length() == 0 ? null : text.toString();
     }
 
-    /** The first object with the name, however deep it is. */
-    private static JSONObject find(Object json, String name) {
+    /** The first object with the name that has the field, however deep it is. */
+    private static JSONObject find(Object json, String name, String field) {
         if (json instanceof JSONObject) {
             JSONObject object = (JSONObject) json;
             JSONObject found = object.optJSONObject(name);
-            for (Iterator<String> names = object.keys(); found == null && names.hasNext(); ) found = find(object.opt(names.next()), name);
+            if (found != null && !found.has(field)) found = null;
+            for (Iterator<String> names = object.keys(); found == null && names.hasNext(); ) found = find(object.opt(names.next()), name, field);
             return found;
         }
         JSONObject found = null;
         if (json instanceof JSONArray) {
             JSONArray array = (JSONArray) json;
-            for (int i = 0; found == null && i < array.length(); i++) found = find(array.opt(i), name);
+            for (int i = 0; found == null && i < array.length(); i++) found = find(array.opt(i), name, field);
         }
         return found;
     }

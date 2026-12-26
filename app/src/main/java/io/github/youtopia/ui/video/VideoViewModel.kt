@@ -30,6 +30,7 @@ import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.Playlist
+import io.github.youtopia.data.Refused
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.SkipSegment
@@ -54,6 +55,7 @@ import io.github.youtopia.playback.VideoItems
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.settings.PlayerSettings
 import io.github.youtopia.settings.SettingsRepository
+import io.github.youtopia.ui.common.Notices
 import io.github.youtopia.ui.downloads.DownloadOptionsLoader
 import io.github.youtopia.ui.downloads.OptionsState
 import io.github.youtopia.ui.feed.FeedPager
@@ -104,6 +106,7 @@ class VideoViewModel(
     private val downloads: DownloadRepository,
     private val accounts: AccountRepository,
     private val isOnline: Flow<Boolean>,
+    private val notices: Notices,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _video = MutableStateFlow(saved.get<Bundle>(VIDEO)?.let { decodeFromSavedState<Video>(it) })
@@ -190,8 +193,13 @@ class VideoViewModel(
     /** The one that comments are written from, null without one. */
     val account: StateFlow<UserAccount?> = accounts.state.map { it?.selected }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val commentSender = CommentSender(viewModelScope, youTube::sendComment)
+    private val commentSender = CommentSender(viewModelScope) { videoId, changed, text ->
+        if (changed == null) youTube.sendComment(videoId, text) else youTube.changeComment(videoId, changed, text)
+    }
     val sending: StateFlow<Sending?> = commentSender.state
+
+    /** The ids of the comments YouTube is being asked to delete. */
+    private val deleting = HashSet<String>()
 
     /** Null if there's none, or until it's known. */
     val chat: StateFlow<LiveChat?> = details
@@ -562,6 +570,43 @@ class VideoViewModel(
         // Another video may be open by the time it's sent.
         val pager = comments.value
         commentSender.send(_video.value?.id ?: return, text) { pager?.add(it) }
+    }
+
+    /** One of the user's own. */
+    fun changeComment(comment: Comment, text: String) {
+        val pager = comments.value
+        commentSender.send(_video.value?.id ?: return, text, comment) { changed ->
+            pager?.replace(changed)
+            _thread.value?.let { thread ->
+                if (thread.comment.id == changed.id) _thread.value = CommentThread(changed, thread.replies)
+            }
+        }
+    }
+
+    /** One of the user's own, for good. */
+    fun deleteComment(comment: Comment) {
+        val videoId = _video.value?.id ?: return
+        val pager = comments.value
+        val replies = _thread.value?.replies
+        if (!deleting.add(comment.id)) return
+        viewModelScope.launch {
+            try {
+                youTube.deleteComment(videoId, comment)
+                pager?.remove(comment)
+                replies?.remove(comment)
+                if (_thread.value?.comment?.id == comment.id) _thread.value = null
+                notices.tell(R.string.comment_deleted)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "No comment deleted: ${e.safeDescription}")
+                val reason = (e as? Refused)?.reason
+                val problem = context.getString(if (e is Refused) R.string.comment_deletion_refused else R.string.comment_not_deleted)
+                notices.tell(listOfNotNull(problem, reason).joinToString("\n"))
+            } finally {
+                deleting -= comment.id
+            }
+        }
     }
 
     fun forgetSending() = commentSender.forget()

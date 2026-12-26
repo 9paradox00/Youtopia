@@ -104,6 +104,13 @@
     <string name="send">Надіслати</string>
     <string name="comment_refused">YouTube не прийняв коментар.</string>
     <string name="comment_unknown">YouTube не відповів. Перш ніж надсилати знову, перевірте, чи не з’явився коментар.</string>
+    <string name="change_comment">Змінити</string>
+    <string name="delete">Видалити</string>
+    <string name="delete_comment_title">Видалити коментар?</string>
+    <string name="delete_comment_text">Він назавжди зникне з YouTube разом із відповідями на нього.</string>
+    <string name="comment_deleted">Коментар видалено</string>
+    <string name="comment_not_deleted">Не вдалося видалити коментар. Перевірте зв’язок і спробуйте ще раз.</string>
+    <string name="comment_deletion_refused">YouTube не видалив коментар.</string>
     <string name="likes">Вподобання: %1$s</string>
     <string name="like">Подобається</string>
     <string name="remove_like">Прибрати вподобання</string>

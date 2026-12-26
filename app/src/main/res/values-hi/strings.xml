@@ -104,6 +104,13 @@
     <string name="send">भेजें</string>
     <string name="comment_refused">YouTube ने टिप्पणी स्वीकार नहीं की.</string>
     <string name="comment_unknown">YouTube से जवाब नहीं मिला. दोबारा भेजने से पहले देख लें कि टिप्पणी पहले से तो नहीं आ गई.</string>
+    <string name="change_comment">बदलाव करें</string>
+    <string name="delete">मिटाएं</string>
+    <string name="delete_comment_title">टिप्पणी मिटाएं?</string>
+    <string name="delete_comment_text">यह अपने जवाबों के साथ YouTube से हमेशा के लिए मिट जाएगी.</string>
+    <string name="comment_deleted">टिप्पणी मिटा दी गई</string>
+    <string name="comment_not_deleted">टिप्पणी नहीं मिटाई जा सकी. कनेक्शन देखें और फिर से कोशिश करें.</string>
+    <string name="comment_deletion_refused">YouTube ने टिप्पणी नहीं मिटाई.</string>
     <string name="likes">पसंद: %1$s</string>
     <string name="like">पसंद करें</string>
     <string name="remove_like">पसंद हटाएं</string>

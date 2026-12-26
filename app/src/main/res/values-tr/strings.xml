@@ -104,6 +104,13 @@
     <string name="send">Gönder</string>
     <string name="comment_refused">YouTube yorumu kabul etmedi.</string>
     <string name="comment_unknown">YouTube yanıt vermedi. Tekrar göndermeden önce yorumun zaten görünüp görünmediğine bakın.</string>
+    <string name="change_comment">Düzenle</string>
+    <string name="delete">Sil</string>
+    <string name="delete_comment_title">Yorum silinsin mi?</string>
+    <string name="delete_comment_text">Yanıtlarıyla birlikte YouTube’dan kalıcı olarak silinecek.</string>
+    <string name="comment_deleted">Yorum silindi</string>
+    <string name="comment_not_deleted">Yorum silinemedi. Bağlantıyı kontrol edip tekrar deneyin.</string>
+    <string name="comment_deletion_refused">YouTube yorumu silmedi.</string>
     <string name="likes">Beğeni: %1$s</string>
     <string name="like">Beğen</string>
     <string name="remove_like">Beğeniyi kaldır</string>

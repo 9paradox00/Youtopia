@@ -1,6 +1,7 @@
 package io.github.youtopia.data
 
 import androidx.annotation.Keep
+import com.liskovsoft.googlecommon.service.oauth.YouTubeAccount
 import com.liskovsoft.mediaserviceinterfaces.SignInService
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account
 import com.liskovsoft.sharedutils.helpers.Helpers
@@ -20,7 +21,11 @@ import kotlinx.coroutines.rx2.asFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** An account, or one of its channels, the user has signed in to. */
+/**
+ * An account, or one of its channels, the user has signed in to.
+ *
+ * @property handle like "@name", there's no other with it. Null if it isn't known.
+ */
 data class UserAccount(
     val id: Int,
     val name: String,
@@ -28,7 +33,10 @@ data class UserAccount(
     val avatarUrl: String?,
     val isSelected: Boolean,
     internal val source: Account,
-)
+    val handle: String? = null,
+) {
+    fun hasWritten(comment: Comment): Boolean = handle != null && comment.author?.removePrefix("@").equals(handle.removePrefix("@"), ignoreCase = true)
+}
 
 /** No selected account means the app is used without one. */
 data class AccountState(val accounts: List<UserAccount>) {
@@ -85,6 +93,7 @@ class AccountRepository(private val service: SignInService, scope: CoroutineScop
                     avatarUrl = it.avatarImageUrl,
                     isSelected = it.isSelected,
                     source = it,
+                    handle = (it as? YouTubeAccount)?.channelName?.takeIf(String::isNotBlank),
                 )
             }
         )

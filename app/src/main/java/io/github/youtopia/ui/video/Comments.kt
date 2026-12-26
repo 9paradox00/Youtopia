@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Comment
 import io.github.youtopia.data.Mark
+import io.github.youtopia.data.UserAccount
 import io.github.youtopia.data.countWithMark
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.Cassette
@@ -124,7 +126,8 @@ fun CommentsCard(pager: CommentsPager, count: String?, onClick: () -> Unit, modi
  * @param thread null for the comments themselves
  * @param listState of the comments themselves, which stays while the replies are open
  * @param handlesBack whether Back goes back in here
- * @param avatarUrl of the one who may write a comment
+ * @param account the one that may write a comment, null for none
+ * @param onOwn opens what can be done with a comment of the account's own
  */
 @Composable
 fun CommentsPanel(
@@ -135,8 +138,9 @@ fun CommentsPanel(
     marks: Map<Mark, Boolean>,
     listState: LazyListState,
     handlesBack: Boolean,
-    avatarUrl: String?,
+    account: UserAccount?,
     onWrite: () -> Unit,
+    onOwn: (Comment) -> Unit,
     onReplies: (Comment?) -> Unit,
     onLike: (Comment, Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -151,11 +155,11 @@ fun CommentsPanel(
     ) {
         when {
             thread != null -> CommentsList(
-                thread.replies, rememberLazyListState(), marks, onLike, onReplies = {}, parent = thread.comment,
+                thread.replies, rememberLazyListState(), marks, account, onLike, onOwn, onReplies = {}, parent = thread.comment,
             )
             comments != null -> {
-                CommentPrompt(avatarUrl, onWrite, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
-                CommentsList(comments, listState, marks, onLike, onReplies)
+                CommentPrompt(account?.avatarUrl, onWrite, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+                CommentsList(comments, listState, marks, account, onLike, onOwn, onReplies)
             }
         }
     }
@@ -217,11 +221,14 @@ private fun CommentsList(
     pager: CommentsPager,
     listState: LazyListState,
     marks: Map<Mark, Boolean>,
+    account: UserAccount?,
     onLike: (Comment, Boolean) -> Unit,
+    onOwn: (Comment) -> Unit,
     onReplies: (Comment) -> Unit,
     parent: Comment? = null,
 ) {
     val state by pager.state.collectAsStateWithLifecycle()
+    fun onMore(comment: Comment): (() -> Unit)? = if (account?.hasWritten(comment) == true) ({ onOwn(comment) }) else null
     LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
     // The status changes with every page, so a page too short to scroll is followed by the next one.
     LaunchedEffect(pager, listState, state.status) {
@@ -239,7 +246,7 @@ private fun CommentsList(
         flingBehavior = rememberDeviceFling(),
     ) {
         if (parent != null) item(key = "parent") {
-            CommentRow(parent, marks.isLiked(parent), onLike, onReplies = null)
+            CommentRow(parent, marks.isLiked(parent), onLike, onReplies = null, onMore(parent))
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
         items(state.comments, key = { it.id }, contentType = { "comment" }) { comment ->
@@ -248,6 +255,7 @@ private fun CommentsList(
                 marks.isLiked(comment),
                 onLike,
                 onReplies = { onReplies(comment) }.takeIf { comment.repliesKey != null },
+                onMore(comment),
                 Modifier.padding(start = if (parent != null) 28.dp else 0.dp),
             )
         }
@@ -272,13 +280,14 @@ private fun CommentsList(
     }
 }
 
-/** @param onReplies null if there are none to open */
+/** @param onReplies null if there are none to open @param onMore null for someone else's */
 @Composable
 private fun CommentRow(
     comment: Comment,
     isLiked: Boolean,
     onLike: (Comment, Boolean) -> Unit,
     onReplies: (() -> Unit)?,
+    onMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
@@ -348,6 +357,10 @@ private fun CommentRow(
                     )
                 }
             }
+        }
+        // In the corner, where it takes no height of its own.
+        if (onMore != null) IconButton(onMore.felt(), Modifier.offset(x = 8.dp, y = (-6).dp).size(40.dp)) {
+            Icon(Icons.Default.MoreVert, stringResource(R.string.more_actions), Modifier.size(20.dp), tint = secondary)
         }
     }
 }

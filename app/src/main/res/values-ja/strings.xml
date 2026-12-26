@@ -104,6 +104,13 @@
     <string name="send">送信</string>
     <string name="comment_refused">YouTube でコメントが受け付けられませんでした。</string>
     <string name="comment_unknown">YouTube から応答がありません。もう一度送信する前に、コメントがすでに表示されていないか確認してください。</string>
+    <string name="change_comment">編集</string>
+    <string name="delete">削除</string>
+    <string name="delete_comment_title">コメントを削除しますか？</string>
+    <string name="delete_comment_text">返信とともに YouTube から完全に削除されます。</string>
+    <string name="comment_deleted">コメントを削除しました</string>
+    <string name="comment_not_deleted">コメントを削除できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="comment_deletion_refused">YouTube でコメントが削除されませんでした。</string>
     <string name="likes">高評価: %1$s</string>
     <string name="like">高評価</string>
     <string name="remove_like">高評価を取り消す</string>

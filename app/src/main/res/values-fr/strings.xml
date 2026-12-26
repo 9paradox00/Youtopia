@@ -104,6 +104,13 @@
     <string name="send">Envoyer</string>
     <string name="comment_refused">YouTube n’a pas accepté le commentaire.</string>
     <string name="comment_unknown">YouTube n’a pas répondu. Avant de le renvoyer, vérifiez si le commentaire n’est pas déjà publié.</string>
+    <string name="change_comment">Modifier</string>
+    <string name="delete">Supprimer</string>
+    <string name="delete_comment_title">Supprimer le commentaire ?</string>
+    <string name="delete_comment_text">Il sera définitivement supprimé de YouTube, ainsi que les réponses.</string>
+    <string name="comment_deleted">Le commentaire a été supprimé</string>
+    <string name="comment_not_deleted">Impossible de supprimer le commentaire. Vérifiez la connexion et réessayez.</string>
+    <string name="comment_deletion_refused">YouTube n’a pas supprimé le commentaire.</string>
     <string name="likes">J’aime : %1$s</string>
     <string name="like">J’aime</string>
     <string name="remove_like">Retirer le « J’aime »</string>

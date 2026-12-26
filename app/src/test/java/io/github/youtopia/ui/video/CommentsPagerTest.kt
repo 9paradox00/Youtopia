@@ -60,4 +60,19 @@ class CommentsPagerTest {
         assertEquals("nab", pager.ids())
         assertEquals(FeedStatus.End, pager.state.value.status)
     }
+
+    @Test
+    fun aDeletedOneDoesntComeBackAndAChangedOneStaysInPlace() {
+        val pages = mapOf("1" to page("abc", "2"), "2" to page("bd", null))
+        val pager = CommentsPager(CoroutineScope(Dispatchers.Unconfined), "1") { pages.getValue(it) }
+        pager.loadMore()
+        val (first, second) = pager.state.value.comments
+        pager.remove(second)
+        pager.replace(first.copy(text = "new"))
+        pager.replace(second.copy(text = "gone"))
+        assertEquals("ac", pager.ids())
+        assertEquals("new", pager.state.value.comments.first().text)
+        pager.loadMore()
+        assertEquals("acd", pager.ids())
+    }
 }

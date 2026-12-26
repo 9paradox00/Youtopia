@@ -104,6 +104,13 @@
     <string name="send">إرسال</string>
     <string name="comment_refused">لم يقبل YouTube التعليق.</string>
     <string name="comment_unknown">لم يردّ YouTube. قبل الإرسال مرة أخرى، تحقّق ممّا إذا كان التعليق قد ظهر بالفعل.</string>
+    <string name="change_comment">تعديل</string>
+    <string name="delete">حذف</string>
+    <string name="delete_comment_title">هل تريد حذف التعليق؟</string>
+    <string name="delete_comment_text">سيتم حذفه من YouTube نهائيًا مع الردود عليه.</string>
+    <string name="comment_deleted">تم حذف التعليق</string>
+    <string name="comment_not_deleted">تعذّر حذف التعليق. تحقّق من الاتصال وحاول مرة أخرى.</string>
+    <string name="comment_deletion_refused">لم يحذف YouTube التعليق.</string>
     <string name="likes">الإعجابات: %1$s</string>
     <string name="like">أعجبني</string>
     <string name="remove_like">إزالة الإعجاب</string>

@@ -104,6 +104,13 @@
     <string name="send">Kirim</string>
     <string name="comment_refused">YouTube tidak menerima komentar ini.</string>
     <string name="comment_unknown">YouTube tidak menjawab. Sebelum mengirim lagi, periksa apakah komentar sudah muncul.</string>
+    <string name="change_comment">Edit</string>
+    <string name="delete">Hapus</string>
+    <string name="delete_comment_title">Hapus komentar?</string>
+    <string name="delete_comment_text">Komentar akan dihapus permanen dari YouTube, beserta balasannya.</string>
+    <string name="comment_deleted">Komentar telah dihapus</string>
+    <string name="comment_not_deleted">Komentar tidak dapat dihapus. Periksa koneksi dan coba lagi.</string>
+    <string name="comment_deletion_refused">YouTube tidak menghapus komentar ini.</string>
     <string name="likes">Suka: %1$s</string>
     <string name="like">Suka</string>
     <string name="remove_like">Batal suka</string>

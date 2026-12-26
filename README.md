@@ -159,7 +159,8 @@ show channels' own emoji.
 
 The comments open with a tap on their card below the player, or with their button in Shorts; both tell how many there are. “Add a comment…” above them opens
 a field; a sent comment comes first in the list. If YouTube doesn't take it, the app tells why, and the text stays. Writing
-needs an account. Replies can only be read so far, and one's own comments are edited and deleted on youtube.com.
+needs an account. ⋮ beside one's own comments is for editing and deleting them. Replies can only be read so far, and one's
+own, written elsewhere, be deleted.
 
 ## The next video
 

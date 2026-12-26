@@ -19,8 +19,8 @@ class CommentSenderTest {
     private var answer = CompletableDeferred<Comment>()
     private val asked = mutableListOf<String>()
     private val taken = mutableListOf<String>()
-    private val sender = CommentSender(CoroutineScope(Dispatchers.Unconfined)) { videoId, text ->
-        asked += "$videoId $text"
+    private val sender = CommentSender(CoroutineScope(Dispatchers.Unconfined)) { videoId, changed, text ->
+        asked += listOfNotNull(videoId, changed?.id, text).joinToString(" ")
         answer.await()
     }
 
@@ -39,6 +39,16 @@ class CommentSenderTest {
         assertTrue(sender.state.value is Sending.Sent)
         sender.forget()
         assertNull(sender.state.value)
+    }
+
+    @Test
+    fun aChangeIsToldApartFromANewOne() {
+        val old = Comment("1", "a", null, null, null, null, null, null)
+        sender.send("v", "b", old) { taken += it.text }
+        assertEquals(listOf("v 1 b"), asked)
+        answer.complete(old.copy(text = "b"))
+        assertEquals(listOf("b"), taken)
+        assertEquals("1", sender.state.value?.changed?.id)
     }
 
     @Test

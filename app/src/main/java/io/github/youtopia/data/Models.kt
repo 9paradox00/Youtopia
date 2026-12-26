@@ -146,7 +146,15 @@ data class Comment(
     val repliesKey: String?,
     val isLiked: Boolean = false,
     val likeKey: String? = null,
-)
+) {
+    /**
+     * Whether its author may change it here. Replies can't be, see [CommentRequests], nor can what YouTube only shows the
+     * beginning of: the end of a long link would be lost.
+     */
+    val isChangeable: Boolean get() = '.' !in id && !CUT_LINK.containsMatchIn(text)
+}
+
+private val CUT_LINK = Regex("""https?://\S*(\.\.\.|…)""")
 
 /** Written in the chat of a live stream. */
 data class ChatMessage(val id: String, val author: String?, val authorPhotoUrl: String?, val text: String)

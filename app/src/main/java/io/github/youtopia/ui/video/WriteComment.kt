@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
+import io.github.youtopia.data.Comment
 import io.github.youtopia.data.Refused
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.SmallCassette
@@ -99,6 +101,7 @@ fun CommentPrompt(avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = 
  *
  * @param onOpen comes if the comment hasn't been sent and the sheet is closed already
  * @param onSent comes before the sheet is closed
+ * @param changed the comment to put another text in place of, null for a new one
  */
 @Composable
 fun BoxScope.WriteCommentSheet(
@@ -108,11 +111,12 @@ fun BoxScope.WriteCommentSheet(
     onOpen: () -> Unit,
     onSent: () -> Unit,
     onDismiss: () -> Unit,
+    changed: Comment? = null,
 ) {
-    val text = key(videoId) { rememberTextFieldState() }
+    val text = key(videoId, changed) { rememberTextFieldState(changed?.text.orEmpty()) }
     val account by viewModel.account.collectAsStateWithLifecycle()
     val lastSending by viewModel.sending.collectAsStateWithLifecycle()
-    val sending = lastSending?.takeIf { it.videoId == videoId }
+    val sending = lastSending?.takeIf { it.videoId == videoId && it.changed?.id == changed?.id }
     val haptic = LocalHapticFeedback.current
     val open by rememberUpdatedState(onOpen)
     val sent by rememberUpdatedState(onSent)
@@ -121,7 +125,7 @@ fun BoxScope.WriteCommentSheet(
         when (sending) {
             is Sending.Sent -> {
                 haptic.play(Touch.Done)
-                text.clearText()
+                if (changed == null) text.clearText()
                 sent()
                 dismiss()
                 viewModel.forgetSending()
@@ -145,14 +149,19 @@ fun BoxScope.WriteCommentSheet(
             text = text,
             avatarUrl = account?.avatarUrl,
             isGoing = sending is Sending.Going,
-            problem = (sending as? Sending.Failed)?.cause?.sendingProblem(LocalResources.current),
-            onSend = { viewModel.sendComment(text.text.toString().trim()) },
+            problem = (sending as? Sending.Failed)?.cause?.sendingProblem(LocalResources.current, isNew = changed == null),
+            before = changed?.text,
+            onSend = {
+                val written = text.text.toString().trim()
+                if (changed == null) viewModel.sendComment(written) else viewModel.changeComment(changed, written)
+            },
         )
     }
 }
 
+/** @param before what the comment says, null for a new one */
 @Composable
-private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Boolean, problem: String?, onSend: () -> Unit) {
+private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Boolean, problem: String?, before: String?, onSend: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     val hint = stringResource(R.string.add_comment)
@@ -189,9 +198,11 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
                     }
                 },
             )
-            FilledIconButton(onSend.felt(), Modifier.size(48.dp), enabled = text.text.isNotBlank() && !isGoing) {
+            FilledIconButton(onSend.felt(), Modifier.size(48.dp), enabled = text.text.isNotBlank() && text.text.trim() != before && !isGoing) {
                 if (isGoing) {
                     SmallCassette()
+                } else if (before != null) {
+                    Icon(Icons.Default.Check, stringResource(R.string.save))
                 } else {
                     Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), Modifier.size(20.dp))
                 }
@@ -206,14 +217,14 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
     }
 }
 
-/** Why there's no comment, or why it isn't known whether there is. */
-fun Exception.sendingProblem(resources: Resources): String {
+/** Why there's no comment, or why it isn't known whether there is. One that's being changed may be sent again anyway. */
+fun Exception.sendingProblem(resources: Resources, isNew: Boolean): String {
     if (this is Refused) {
         val problem = resources.getString(R.string.comment_refused)
         return if (reason == null) problem else "$problem\n$reason"
     }
     val isSent = generateSequence<Throwable>(this) { it.cause }.none { it is UnknownHostException || it is ConnectException }
-    return resources.getString(if (isSent) R.string.comment_unknown else R.string.network_error)
+    return resources.getString(if (isSent && isNew) R.string.comment_unknown else R.string.network_error)
 }
 
 /** As on YouTube. */

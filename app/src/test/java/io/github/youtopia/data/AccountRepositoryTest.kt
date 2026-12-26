@@ -43,6 +43,16 @@ class AccountRepositoryTest {
         assertEquals("Name", accounts.state.value?.selected?.name)
     }
 
+    @Test
+    fun ownCommentsAreThoseWithItsHandle() {
+        fun by(author: String?) = Comment("1", "text", author, null, null, null, null, null)
+        val account = UserAccount(1, "Name", null, null, true, Person, handle = "@Me")
+        assertEquals(true, account.hasWritten(by("@me")))
+        assertEquals(false, account.hasWritten(by("@me2")))
+        assertEquals(false, account.hasWritten(by(null)))
+        assertEquals("it isn't known", false, account.copy(handle = null).hasWritten(by(null)))
+    }
+
     private fun test(block: suspend (AccountRepository) -> Unit) = runBlocking {
         val scope = CoroutineScope(Dispatchers.Unconfined + Job())
         try {

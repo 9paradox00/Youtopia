@@ -106,6 +106,13 @@
     <string name="send">Send</string>
     <string name="comment_refused">YouTube hasn\'t taken the comment.</string>
     <string name="comment_unknown">YouTube hasn\'t answered. Before you send it again, check whether the comment is already there.</string>
+    <string name="change_comment">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="delete_comment_title">Delete the comment?</string>
+    <string name="delete_comment_text">It will be gone from YouTube for good, along with the replies to it.</string>
+    <string name="comment_deleted">The comment is deleted</string>
+    <string name="comment_not_deleted">Couldn\'t delete the comment. Check the connection and try again.</string>
+    <string name="comment_deletion_refused">YouTube hasn\'t deleted the comment.</string>
     <string name="likes">Likes: %1$s</string>
     <string name="like">Like</string>
     <string name="remove_like">Remove like</string>

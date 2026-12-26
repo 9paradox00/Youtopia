@@ -104,6 +104,13 @@
     <string name="send">Senden</string>
     <string name="comment_refused">YouTube hat den Kommentar nicht angenommen.</string>
     <string name="comment_unknown">YouTube hat nicht geantwortet. Prüfe, ob der Kommentar schon da ist, bevor du ihn noch einmal sendest.</string>
+    <string name="change_comment">Bearbeiten</string>
+    <string name="delete">Löschen</string>
+    <string name="delete_comment_title">Kommentar löschen?</string>
+    <string name="delete_comment_text">Er wird samt den Antworten darauf endgültig von YouTube gelöscht.</string>
+    <string name="comment_deleted">Der Kommentar wurde gelöscht</string>
+    <string name="comment_not_deleted">Der Kommentar konnte nicht gelöscht werden. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="comment_deletion_refused">YouTube hat den Kommentar nicht gelöscht.</string>
     <string name="likes">„Mag ich“: %1$s</string>
     <string name="like">Mag ich</string>
     <string name="remove_like">„Mag ich“ entfernen</string>

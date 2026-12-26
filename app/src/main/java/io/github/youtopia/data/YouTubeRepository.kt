@@ -401,6 +401,15 @@ class YouTubeRepository(
     /** Throws [Refused] if YouTube doesn't take it. */
     suspend fun sendComment(videoId: String, text: String): Comment = withContext(Dispatchers.IO) { CommentRequests.create(videoId, text) }
 
+    /** Only the user's own one. Throws [Refused] if YouTube doesn't take it. */
+    suspend fun changeComment(videoId: String, comment: Comment, text: String): Comment = withContext(Dispatchers.IO) {
+        val changed = CommentRequests.update(videoId, comment.id, text)
+        comment.copy(text = changed.text, date = changed.date ?: comment.date)
+    }
+
+    /** Only the user's own one. Throws [Refused] if YouTube doesn't do it. */
+    suspend fun deleteComment(videoId: String, comment: Comment) = withContext(Dispatchers.IO) { CommentRequests.delete(videoId, comment.id) }
+
     private fun CommentItem.toComment(): Comment? = Comment(
         id = id ?: return null,
         text = message?.trim()?.takeIf { it.isNotEmpty() } ?: return null,

@@ -10,35 +10,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** What has become of a comment to a video. */
+/** What has become of a comment to a video. @property changed the one that's being changed, null for a new one */
 sealed interface Sending {
     val videoId: String
+    val changed: Comment?
 
-    class Going(override val videoId: String) : Sending
-    class Sent(override val videoId: String) : Sending
-    class Failed(override val videoId: String, val cause: Exception) : Sending
+    class Going(override val videoId: String, override val changed: Comment?) : Sending
+    class Sent(override val videoId: String, override val changed: Comment?) : Sending
+    class Failed(override val videoId: String, override val changed: Comment?, val cause: Exception) : Sending
 }
 
-/** Sends comments one at a time. To be used on the main thread, [scope] included. */
-class CommentSender(private val scope: CoroutineScope, private val send: suspend (videoId: String, text: String) -> Comment) {
+/**
+ * Sends comments one at a time. To be used on the main thread, [scope] included.
+ *
+ * @param send takes what to put the text in place of, null for a new comment
+ */
+class CommentSender(
+    private val scope: CoroutineScope,
+    private val send: suspend (videoId: String, changed: Comment?, text: String) -> Comment,
+) {
     private val _state = MutableStateFlow<Sending?>(null)
 
     /** Null if there's nothing to tell. */
     val state: StateFlow<Sending?> = _state.asStateFlow()
 
     /** @param onSent isn't called unless YouTube has taken it */
-    fun send(videoId: String, text: String, onSent: (Comment) -> Unit) {
+    fun send(videoId: String, text: String, changed: Comment? = null, onSent: (Comment) -> Unit) {
         if (_state.value is Sending.Going) return
-        _state.value = Sending.Going(videoId)
+        _state.value = Sending.Going(videoId, changed)
         scope.launch {
             _state.value = try {
-                onSent(send(videoId, text))
-                Sending.Sent(videoId)
+                onSent(send(videoId, changed, text))
+                Sending.Sent(videoId, changed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "No comment sent: ${e.safeDescription}")
-                Sending.Failed(videoId, e)
+                Sending.Failed(videoId, changed, e)
             }
         }
     }

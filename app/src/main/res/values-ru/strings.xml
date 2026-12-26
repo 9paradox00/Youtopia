@@ -104,6 +104,13 @@
     <string name="send">Отправить</string>
     <string name="comment_refused">YouTube не принял комментарий.</string>
     <string name="comment_unknown">YouTube не ответил. Прежде чем отправлять снова, проверьте, не появился ли комментарий.</string>
+    <string name="change_comment">Изменить</string>
+    <string name="delete">Удалить</string>
+    <string name="delete_comment_title">Удалить комментарий?</string>
+    <string name="delete_comment_text">Он исчезнет с YouTube вместе с ответами на него, вернуть его нельзя.</string>
+    <string name="comment_deleted">Комментарий удалён</string>
+    <string name="comment_not_deleted">Не удалось удалить комментарий. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="comment_deletion_refused">YouTube не удалил комментарий.</string>
     <string name="likes">Нравится: %1$s</string>
     <string name="like">Нравится</string>
     <string name="remove_like">Убрать лайк</string>
