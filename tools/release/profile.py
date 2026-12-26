@@ -1,18 +1,21 @@
 """profile.py build/outputs/apk/release out.dm
 
-Takes the profile AGP made beside the APK for the newest Android versions, the minimum one of the app among them, and
-names the package and the version in it, as Google Play's do. Android pairs it with the APK of the same name.
+Takes the profile AGP made beside the APK for the newest Android versions, from OLDEST on, which is what UpdateInstaller
+installs it on, and names the package and the version in it, as Google Play's do. Android pairs it with the APK of the
+same name.
 """
 import json
 import os
 import sys
 import zipfile
 
+OLDEST = 33
+
 outputs, out = sys.argv[1:]
 metadata = json.load(open(os.path.join(outputs, "output-metadata.json")))
 newest = max(metadata["baselineProfiles"], key=lambda it: it["maxApi"])
-if newest["minApi"] > metadata.get("minSdkVersionForDexing", newest["minApi"]):
-    sys.exit(f"No profile for the oldest Android of the app: {metadata['baselineProfiles']}")
+if newest["minApi"] > OLDEST:
+    sys.exit(f"No profile for Android {OLDEST}: {metadata['baselineProfiles']}")
 (source,) = newest["baselineProfiles"]
 (element,) = metadata["elements"]
 manifest = dict(packageName=metadata["applicationId"], versionCode=element["versionCode"])

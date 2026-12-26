@@ -7,7 +7,10 @@
 Неофициальный клиент YouTube для Android-телефонов на основе ядра
 [SmartTube](https://github.com/yuliskov/SmartTube). Не связан с YouTube и Google.
 
-Работает на Android 13 и новее.
+Работает на Android 7 и новее (arm64).
+
+На старых версиях Android кое-чего нет: стекло появляется с Android 13 (раньше вместо него простые панели), цвета обоев
+и открытие ссылок YouTube с Android 12, окно поверх других приложений с Android 8.
 
 https://github.com/user-attachments/assets/cdc214da-9b3d-44e0-a5b7-f7032c2a4c3f
 

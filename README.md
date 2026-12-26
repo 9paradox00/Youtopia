@@ -8,7 +8,10 @@ An unofficial YouTube client for Android phones, built on the core of
 [SmartTube](https://github.com/yuliskov/SmartTube). It's a separate app, not made or supported by SmartTube's author, and
 it isn't affiliated with YouTube or Google.
 
-Runs on Android 13 and newer (arm64). **[Download the APK](https://github.com/9paradox00/Youtopia-releases/releases/latest)**
+Runs on Android 7 and newer (arm64). **[Download the APK](https://github.com/9paradox00/Youtopia-releases/releases/latest)**
+
+Older versions of Android do without a few things: the glass is there from Android 13 on (plain panels before it), the
+wallpaper's colours and opening YouTube links from Android 12, the window over other apps from Android 8.
 
 https://github.com/user-attachments/assets/f3b32e87-5600-4722-b679-6a5f3bfda950
 
