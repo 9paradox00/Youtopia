@@ -33,7 +33,9 @@ import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
+import io.github.youtopia.data.isDataSaved
 import io.github.youtopia.data.isOnline
+import io.github.youtopia.data.networkChanges
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.FileExports
@@ -94,8 +96,16 @@ class AppContainer(val context: Context) {
     val quickStreams by lazy {
         // The core is what the first request goes through.
         core
-        QuickStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::find, streams::streams, SystemClock::elapsedRealtime)
+        QuickStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::find, streams::streams, SystemClock::elapsedRealtime).also { quick ->
+            scope.launch(Dispatchers.Main.immediate) { context.networkChanges().collect { quick.forget() } }
+        }
     }
+
+    /** For [videos] that are being looked at, one of which may be opened. To be called on the main thread. */
+    fun lookUpVisible(videos: List<Video>) {
+        if (!context.isDataSaved) quickStreams.lookUpVisible(videos)
+    }
+
     /** Those to choose from. */
     fun shorts(): Flow<List<FeedGroup>> {
         core

@@ -41,11 +41,25 @@ class QuickStreams(
         override fun removeEldestEntry(eldest: Map.Entry<String, Asked>) = size > MAX_KEPT
     }
     private val refusals = HashMap<String, Int>()
+    /** When each has been asked for within the last hour, whatever it was for. */
+    private val askedAt = ArrayDeque<Long>()
 
     /** Those last given the quick way rather than the usual one. */
     private val given = HashSet<String>()
 
     fun lookUpAhead(videos: List<Video>) = videos.forEach { if (!it.isLive && !isRefused(it.id)) answer(it.id, isWhole = !it.isShorts) }
+
+    /**
+     * For those that are in sight, any of which may be opened. It's far from certain, so it stops well before YouTube would
+     * take it for too much: a guest is given some 300 videos an hour.
+     */
+    fun lookUpVisible(videos: List<Video>) = videos.forEach {
+        while (askedAt.isNotEmpty() && now() - askedAt.first() >= HOUR_MS) askedAt.removeFirst()
+        if (askedAt.size < MAX_AN_HOUR) lookUpAhead(listOf(it))
+    }
+
+    /** They're only given away to the network they've been asked from. */
+    fun forget() = asked.clear()
 
     /** What a Short is. Null if the quick way doesn't give it. Fails if there's no network. */
     suspend fun find(videoId: String): QuickVideo? = find(videoId, isWhole = false)
@@ -102,6 +116,7 @@ class QuickStreams(
             }
         }
         asked.remove(videoId)
+        askedAt += now()
         asked[videoId] = Asked(answer, isWhole, now())
         return answer
     }
@@ -113,6 +128,9 @@ class QuickStreams(
         private const val TAG = "Streams"
         private const val MAX_KEPT = 40
         private const val MAX_REFUSALS = 2
+
+        private const val HOUR_MS = 60 * 60 * 1000L
+        private const val MAX_AN_HOUR = 150
 
         /** YouTube gives them away for six hours. */
         private const val FRESH_MS = 5 * 60 * 60 * 1000L

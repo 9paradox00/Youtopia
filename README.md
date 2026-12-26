@@ -110,6 +110,10 @@ for adults, comes from the core, which knows the account but takes longer. Shoul
 left for everything. Surround sound is only given to the core as well. Where the device can play it, as spatial sound or
 Dolby (`SurroundSound`), each video is asked at the same time whether it has any, and those that do come from the core.
 
+The videos in sight are looked up as soon as the list has come to rest (`LookUpVisible`), so that the one that's opened can
+be loaded at once. That's some 10 KB each; nothing of the videos themselves is loaded. YouTube only gives a guest so many an
+hour, so it stops well before that, and with Android's Data Saver on it isn't done on mobile data.
+
 The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
 without a network. The new videos take its place once they're there, or come below what's being looked at if it's been
 scrolled already.

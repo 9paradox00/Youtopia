@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.common.rememberDeviceFling
+import io.github.youtopia.ui.feed.LookUpVisible
 import io.github.youtopia.ui.feed.VideoCard
 import io.github.youtopia.ui.glass.GlassSheet
 
@@ -38,7 +40,10 @@ fun BoxScope.RelatedVideosSheet(visible: Boolean, videos: List<Video>, onVideoCl
             Modifier.padding(start = 24.dp + start, top = 4.dp, end = 24.dp + end, bottom = 4.dp),
             style = MaterialTheme.typography.titleMedium,
         )
+        val rowState = rememberLazyListState()
+        LookUpVisible(videos, rowState)
         LazyRow(
+            state = rowState,
             contentPadding = PaddingValues(start = 10.dp + start, top = 6.dp, end = 10.dp + end, bottom = 6.dp),
             flingBehavior = rememberDeviceFling(),
         ) {

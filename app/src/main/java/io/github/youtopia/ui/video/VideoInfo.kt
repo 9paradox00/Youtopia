@@ -90,7 +90,9 @@ import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.SubscribeButton
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.downloads.percentText
+import io.github.youtopia.ui.feed.LookUpVisible
 import io.github.youtopia.ui.feed.VideoCard
+import io.github.youtopia.ui.feed.videoKey
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
 import io.github.youtopia.ui.glass.glassContent
@@ -375,6 +377,7 @@ fun VideoInfo(
     chat: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val fullWidth: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+    LookUpVisible(details?.related.orEmpty(), gridState)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val hasColumns = maxWidth >= MinCardWidth * 2 + 12.dp
         // Cards beside each other are as far apart as those one under another.
@@ -404,7 +407,7 @@ fun VideoInfo(
                     CommentsCard(comments, details?.comments, onComments, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp))
                 }
             }
-            items(details.related, key = { "video ${it.id}" }, contentType = { "video" }) {
+            items(details.related, key = ::videoKey, contentType = { "video" }) {
                 VideoCard(it, onClick = { onVideoClick(it) }, isInRow = hasColumns)
             }
         }

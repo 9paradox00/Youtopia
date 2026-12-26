@@ -55,6 +55,26 @@ class QuickStreamsTest {
     }
 
     @Test
+    fun onlySoManyOfTheVisibleAreAskedForInAnHour() = runTest {
+        val videos = List(200) { Video("v$it", "V") }
+        shorts.lookUpVisible(listOf(Video("live", "L", isLive = true)))
+        videos.chunked(5).forEach(shorts::lookUpVisible)
+        assertEquals(150, asked.size)
+        assertEquals("one that's opened isn't in question", "quick", way("a"))
+        now = 60 * 60 * 1000L
+        shorts.lookUpVisible(listOf(Video("b", "B")))
+        assertEquals("b whole", asked.last())
+    }
+
+    @Test
+    fun anotherNetworkNeedsItsOwn() = runTest {
+        shorts.lookUpAhead(listOf(short("a")))
+        shorts.forget()
+        assertEquals("quick", way("a"))
+        assertEquals(listOf("a", "a"), asked)
+    }
+
+    @Test
     fun severalAreAskedForAtATime() = runTest {
         val wait = CompletableDeferred<Unit>()
         answer = { wait.await().let { QuickVideo("T", null, streams("quick")) } }

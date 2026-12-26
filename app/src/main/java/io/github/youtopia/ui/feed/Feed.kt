@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +113,9 @@ fun Feed(
         }.distinctUntilChanged().filter { it }.collect { onLoadMore() }
     }
 
+    // While they're from the last time, that would only slow the new ones down.
+    LookUpVisible(remember(state) { if (state.isKept) emptyList() else state.videos() }, gridState)
+
     val room = windowRoom()
     val isDense = columns > 1 && !hasRows && !hasShortsInGrid
     // Cards beside each other are as far apart as those one under another.
@@ -146,16 +150,19 @@ fun Feed(
 
         sections.forEachIndexed { index, section ->
             if (hasRows) {
-                items(section.videos, key = { "video ${it.id}" }, contentType = { "row" }) {
+                items(section.videos, key = ::videoKey, contentType = { "row" }) {
                     VideoRow(it, onClick = { onVideoClick(it) }, Modifier.animateItem())
                 }
             } else if (isShortsGrid) {
-                items(section.videos, key = { "video ${it.id}" }, contentType = { "shorts" }) {
+                items(section.videos, key = ::videoKey, contentType = { "shorts" }) {
                     ShortsCard(it, onClick = { onVideoClick(it) }, Modifier.fillMaxWidth().padding(6.dp))
                 }
             } else if (section.isShorts) {
                 fullWidthItem("shorts $index") {
+                    val rowState = rememberLazyListState()
+                    LookUpVisible(if (state.isKept) emptyList() else section.videos, rowState)
                     LazyRow(
+                        state = rowState,
                         contentPadding = PaddingValues(horizontal = inset, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         flingBehavior = fling,
@@ -166,7 +173,7 @@ fun Feed(
                     }
                 }
             } else {
-                items(section.videos, key = { "video ${it.id}" }, contentType = { "video" }) {
+                items(section.videos, key = ::videoKey, contentType = { "video" }) {
                     VideoCard(it, onClick = { onVideoClick(it) }, isInRow = room.isWide || isDense, size = if (isDense) columns else 1)
                 }
             }
