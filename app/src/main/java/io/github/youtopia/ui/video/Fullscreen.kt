@@ -1,5 +1,6 @@
 package io.github.youtopia.ui.video
 
+import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.database.ContentObserver
 import android.os.Handler
@@ -129,6 +130,21 @@ fun rememberFullscreen(isPortraitVideo: Boolean, isMinimized: Boolean): Fullscre
             // To the side the phone is held on, with auto-rotation off as well.
             else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
+    }
+}
+
+/**
+ * Keeps a phone's screen upright as long as it's there, however the phone is held and whatever the system's setting is:
+ * it's for what is tall itself. Larger screens and split ones don't let apps turn them.
+ */
+@SuppressLint("SourceLockedOrientationActivity") // Only on phones.
+@Composable
+fun KeepUpright() {
+    val activity = LocalActivity.current
+    val isPhone = LocalConfiguration.current.smallestScreenWidthDp < LARGE_SCREEN_DP
+    DisposableEffect(activity, isPhone) {
+        if (isPhone) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose { if (isPhone) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 }
 

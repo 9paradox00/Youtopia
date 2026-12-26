@@ -87,6 +87,8 @@ general ones, the same for everybody (the core asks for them without the account
 before. With “Open a Short at once” turned off in the settings, the tab shows a grid of covers to choose from, those from
 subscriptions first.
 
+On a phone Shorts are always upright, however it is held.
+
 A Short repeats until it's closed or swiped away. One opened from any other place, like the home screen, is followed by the
 others beside it, and then by the same mix.
 

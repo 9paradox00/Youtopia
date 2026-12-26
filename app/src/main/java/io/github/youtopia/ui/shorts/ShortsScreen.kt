@@ -92,6 +92,7 @@ import io.github.youtopia.ui.video.Choice
 import io.github.youtopia.ui.video.CommentsPanel
 import io.github.youtopia.ui.video.DownloadSheets
 import io.github.youtopia.ui.video.HideVideoWhenUnseen
+import io.github.youtopia.ui.video.KeepUpright
 import io.github.youtopia.ui.video.LocalTextLinks
 import io.github.youtopia.ui.video.QrSheet
 import io.github.youtopia.ui.video.SkipMessages
@@ -163,6 +164,7 @@ fun ShortsScreen(
         onDispose { currentOnCovering(false) }
     }
     LightBarIcons()
+    KeepUpright()
     HideVideoWhenUnseen(player)
     AskForNotifications(viewModel::shouldAskForNotifications)
     SkipMessages(snackbar, viewModel.skipped) { player?.seekTo(it) }
