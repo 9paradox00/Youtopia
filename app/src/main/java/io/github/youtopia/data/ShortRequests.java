@@ -4,18 +4,23 @@ import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
 import com.liskovsoft.googlecommon.common.helpers.RetrofitOkHttpHelper;
 import com.liskovsoft.googlecommon.common.converters.jsonpath.typeadapter.JsonPathTypeAdapter;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.youtubeapi.app.AppService;
 import com.liskovsoft.youtubeapi.browse.v2.BrowseApi;
 import com.liskovsoft.youtubeapi.browse.v2.BrowseApiHelper;
 import com.liskovsoft.youtubeapi.browse.v2.gen.BrowseHelperKt;
 import com.liskovsoft.youtubeapi.browse.v2.gen.BrowseResultTV;
+import com.liskovsoft.youtubeapi.browse.v2.gen.ReelResult;
+import com.liskovsoft.youtubeapi.browse.v2.gen.ReelWatchEndpoint;
 import com.liskovsoft.youtubeapi.common.helpers.AppClient;
 import com.liskovsoft.youtubeapi.common.helpers.PostDataHelper;
 import com.liskovsoft.youtubeapi.common.helpers.QueryBuilder;
 import com.liskovsoft.youtubeapi.common.models.gen.ItemWrapper;
+import com.liskovsoft.youtubeapi.common.models.gen.ThumbnailItem;
 import com.liskovsoft.youtubeapi.common.models.impl.mediagroup.MediaGroupOptions;
 import com.liskovsoft.youtubeapi.common.models.impl.mediagroup.SubscribedShortsMediaGroup;
+import com.liskovsoft.youtubeapi.common.models.impl.mediaitem.ShortsMediaItem;
 import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItemFormatInfo;
 import com.liskovsoft.youtubeapi.videoinfo.models.VideoInfo;
@@ -28,6 +33,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import okhttp3.MediaType;
@@ -114,7 +120,7 @@ final class ShortRequests {
             JSONObject thumbnail = endpoint.optJSONObject("thumbnail");
             JSONArray pictures = thumbnail != null ? thumbnail.optJSONArray("thumbnails") : null;
             JSONObject picture = pictures != null ? pictures.optJSONObject(pictures.length() - 1) : null;
-            entries.add(new Entry(id, picture != null ? picture.optString("url") : null));
+            entries.add(new Entry(id, endpoint.optString("params"), picture != null ? picture.optString("url") : null));
         }
         JSONObject next = at(json, "continuationEndpoint", "continuationCommand");
         String nextToken = next != null ? next.optString("token") : "";
@@ -129,6 +135,15 @@ final class ShortRequests {
                 RetrofitHelper.create(BrowseApi.class).getBrowseResultTV(BrowseApiHelper.INSTANCE.getSubscriptionsQuery(client)));
         List<ItemWrapper> items = result != null ? BrowseHelperKt.getShortItems(result) : null;
         return items != null ? new SubscribedShortsMediaGroup(items) : null;
+    }
+
+    /** All that a list shows of one, null if it isn't there. */
+    static MediaItem details(String id, String params, String pictureUrl) {
+        ReelResult result = RetrofitHelper.get(RetrofitHelper.create(BrowseApi.class)
+                .getReelResult(BrowseApiHelper.INSTANCE.getReelDetailsQuery(AppClient.WEB, id, params)), false);
+        if (result == null) return null;
+        ThumbnailItem picture = new ThumbnailItem(Collections.singletonList(new ThumbnailItem.Thumbnail(pictureUrl, null, null)), null);
+        return new ShortsMediaItem(new ReelWatchEndpoint(id, null, params, picture, null), result);
     }
 
     /** Without the account, which these clients don't have. */
@@ -161,10 +176,12 @@ final class ShortRequests {
 
     static final class Entry {
         final String id;
+        final String params;
         final String pictureUrl;
 
-        Entry(String id, String pictureUrl) {
+        Entry(String id, String params, String pictureUrl) {
             this.id = id;
+            this.params = params;
             this.pictureUrl = pictureUrl;
         }
     }

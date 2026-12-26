@@ -19,6 +19,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -97,21 +98,43 @@ class YouTubeRepository(
             .sortedByDescending { it.hasNew }
 
     /**
-     * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody. The core
-     * asks for each of them separately, so it takes a few seconds.
+     * New ones from the subscriptions first, if there's an account, then the ones YouTube shows to everybody.
+     *
+     * @param page see [QuickShorts.page]
      */
-    fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup(isRecommended = true)) }
+    fun shorts(hasAccount: Boolean, page: suspend (token: String?) -> ShortsPage): Flow<List<FeedGroup>> = channelFlow {
+        val others = async { shortsPage(null, page) }
+        // Without them the others will do.
+        val subscribed = if (hasAccount) attempt { subscribedShorts() }.getOrDefault(emptyList()) else emptyList()
+        if (subscribed.isNotEmpty()) send(listOf(FeedGroup(title = null, subscribed, next = null)))
+        val more = others.await()
+        if (more != null) send(listOf(more)) else usualShorts().collect { send(it) }
+    }
 
-    /** The same ones in no order, those from the subscriptions among the others. They come all at once, see [EndlessShorts]. */
+    /** Null if YouTube doesn't tell of any of them. */
+    private suspend fun shortsPage(token: String?, page: suspend (token: String?) -> ShortsPage): FeedGroup? = coroutineScope {
+        val found = page(token)
+        val videos = found.entries.map { entry ->
+            async(Dispatchers.IO) {
+                attempt { ShortRequests.details(entry.id, entry.params, entry.pictureUrl) }.getOrNull()?.let { item -> item.toVideo()?.copy(dismissal = item.toDismissal()) }
+            }
+        }.awaitAll().filterNotNull()
+        if (videos.isEmpty()) null else FeedGroup(title = null, videos, next = found.next?.let { { shortsPage(it, page) } })
+    }
+
+    /** The core's way: it asks for each of them separately, so it takes a few seconds. Advertising comes among them. */
+    private fun usualShorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup(isRecommended = true)) }
+
+    /** Both in no order, those from the subscriptions among the others. They come all at once. Only for when [EndlessShorts] has no other way. */
     fun anyShorts(): Flow<List<FeedGroup>> = flow {
         val groups = mutableListOf<FeedGroup>()
-        shorts().catch { if (groups.isEmpty()) throw it }.collect { groups += it }
+        usualShorts().catch { if (groups.isEmpty()) throw it }.collect { groups += it }
         val videos = mixed(groups.map { it.videos.shuffled() }.shuffled())
         emit(listOf(FeedGroup(title = null, videos, next = groups.firstNotNullOfOrNull { it.next })))
     }
 
     /** Only the new ones from the subscriptions. */
-    suspend fun subscribedShorts(): List<Video> = withContext(Dispatchers.IO) { ShortRequests.subscribed()?.toFeedGroup()?.videos.orEmpty() }
+    suspend fun subscribedShorts(): List<Video> = withContext(Dispatchers.IO) { ShortRequests.subscribed()?.toFeedGroup(isRecommended = true)?.videos.orEmpty() }
 
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {

@@ -86,6 +86,12 @@ class AppContainer(val context: Context) {
         core
         ShortStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickShorts::find, streams::streams, SystemClock::elapsedRealtime)
     }
+    /** Those to choose from. */
+    fun shorts(): Flow<List<FeedGroup>> {
+        core
+        return youTube.shorts(hasAccount = accounts.state.value?.selected != null, quickShorts::page)
+    }
+    /** Those that come without choosing. */
     val endlessShorts by lazy {
         EndlessShorts(
             file = context.filesDir.resolve("shorts.json"),

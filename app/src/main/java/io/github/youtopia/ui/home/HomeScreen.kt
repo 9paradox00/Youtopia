@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +71,10 @@ import io.github.youtopia.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.youtopia.ui.subscriptions.SubscriptionsFeed
 import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 
 
@@ -196,7 +201,7 @@ fun HomeScreen(
                         viewModel = when (tab) {
                             Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app.streams::getReady, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.streams::getReady, app.youTube::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app.streams::getReady, app::shorts)
                             }
                         },
                         gridState = grids.getValue(tab),
@@ -204,8 +209,13 @@ fun HomeScreen(
                         isForShorts = tab == Tab.Shorts,
                         columns = if (tab == Tab.Home) columns else 1,
                         onVideoClick = { video, feed -> if (tab == Tab.Shorts) onShortsClick(video, feed) else onVideoClick(video) },
-                        // Not before, so as not to slow the videos down.
-                        onLoaded = { if (tab == Tab.Home && areShortsAtOnce == true) anyShort.prepare() },
+                        // Not before, so as not to slow the videos down. Nor while they're scrolled: the player takes a few frames to make.
+                        onLoaded = {
+                            if (tab == Tab.Home && areShortsAtOnce == true) scope.launch {
+                                grids.getValue(Tab.Home).awaitRest()
+                                anyShort.prepare()
+                            }
+                        },
                     )
                 }
             }
@@ -309,3 +319,14 @@ private fun KeepPlaceOfReturned(feed: FeedState, gridState: LazyGridState) {
         previous.value = feed.generation to ids
     }
 }
+
+/** Until it isn't scrolled any more, and not only for a moment between two swipes. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun LazyGridState.awaitRest() {
+    snapshotFlow { isScrollInProgress }.mapLatest { isScrolled ->
+        if (!isScrolled) delay(REST_MS)
+        !isScrolled
+    }.first { it }
+}
+
+private const val REST_MS = 100L

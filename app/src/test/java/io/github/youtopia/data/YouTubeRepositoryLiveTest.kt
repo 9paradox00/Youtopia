@@ -1,6 +1,7 @@
 package io.github.youtopia.data
 
 import android.app.Application
+import android.content.Context
 import android.os.Looper
 import com.liskovsoft.mediaserviceinterfaces.ContentService
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup
@@ -33,6 +34,8 @@ class YouTubeRepositoryLiveTest {
         val core = YouTubeServiceManager.instance()
         YouTubeRepository(core.contentService, core.mediaItemService, core.commentsService, core.liveChatService)
     }
+
+    private val quick by lazy { QuickShorts(RuntimeEnvironment.getApplication().getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
 
     @Before
     fun setUp() {
@@ -87,7 +90,7 @@ class YouTubeRepositoryLiveTest {
 
     @Test
     fun shortsAreGivenToGuestsAsWell() {
-        val first = await { repository.shorts().toList() }.flatten().last()
+        val first = await { repository.shorts(hasAccount = false, quick::page).toList() }.flatten().last()
         val second = await { first.next!!() }!!
         (first.videos.take(3) + second.videos.take(3)).forEach(::println)
         assertTrue(first.videos.size > 5)

@@ -26,7 +26,8 @@ import kotlinx.serialization.json.Json
 
 /** @property next what to ask for the next page with, null if it isn't told */
 class ShortsPage(val entries: List<Entry>, val next: String?) {
-    class Entry(val id: String, val pictureUrl: String?)
+    /** @property params what YouTube wants back when asked about this one */
+    class Entry(val id: String, val pictureUrl: String?, val params: String = "")
 }
 
 /**

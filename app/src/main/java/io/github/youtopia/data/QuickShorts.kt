@@ -31,7 +31,7 @@ class QuickShorts(private val kept: SharedPreferences) {
     internal suspend fun page(token: String?): ShortsPage = withContext(Dispatchers.IO) {
         var page = ShortRequests.page(token, visitor())
         if (page.entries.isEmpty() && token != null) page = ShortRequests.page(null, visitor())
-        ShortsPage(page.entries.map { ShortsPage.Entry(it.id, it.pictureUrl) }, page.next)
+        ShortsPage(page.entries.map { ShortsPage.Entry(it.id, it.pictureUrl, it.params) }, page.next)
     }
 
     private fun visitor(): String? = kept.getString(VISITOR, null) ?: newVisitor()
