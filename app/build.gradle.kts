@@ -73,6 +73,7 @@ dependencies {
     // The core's, for the requests it doesn't make. It's in the app anyway, with the core.
     apply(from = rootProject.file("SharedModules/constants.gradle"))
     compileOnly("com.squareup.okhttp3:okhttp:${project.extra["okhttpVersion"]}")
+    compileOnly("com.squareup.retrofit2:retrofit:${project.extra["retrofitVersion"]}")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

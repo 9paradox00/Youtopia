@@ -7,6 +7,8 @@ import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.videos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * Shorts for those who don't want to choose: each time it goes on after the last one that was seen, so none comes twice
@@ -16,10 +18,13 @@ import kotlinx.coroutines.flow.Flow
  */
 class ShortsMix(scope: CoroutineScope, private val now: () -> Long, private val load: () -> Flow<List<FeedGroup>>) {
     val pager = FeedPager(scope, continuesShorts = true)
-    private var seenId: String? = null
+    private val seenId = MutableStateFlow<String?>(null)
     private var loadedAt: Long? = null
 
     private val isFresh get() = loadedAt.let { it != null && now() - it < FRESH_MS }
+
+    /** What [next] would give, and what would come after it. */
+    val upcoming: Flow<List<Video>> = combine(pager.state, seenId) { state, seen -> state.videos().after(seen) }
 
     /** Loads them in advance, it takes a few seconds. */
     fun prepare() {
@@ -40,19 +45,18 @@ class ShortsMix(scope: CoroutineScope, private val now: () -> Long, private val 
         pager.load(load)
     }
 
-    private fun unseen(): Video? {
-        val videos = pager.state.value.videos()
-        return videos.getOrNull(videos.indexOfFirst { it.id == seenId } + 1)
-    }
+    private fun unseen(): Video? = pager.state.value.videos().after(seenId.value).firstOrNull()
+
+    private fun List<Video>.after(id: String?): List<Video> = drop(indexOfFirst { it.id == id } + 1)
 
     fun onSeen(videoId: String) {
-        seenId = videoId
+        seenId.value = videoId
     }
 
     /** For another account they're others. */
     fun forget() {
         loadedAt = null
-        seenId = null
+        seenId.value = null
     }
 
     private companion object {

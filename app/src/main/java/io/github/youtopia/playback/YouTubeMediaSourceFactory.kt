@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.github.youtopia.data.AppException
+import io.github.youtopia.data.ShortStreams
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.StreamSource
 import io.github.youtopia.data.toAppError
@@ -53,24 +54,24 @@ class ResolvedVideo(
  * if they can't be found, it fails with an [AppException] among the causes.
  *
  * @param http where the streams are read from
- * @param kept the same, but what has been read once is kept for a while: Shorts go round
+ * @param kept the same for a Short, but what has been read once is kept for a while: they go round
  * @param scope where to look them up, on the main thread
  * @param onResolved called on the main thread once they're found, before the player gets them
  */
 @OptIn(UnstableApi::class)
 class YouTubeMediaSourceFactory(
     private val streams: StreamRepository,
+    private val shorts: ShortStreams,
     private val downloads: DownloadRepository,
     private val scope: CoroutineScope,
     http: DataSource.Factory,
-    kept: DataSource.Factory,
+    private val kept: (videoId: String) -> DataSource.Factory,
     private val onResolved: (MediaItem, ResolvedVideo) -> Unit,
 ) : MediaSource.Factory {
     private val dash = DashMediaSource.Factory(http).setLoadErrorHandlingPolicy(SubtitlesMayFail())
-    private val keptDash = DashMediaSource.Factory(kept).setLoadErrorHandlingPolicy(SubtitlesMayFail())
     private val hls = HlsMediaSource.Factory(http)
     private val progressive = ProgressiveMediaSource.Factory(http)
-    private val factories = listOf(dash, keptDash, hls, progressive)
+    private val factories = listOf(dash, hls, progressive)
 
     override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider) = apply {
         factories.forEach { it.setDrmSessionManagerProvider(provider) }
@@ -134,7 +135,8 @@ class YouTubeMediaSourceFactory(
         }
 
         private suspend fun resolveOnline(): MediaSource {
-            val found = streams.streams(item.mediaId)
+            val isShort = VideoItems.video(item).isShorts
+            val found = if (isShort) shorts.streams(item.mediaId) else streams.streams(item.mediaId)
             var voices = emptyList<Voice>()
             var qualities = emptyList<Quality>()
             val source = when (val source = found.source) {
@@ -144,7 +146,7 @@ class YouTubeMediaSourceFactory(
                     }
                     voices = manifest.voices()
                     qualities = manifest.qualities()
-                    (if (VideoItems.video(item).isShorts) keptDash else dash).createMediaSource(manifest, item)
+                    (if (isShort) DashMediaSource.Factory(kept(item.mediaId)) else dash).createMediaSource(manifest, item)
                 }
                 is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
                 is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))

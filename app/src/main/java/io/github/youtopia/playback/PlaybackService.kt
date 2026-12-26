@@ -84,7 +84,7 @@ class PlaybackService : MediaSessionService() {
             .setTrackSelectorFactory { context -> DefaultTrackSelector(context, SpeedTrackSelection.Factory()).also(selectors::add) }
             .setMediaSourceFactorySupplier(
                 OwnSources(
-                    YouTubeMediaSourceFactory(app.streams, app.downloads, scope, app.http, app.shortsHttp) { item, video ->
+                    YouTubeMediaSourceFactory(app.streams, app.shortStreams, app.downloads, scope, app.http, app.shortsHttp) { item, video ->
                         volumes[item.mediaId] = video.volume
                         playback.onResolved(item, video)
                     },
@@ -103,7 +103,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(BACK_MS)
             .setSeekForwardIncrementMs(FORWARD_MS))
-        ahead = ShortsAhead(player, manager, control, loading, scope)
+        ahead = ShortsAhead(player, manager, control, loading, app.shortStreams, scope)
 
         queue = QueuePlayer(player, app.history::resumeMs, open = { item, positionMs -> playback.open(item, positionMs) })
         ahead.follow(queue.around)
@@ -122,7 +122,7 @@ class PlaybackService : MediaSessionService() {
         )
         val volume = Volume(player)
         playback = VideoPlayback(
-            player, app.streams, app.youTube, app.downloads, app.settings.player, scope,
+            player, app.streams, app.shortStreams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
             onSubtitlesRefused = { session.broadcastCustomCommand(PlaybackCommands.SUBTITLES_REFUSED, Bundle.EMPTY) },
             ahead = ahead,
@@ -273,6 +273,7 @@ class PlaybackService : MediaSessionService() {
                         .add(PlaybackCommands.SLEEP)
                         .add(PlaybackCommands.STAY)
                         .add(PlaybackCommands.QUEUE)
+                        .add(PlaybackCommands.PREPARE)
                         .add(PlaybackCommands.LIKE)
                         .build(),
                 )
@@ -298,6 +299,7 @@ class PlaybackService : MediaSessionService() {
                 PlaybackCommands.SLEEP.customAction -> sleepTimer.set(PlaybackCommands.sleep(args))
                 PlaybackCommands.STAY.customAction -> upNext.stay()
                 PlaybackCommands.LIKE.customAction -> like.toggle()
+                PlaybackCommands.PREPARE.customAction -> ahead.prepare(PlaybackCommands.toPrepare(args))
                 PlaybackCommands.QUEUE.customAction -> PlaybackCommands.queueChange(args)?.let(queue::change) ?: queue.clearQueued()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }

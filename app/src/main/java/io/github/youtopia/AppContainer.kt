@@ -2,6 +2,7 @@ package io.github.youtopia
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.ext.SdkExtensions
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -18,11 +19,14 @@ import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.CommentCounts
 import io.github.youtopia.data.DismissedVideos
+import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.MarkRepository
+import io.github.youtopia.data.QuickShorts
 import io.github.youtopia.data.RememberedDns
+import io.github.youtopia.data.ShortStreams
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.YouTubeRepository
@@ -42,6 +46,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
@@ -74,6 +80,24 @@ class AppContainer(val context: Context) {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
     val streams by lazy { StreamRepository(core) }
+    private val quickShorts by lazy { QuickShorts(context.getSharedPreferences("shorts", Context.MODE_PRIVATE)) }
+    val shortStreams by lazy {
+        // The core is what the first request goes through.
+        core
+        ShortStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickShorts::find, streams::streams, SystemClock::elapsedRealtime)
+    }
+    val endlessShorts by lazy {
+        EndlessShorts(
+            file = context.filesDir.resolve("shorts.json"),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            account = { accounts.state.filterNotNull().first().selected?.id?.toString().orEmpty() },
+            page = quickShorts::page,
+            subscribed = { if (accounts.state.value?.selected != null) youTube.subscribedShorts() else emptyList() },
+            find = shortStreams::find,
+            usual = youTube::anyShorts,
+        )
+    }
+
     /** For a video that's about to be opened: the core keeps the last one it has looked up. It goes on without the screen. */
     fun lookUpAhead(videoId: String) {
         scope.launch { streams.lookUpAhead(videoId) }
@@ -87,7 +111,7 @@ class AppContainer(val context: Context) {
      * The same for Shorts. They go round, and one goes back to them: without this the player would load them each time
      * from the start. What was seen the longest ago makes room for the new.
      */
-    val shortsHttp: DataSource.Factory by lazy(::createShortsHttp)
+    val shortsHttp: (videoId: String) -> DataSource.Factory by lazy(::createShortsHttp)
     val downloads by lazy {
         DownloadRepository(context, database, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
@@ -128,9 +152,13 @@ class AppContainer(val context: Context) {
     private fun createDatabase(): DatabaseProvider = StandaloneDatabaseProvider(context)
 
     @OptIn(UnstableApi::class)
-    private fun createShortsHttp(): DataSource.Factory {
+    private fun createShortsHttp(): (String) -> DataSource.Factory {
         val cache = SimpleCache(context.cacheDir.resolve("shorts"), LeastRecentlyUsedCacheEvictor(SHORTS_CACHE_BYTES), database)
-        return CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        return { videoId ->
+            CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                // The address is another one each time it's looked up, but what's there is the same.
+                .setCacheKeyFactory { spec -> CACHE_KEY.joinToString(" ", "$videoId ") { spec.uri.getQueryParameter(it).orEmpty() } }
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -143,5 +171,8 @@ class AppContainer(val context: Context) {
 
     private companion object {
         const val SHORTS_CACHE_BYTES = 100L * 1024 * 1024
+
+        /** The format, when it was made, and which of the sounds it is. */
+        val CACHE_KEY = listOf("itag", "lmt", "xtags")
     }
 }

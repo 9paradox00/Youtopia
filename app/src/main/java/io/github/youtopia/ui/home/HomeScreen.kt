@@ -141,7 +141,11 @@ fun HomeScreen(
     }
     // Something else has been opened meanwhile, or the tab isn't there any more.
     LaunchedEffect(isInFront) { if (!isInFront) isShortAwaited = false }
-    LaunchedEffect(areShortsAtOnce) { if (areShortsAtOnce == true && chosenTab == Tab.Shorts) chosenTab = Tab.Home }
+    LaunchedEffect(areShortsAtOnce) {
+        if (areShortsAtOnce != true) return@LaunchedEffect
+        if (chosenTab == Tab.Shorts) chosenTab = Tab.Home
+        anyShort.lookUp()
+    }
 
     fun onTabClick(clicked: Tab) {
         topBar.show()

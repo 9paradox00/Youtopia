@@ -16,9 +16,13 @@ import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
 import io.github.youtopia.data.FakeCore
+import io.github.youtopia.data.FoundShort
+import io.github.youtopia.data.ShortStreams
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
+import io.github.youtopia.data.StreamSource
 import io.github.youtopia.data.Video
+import io.github.youtopia.data.VideoStreams
 import io.github.youtopia.data.YouTubeRepository
 import io.github.youtopia.data.stub
 import io.github.youtopia.downloads.DownloadRepository
@@ -54,12 +58,14 @@ class VideoPlaybackTest {
     private var segments = emptyList<SponsorSegment>()
     private val skipped = mutableListOf<SkipSegment>()
 
+    private val shorts = ShortStreams(scope, ask = { FoundShort("", null, VideoStreams(StreamSource.Hls(it), isLive = false, volume = 1f)) }, core.streams::streams, now = { 0 })
+
     private val ahead = ShortsAheadControl().let {
-        ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, PortionLoadControl(), scope)
+        ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, PortionLoadControl(), shorts, scope)
     }
 
     private val playback = VideoPlayback(
-        player, core.streams,
+        player, core.streams, shorts,
         YouTubeRepository(stub(), stub<MediaItemService>("getSponsorSegmentsObserve" to { Observable.just(segments) }), stub(), stub()),
         DownloadRepository(RuntimeEnvironment.getApplication(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
         settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {},

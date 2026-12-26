@@ -102,13 +102,16 @@ class YouTubeRepository(
      */
     fun shorts(): Flow<List<FeedGroup>> = content.shortsObserve.asCoreFlow().map { listOf(it.toFeedGroup(isRecommended = true)) }
 
-    /** The same ones in no order, those from the subscriptions among the others. They come all at once. */
+    /** The same ones in no order, those from the subscriptions among the others. They come all at once, see [EndlessShorts]. */
     fun anyShorts(): Flow<List<FeedGroup>> = flow {
         val groups = mutableListOf<FeedGroup>()
         shorts().catch { if (groups.isEmpty()) throw it }.collect { groups += it }
         val videos = mixed(groups.map { it.videos.shuffled() }.shuffled())
         emit(listOf(FeedGroup(title = null, videos, next = groups.firstNotNullOfOrNull { it.next })))
     }
+
+    /** Only the new ones from the subscriptions. */
+    suspend fun subscribedShorts(): List<Video> = withContext(Dispatchers.IO) { ShortRequests.subscribed()?.toFeedGroup()?.videos.orEmpty() }
 
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {

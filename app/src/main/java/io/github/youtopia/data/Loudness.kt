@@ -12,11 +12,14 @@ import kotlin.math.abs
  */
 fun volumeFor(level: Float): Float {
     val timesLouder = if (abs(level - LEVEL_OF_LOUDEST) < 0.0001f) LOUDEST else 2 - 2 * level
-    return when {
-        timesLouder >= 1 -> 1 / timesLouder
-        timesLouder > HARDLY_QUIETER -> 1f
-        else -> (1 / timesLouder).coerceAtMost(MOST)
-    }
+    return volumeForTimesLouder(timesLouder)
+}
+
+/** The same for when it's known how many times louder than usual the video is. */
+internal fun volumeForTimesLouder(timesLouder: Float): Float = when {
+    timesLouder >= 1 -> 1 / timesLouder
+    timesLouder > HARDLY_QUIETER -> 1f
+    else -> (1 / timesLouder).coerceAtMost(MOST)
 }
 
 private const val LEVEL_OF_LOUDEST = 0.25f

@@ -155,7 +155,7 @@ class QueuePlayer(
 
     companion object {
         /** How many of the next ones [around] tells. */
-        const val AHEAD = 2
+        const val AHEAD = 4
 
         /** A position is a little late by the time it gets here. */
         private const val SAME_PLACE_MS = 2_000L

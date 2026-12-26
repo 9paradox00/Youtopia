@@ -24,12 +24,14 @@ import io.github.youtopia.R
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Comment
+import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.SkipCategory
+import io.github.youtopia.data.ShortStreams
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.data.Subtitles
@@ -97,6 +99,8 @@ class VideoViewModel(
     private val youTube: YouTubeRepository,
     private val settingsRepository: SettingsRepository,
     private val markRepository: MarkRepository,
+    private val endlessShorts: EndlessShorts,
+    private val shortStreams: ShortStreams,
     private val downloads: DownloadRepository,
     private val accounts: AccountRepository,
     private val isOnline: Flow<Boolean>,
@@ -271,8 +275,10 @@ class VideoViewModel(
     }
 
     /** What the tab with Shorts opens at once. */
-    private val shortsMix = ShortsMix(viewModelScope, SystemClock::elapsedRealtime, ::anyShorts)
+    private val shortsMix = ShortsMix(viewModelScope, SystemClock::elapsedRealtime, endlessShorts::shorts)
     val shortsMixState: StateFlow<FeedState> = shortsMix.pager.state
+
+    private val isAnyShortWanted = MutableStateFlow(false)
 
     private var connection: ListenableFuture<MediaController>? = null
 
@@ -290,6 +296,7 @@ class VideoViewModel(
         viewModelScope.launch { settings.map { it.shortsGoOn }.distinctUntilChanged().collect { _player.value?.repeatMode = repeatMode } }
         // Another account has others.
         viewModelScope.launch { accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().drop(1).collect { shortsMix.forget() } }
+        viewModelScope.launch { keepAnyShortReady() }
         val restored = _video.value
         if (restored != null) {
             connect()
@@ -362,18 +369,30 @@ class VideoViewModel(
         feed.load {
             flow {
                 emit(listOf(FeedGroup(title = null, shelf, next = null)))
-                emitAll(anyShorts())
+                emitAll(endlessShorts.shorts())
             }
         }
     }
 
-    /** Those of the account, so not before it's known. */
-    private fun anyShorts(): Flow<List<FeedGroup>> = flow {
-        accounts.state.filterNotNull().first()
-        emitAll(youTube.anyShorts())
+    fun lookUpAnyShort() {
+        viewModelScope.launch { shortStreams.lookUpAhead(endlessShorts.first().take(SHORTS_READY).map(Video::id)) }
     }
 
-    fun prepareAnyShort() = shortsMix.prepare()
+    fun prepareAnyShort() {
+        shortsMix.prepare()
+        isAnyShortWanted.value = true
+        // What plays it takes a while to begin as well.
+        connect()
+    }
+
+    /** Has the player load the beginning of the next one while nothing is open. */
+    private suspend fun keepAnyShortReady() {
+        combine(shortsMix.upcoming, _video, _player, isAnyShortWanted) { upcoming, video, player, isWanted ->
+            if (isWanted && video == null && player is MediaController) player to upcoming.take(SHORTS_READY) else null
+        }.distinctUntilChanged().filterNotNull().collect { (player, shorts) ->
+            if (shorts.isNotEmpty()) player.sendCustomCommand(PlaybackCommands.PREPARE, PlaybackCommands.prepareArgs(shorts))
+        }
+    }
 
     /** False if there's none yet: [shortsMixState] tells of it. */
     fun openAnyShort(): Boolean {
@@ -463,7 +482,10 @@ class VideoViewModel(
             val shorts = state.shorts()
             val index = shorts.indexOfFirst { it.id == video?.id }
             if (index < 0) return@collect
-            if (feed === shortsMix.pager) video?.id?.let(shortsMix::onSeen)
+            shorts[index].id.let {
+                endlessShorts.onSeen(it)
+                if (feed === shortsMix.pager) shortsMix.onSeen(it)
+            }
             _shorts.value = shorts
             tellPlayerOf(shorts, index)
             // After a failure not again and again, but with the next one.
@@ -789,6 +811,9 @@ class VideoViewModel(
 
         /** How many are left when more are asked for. */
         const val SHORTS_AHEAD = 6
+
+        /** How many are got ready before any is open. */
+        const val SHORTS_READY = 3
         const val DETAILS_AHEAD = 2
         const val MAX_DETAILS = 12
         const val SHORTS_AROUND = 10

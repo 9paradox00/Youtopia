@@ -113,6 +113,9 @@ object PlaybackCommands {
     /** From a screen: see [queueArgs]. */
     val QUEUE = SessionCommand("io.github.youtopia.QUEUE", Bundle.EMPTY)
 
+    /** From a screen: have these Shorts ready while nothing is open, see [prepareArgs]. */
+    val PREPARE = SessionCommand("io.github.youtopia.PREPARE", Bundle.EMPTY)
+
     /** From the notification shade: like the video, or take that back. */
     val LIKE = SessionCommand("io.github.youtopia.LIKE", Bundle.EMPTY)
 
@@ -132,6 +135,10 @@ object PlaybackCommands {
     fun queueArgs(change: QueueChange?): Bundle = bundleOf(CHANGE to change?.let { encodeToSavedState(it) })
     fun queueChange(args: Bundle): QueueChange? = args.getBundle(CHANGE)?.let { decodeFromSavedState<QueueChange>(it) }
     private const val CHANGE = "change"
+
+    fun prepareArgs(videos: List<Video>): Bundle = bundleOf(VIDEOS to encodeToSavedState(videos))
+    fun toPrepare(args: Bundle): List<Video> = args.getBundle(VIDEOS)?.let { decodeFromSavedState<List<Video>>(it) }.orEmpty()
+    private const val VIDEOS = "videos"
 
     fun skippedArgs(segment: SkipSegment) = PlaybackStatus(segments = listOf(segment)).toBundle()
     fun skippedSegment(args: Bundle): SkipSegment? = PlaybackStatus.from(args).segments.singleOrNull()

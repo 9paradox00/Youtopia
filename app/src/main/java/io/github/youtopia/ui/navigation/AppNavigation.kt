@@ -88,7 +88,7 @@ data class LinkKey(val link: YouTubeLink) : NavKey
 @Composable
 fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     val backStack = rememberNavBackStack(HomeKey)
-    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.downloads, app.accounts, app.isOnline, saved) }
+    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.endlessShorts, app.shortStreams, app.downloads, app.accounts, app.isOnline, saved) }
     val openedVideo by videos.video.collectAsStateWithLifecycle()
     val isMinimized by videos.isMinimized.collectAsStateWithLifecycle()
     var isCovered by remember { mutableStateOf(false) }
@@ -216,7 +216,7 @@ private fun Screens(
                 HomeScreen(
                     onVideoClick = openVideo,
                     onShortsClick = openShorts,
-                    anyShort = AnyShort(videos.shortsMixState, videos::prepareAnyShort, videos::openAnyShort, videos::retryShortsMix),
+                    anyShort = AnyShort(videos.shortsMixState, videos::lookUpAnyShort, videos::prepareAnyShort, videos::openAnyShort, videos::retryShortsMix),
                     onSearchClick = { backStack.open(SearchKey) },
                     onAccountClick = { backStack.open(AccountKey) },
                     onSignInClick = { backStack.open(SignInKey) },

@@ -6,12 +6,14 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager.PreloadStatus
 import androidx.media3.exoplayer.source.preload.PreloadException
 import androidx.media3.exoplayer.source.preload.PreloadManagerListener
 import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl
+import io.github.youtopia.data.ShortStreams
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.safeDescription
 import kotlinx.coroutines.CoroutineScope
@@ -25,17 +27,26 @@ import kotlinx.coroutines.launch
 class ShortsAheadControl : TargetPreloadStatusControl<Int, PreloadStatus> {
     var current = C.INDEX_UNSET
 
+    /** Of how many of the next ones the beginning is loaded. */
+    var beginnings = WHILE_WATCHING
+
     override fun getTargetPreloadStatus(rankingData: Int): PreloadStatus = when (rankingData - current) {
         // The open one is the player's by now, and isn't to be cleared.
-        0, 1 -> PreloadStatus.specifiedRangeLoaded(BEGINNING_MS)
-        // Its streams are looked up, which takes the longest. Those of the one before are kept, for the way back.
-        2, -1 -> PreloadStatus.PRELOAD_STATUS_SOURCE_PREPARED
+        in 0..beginnings -> PreloadStatus.specifiedRangeLoaded(BEGINNING_MS)
+        // Known, but nothing of it is loaded. The one before is, and is kept for the way back.
+        in -1..beginnings + 1 -> PreloadStatus.PRELOAD_STATUS_SOURCE_PREPARED
         else -> PreloadStatus.PRELOAD_STATUS_NOT_PRELOADED
     }
 
-    private companion object {
+    companion object {
+        /** For those who swipe fast. */
+        const val WHILE_WATCHING = 3
+
+        /** Perhaps none will be opened: it's not to cost much. */
+        const val BEFORE = 1
+
         /** YouTube gives them in pieces of some five seconds: it's the first one. */
-        const val BEGINNING_MS = 1_500L
+        private const val BEGINNING_MS = 1_500L
     }
 }
 
@@ -64,6 +75,7 @@ class ShortsAhead(
     private val manager: DefaultPreloadManager,
     private val control: ShortsAheadControl,
     private val loading: PortionLoadControl,
+    private val streams: ShortStreams,
     private val scope: CoroutineScope,
 ) {
     private class Known(val item: MediaItem, val place: Int)
@@ -76,6 +88,7 @@ class ShortsAhead(
         manager.addListener(object : PreloadManagerListener {
             override fun onError(error: PreloadException) {
                 Log.w(TAG, "Not loaded ahead: ${error.safeDescription}")
+                if (error.hasRefusal) streams.refuse(error.mediaItem.mediaId)
                 failed += error.mediaItem.mediaId
                 forget(error.mediaItem.mediaId)
             }
@@ -86,8 +99,10 @@ class ShortsAhead(
         scope.launch {
             around.collectLatest {
                 if (it.current?.isShorts != true) return@collectLatest
+                // It's only a small request each.
+                streams.lookUpAhead(it.next.takeWhile(Video::isShorts).map(Video::id))
                 while (!hasEnough()) delay(CHECK_MS)
-                load(it.current, it.next, it.previous)
+                known[it.current.id]?.let { known -> load(known.place, it.current, it.next, it.previous) }
             }
         }
     }
@@ -95,10 +110,18 @@ class ShortsAhead(
     private fun hasEnough(): Boolean = player.playbackState == Player.STATE_READY &&
         (player.totalBufferedDuration >= ENOUGH_MS || player.duration.let { it != C.TIME_UNSET && player.bufferedPosition >= it - 500 })
 
-    private fun load(current: Video, next: List<Video>, previous: Video?) {
-        val place = known[current.id]?.place ?: return
+
+    /** Has these ready while nothing is open: one of them may be soon. */
+    fun prepare(videos: List<Video>) {
+        if (player.currentMediaItem != null) return
+        val first = videos.withIndex().firstNotNullOfOrNull { (index, video) -> known[video.id]?.let { it.place - index } } ?: 0
+        control.beginnings = ShortsAheadControl.BEFORE
+        load(place = first - 1, current = null, videos, previous = null)
+    }
+
+    private fun load(place: Int, current: Video?, next: List<Video>, previous: Video?) {
         val wanted = buildMap {
-            put(current.id, place)
+            current?.let { put(it.id, place) }
             previous?.takeIf { it.isShorts }?.let { put(it.id, place - 1) }
             next.takeWhile { it.isShorts }.forEachIndexed { index, video -> putIfAbsent(video.id, place + 1 + index) }
         }
@@ -127,6 +150,7 @@ class ShortsAhead(
             clear()
             return null
         }
+        control.beginnings = ShortsAheadControl.WHILE_WATCHING
         failed -= item.mediaId
         if (item.mediaId !in known) {
             // Opened from elsewhere: what was around the one before is of no use.
@@ -157,3 +181,6 @@ class ShortsAhead(
 
 /** The way from the open video, as far as it matters to have it ready. */
 data class Around(val current: Video? = null, val next: List<Video> = emptyList(), val previous: Video? = null)
+
+/** Whether YouTube has answered, but doesn't give what's asked for. */
+private val Throwable.hasRefusal get() = generateSequence(this) { it.cause }.any { it is HttpDataSource.InvalidResponseCodeException }
