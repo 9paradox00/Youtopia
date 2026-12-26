@@ -61,6 +61,9 @@ final class QuickRequests {
     private static final String SOUND_FIELDS = "streamingData.adaptiveFormats(mimeType,audioChannels)";
     /** The version of YouTube's player: only what this client doesn't get depends on it. The core has the same for such cases. */
     private static final int ANY_TIMESTAMP = 20522;
+    /** All that's read of the answer: half of what it'd be otherwise. */
+    private static final String PLAYER_FIELDS =
+            "playabilityStatus,videoDetails,streamingData,captions,storyboards,playerConfig.audioConfig";
     private static final String NONCE = "0123456789abcdef";
 
     private QuickRequests() {
@@ -73,7 +76,7 @@ final class QuickRequests {
 
     /** What the player needs, as YouTube tells it. */
     static JSONObject player(String videoId, String visitor) throws IOException {
-        return player(CLIENT, videoId, visitor, null);
+        return player(CLIENT, videoId, visitor, PLAYER_FIELDS);
     }
 
     /** Of the same only what kinds of sound there are. */
@@ -88,12 +91,11 @@ final class QuickRequests {
                 .setClientPlaybackNonce(NONCE)
                 .setSignatureTimestamp(ANY_TIMESTAMP)
                 .build();
-        Request.Builder builder = new Request.Builder().url(PLAYER_URL)
+        return post(new Request.Builder().url(PLAYER_URL)
                 .header("User-Agent", client.getUserAgent())
                 .header("X-Youtube-Client-Name", client.getInnerTubeName())
-                .header("X-Youtube-Client-Version", client.getClientVersion());
-        if (fields != null) builder.header("X-Goog-FieldMask", fields);
-        return post(builder, body, visitor);
+                .header("X-Youtube-Client-Version", client.getClientVersion())
+                .header("X-Goog-FieldMask", fields), body, visitor);
     }
 
     /**
