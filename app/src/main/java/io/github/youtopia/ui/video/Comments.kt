@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +48,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
@@ -249,14 +253,14 @@ private fun CommentsList(
             CommentRow(parent, marks.isLiked(parent), onLike, onReplies = null, onMore(parent))
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
-        items(state.comments, key = { it.id }, contentType = { "comment" }) { comment ->
+        itemsIndexed(state.comments, key = { _, it -> it.id }, contentType = { _, _ -> "comment" }) { index, comment ->
             CommentRow(
                 comment,
                 marks.isLiked(comment),
                 onLike,
                 onReplies = { onReplies(comment) }.takeIf { comment.repliesKey != null },
                 onMore(comment),
-                Modifier.padding(start = if (parent != null) 28.dp else 0.dp),
+                Modifier.padding(start = if (parent != null) 28.dp else 0.dp).then(if (index > 0) Modifier.fadingLine() else Modifier),
             )
         }
         // The list stays at the item it's at: not at this one, or the first comments would come out of sight, over it.
@@ -293,8 +297,8 @@ private fun CommentRow(
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     var isExpanded by rememberSaveable(comment.id) { mutableStateOf(false) }
     var isLong by remember { mutableStateOf(false) }
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Avatar(comment.authorPhotoUrl, contentDescription = null, size = 32.dp)
+    Row(modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(AvatarGap)) {
+        Avatar(comment.authorPhotoUrl, contentDescription = null, size = AvatarSize)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 listOfNotNull(comment.author, comment.date).joinToString(" • "),
@@ -367,4 +371,23 @@ private fun CommentRow(
 
 private fun Map<Mark, Boolean>.isLiked(comment: Comment) = this[Mark.CommentLike(comment.id)] ?: comment.isLiked
 
+/** Over a comment, to tell it from the one before: begins where the text does, and is gone before the other edge. */
+@Composable
+private fun Modifier.fadingLine(): Modifier {
+    val color = MaterialTheme.colorScheme.outline
+    return drawBehind {
+        val from = (RowPadding + AvatarSize + AvatarGap).toPx()
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val start = if (isRtl) size.width - from else from
+        val end = if (isRtl) 0f else size.width
+        drawLine(
+            Brush.horizontalGradient(listOf(color, color.copy(alpha = 0f)), startX = start, endX = end),
+            Offset(start, 0f), Offset(end, 0f), strokeWidth = 1.dp.toPx(),
+        )
+    }
+}
+
+private val RowPadding = 16.dp
+private val AvatarSize = 32.dp
+private val AvatarGap = 12.dp
 private const val LOAD_MORE_AHEAD = 6
