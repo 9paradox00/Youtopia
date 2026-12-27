@@ -251,7 +251,9 @@ fun Modifier.glass(
     interactionSource: MutableInteractionSource? = null,
 ): Modifier {
     if (style === GlassStyles.SheetOnLight) return background(Color.White, shape).border(1.dp, LocalStain.current.rim, shape)
-    if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear, isKey = style === GlassStyles.KeyOnLight || shape === CircleShape)
+    // What's small and round is deeper in colour. A bar of navigation isn't small.
+    val isKey = style === GlassStyles.KeyOnLight || style === GlassStyles.Regular && shape === CircleShape
+    if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear, isKey)
     val state = LocalHazeState.current
     val isPressable = interactionSource != null
     val themed = if (style === GlassStyles.Regular && !isDark) GlassStyles.OnLight else style
@@ -267,8 +269,6 @@ fun Modifier.glass(
     val glass = hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
         .coverWith(LocalGlassCover.current)
     if (isDark || style === GlassStyles.Clear) return glass
-    // What's small and round is deeper in colour. A bar of navigation isn't small.
-    val isKey = style === GlassStyles.KeyOnLight || style === GlassStyles.Regular && shape === CircleShape
     return glass.stained(shape, LocalStain.current, isKey, alpha = 0.85f)
 }
 

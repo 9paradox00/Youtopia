@@ -259,7 +259,8 @@ fun GlassNavigationBar(
                 .graphicsLayer {
                     if (isAtSide) translationY = indicator * size.height else translationX = indicator * size.width * forward
                 }
-                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f), itemShape),
+                // On a coloured bar the container's own colour would hardly be seen.
+                .background(if (isDark) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f) else chosenColor.copy(alpha = 0.2f), itemShape),
         )
         val content = @Composable {
             items.forEachIndexed { index, item ->
@@ -273,7 +274,7 @@ fun GlassNavigationBar(
 @Composable
 private fun NavigationItem(item: GlassNavigationItem, isSelected: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val color = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant
+    val color = if (!isSelected) colors.onSurfaceVariant else if (isDark) colors.onSecondaryContainer else colors.onSurface
     Column(
         modifier = modifier
             .clickable(role = Role.Tab, onClick = item.onClick.felt(Touch.Choice))
