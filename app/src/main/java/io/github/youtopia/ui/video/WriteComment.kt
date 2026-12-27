@@ -60,7 +60,7 @@ import io.github.youtopia.data.Refused
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.glass.GlassSheet
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
@@ -188,7 +188,7 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
                 decorator = { field ->
                     Box(
                         Modifier
-                            .background(colors.surfaceBright.copy(alpha = 0.35f), smoothShape(24.dp))
+                            .background(colors.surfaceBright.copy(alpha = 0.35f), panelShape(24.dp))
                             .heightIn(min = 48.dp)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         Alignment.CenterStart,

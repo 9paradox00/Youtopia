@@ -39,7 +39,7 @@ import io.github.youtopia.playback.Voice
 import io.github.youtopia.ui.common.SwitchRow
 import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.glass.GlassSheet
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
@@ -185,7 +185,7 @@ private sealed interface Picture {
 @Composable
 private fun SheetRow(title: String, value: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = onClick.felt()).padding(16.dp),
+        Modifier.fillMaxWidth().clip(panelShape(24.dp)).clickable(role = Role.Button, onClick = onClick.felt()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

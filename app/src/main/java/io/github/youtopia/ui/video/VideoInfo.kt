@@ -96,7 +96,7 @@ import io.github.youtopia.ui.feed.videoKey
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
 import io.github.youtopia.ui.glass.glassContent
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
@@ -124,7 +124,7 @@ fun VideoHeading(
             Modifier
                 .fillMaxWidth()
                 .wider(TitleMargin)
-                .clip(smoothShape(16.dp))
+                .clip(panelShape(16.dp))
                 .clickable(
                     enabled = details != null,
                     onClickLabel = stringResource(R.string.description),

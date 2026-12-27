@@ -39,7 +39,7 @@ import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import java.util.Locale
 
 /**
@@ -83,7 +83,7 @@ fun DescriptionPanel(visible: Boolean, video: Video, details: VideoDetails?, han
 @Composable
 private fun FigureTile(figure: Figure, modifier: Modifier) = Column(
     modifier
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), smoothShape(16.dp))
+        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), panelShape(16.dp))
         .padding(horizontal = 10.dp, vertical = 10.dp)
         .semantics(mergeDescendants = true) {},
     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

@@ -110,7 +110,7 @@ fun BoxScope.GlassSheet(
                 .widthIn(max = if (isWide) Dp.Unspecified else 640.dp)
                 .fillMaxWidth()
                 .dragDown(drag, below),
-            shape = smoothShape(36.dp),
+            shape = panelShape(36.dp),
             style = denseGlass(),
         ) {
             Column {
@@ -135,7 +135,7 @@ fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
     Column(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.35f), smoothShape(24.dp)),
+            .background(MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.35f), panelShape(24.dp)),
         content = content,
     )
 }

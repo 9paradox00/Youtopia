@@ -73,7 +73,7 @@ import io.github.youtopia.ui.feed.Thumbnail
 import io.github.youtopia.ui.glass.GlassGroup
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.GlassSnackbar
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.feltAsSwitch
 import io.github.youtopia.ui.video.SheetHeading
@@ -207,7 +207,7 @@ private fun Actions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The duration would cover half of so small a picture.
-            Thumbnail(video.copy(badge = null, isLive = false), Modifier.width(96.dp).aspectRatio(16f / 9), smoothShape(12.dp))
+            Thumbnail(video.copy(badge = null, isLive = false), Modifier.width(96.dp).aspectRatio(16f / 9), panelShape(12.dp))
             Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
         extras?.invoke(this)
@@ -283,7 +283,7 @@ fun ActionRow(icon: ImageVector, text: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(smoothShape(24.dp))
+            .clip(panelShape(24.dp))
             .clickable(role = Role.Button, onClick = onClick.felt())
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -346,7 +346,7 @@ private fun PlaylistRow(title: String, hasVideo: Boolean, onChange: (Boolean) ->
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(smoothShape(24.dp))
+            .clip(panelShape(24.dp))
             .toggleable(hasVideo, role = Role.Checkbox, onValueChange = onChange.feltAsSwitch())
             .heightIn(min = 52.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),

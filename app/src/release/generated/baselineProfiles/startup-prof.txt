@@ -13397,7 +13397,7 @@ SPLio/github/youtopia/ui/glass/GlassKt;->GlassSurface(Landroidx/compose/ui/Modif
 SPLio/github/youtopia/ui/glass/GlassKt;->denseGlass(Landroidx/compose/runtime/GapComposer;)Ldev/chrisbanes/haze/glass/GlassStyle;
 SPLio/github/youtopia/ui/glass/GlassKt;->glass(Landroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/Shape;Ldev/chrisbanes/haze/glass/GlassStyle;Landroidx/compose/foundation/interaction/MutableInteractionSourceImpl;Landroidx/compose/runtime/GapComposer;II)Landroidx/compose/ui/Modifier;
 SPLio/github/youtopia/ui/glass/GlassKt;->glassContent(Landroidx/compose/runtime/GapComposer;Landroidx/compose/ui/Modifier;)Landroidx/compose/ui/Modifier;
-SPLio/github/youtopia/ui/glass/GlassKt;->smoothShape-0680j_4(F)Ldev/chrisbanes/haze/glass/ContinuousRoundedCornerShape;
+SPLio/github/youtopia/ui/glass/GlassKt;->panelShape-0680j_4(F)Ldev/chrisbanes/haze/glass/ContinuousRoundedCornerShape;
 Lio/github/youtopia/ui/glass/GlassKt$$ExternalSyntheticLambda0;
 SPLio/github/youtopia/ui/glass/GlassKt$$ExternalSyntheticLambda0;-><init>(B)V
 SPLio/github/youtopia/ui/glass/GlassKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;

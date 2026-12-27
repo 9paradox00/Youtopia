@@ -38,7 +38,7 @@ import coil3.size.Size as CoilSize
 import coil3.toBitmap
 import io.github.youtopia.data.Storyboard
 import io.github.youtopia.ui.common.rememberDeviceFling
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.awaitCancellation
@@ -123,7 +123,7 @@ class Frames(val storyboard: Storyboard, durationMs: Long) {
 /** The frame at [positionMs], as large as [modifier] lets it be. */
 @Composable
 fun FramePreview(frames: Frames, positionMs: Long, modifier: Modifier = Modifier) {
-    val shape = smoothShape(12.dp)
+    val shape = panelShape(12.dp)
     Box(modifier.aspectRatio(frames.ratio).clip(shape).background(Color.DarkGray).border(1.5.dp, Color.White, shape)) {
         Canvas(Modifier.fillMaxSize()) { with(frames) { drawFrame(frameAt(positionMs), 0f, size) } }
     }
@@ -145,7 +145,7 @@ fun FrameRow(
     val state = rememberScrollableState { if (onScroll(-it * msPerPx)) it else 0f }
     Canvas(
         modifier
-            .clip(smoothShape(12.dp))
+            .clip(panelShape(12.dp))
             .background(Color.Black.copy(alpha = 0.5f))
             .scrollable(state, Orientation.Horizontal, flingBehavior = rememberDeviceFling()),
     ) {

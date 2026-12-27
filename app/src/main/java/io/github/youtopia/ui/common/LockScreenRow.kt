@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.youtopia.R
 import io.github.youtopia.playback.PlaybackService
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 
 /** What Android tells about the player on the lock screen. Some phones, such as vivo, hide it in a way they don't tell. */
@@ -83,7 +83,7 @@ fun LockScreenRow() {
         )
     }
     Row(
-        Modifier.fillMaxWidth().clip(smoothShape(24.dp)).clickable(role = Role.Button, onClick = open.felt()).padding(16.dp),
+        Modifier.fillMaxWidth().clip(panelShape(24.dp)).clickable(role = Role.Button, onClick = open.felt()).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -50,7 +50,7 @@ import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 
 /** What isn't recommended, each to be taken back: see [Blacklist] and [io.github.youtopia.data.WatchedVideos]. */
@@ -113,7 +113,7 @@ private fun LazyItemScope.ChannelRow(name: String, onRemove: () -> Unit) = Entry
 
 @Composable
 private fun LazyItemScope.VideoRow(video: HiddenVideo, onRemove: () -> Unit) = Entry(onRemove, Modifier.animateItem()) {
-    Thumbnail(Video(video.id, video.title, thumbnailUrl = video.thumbnailUrl), Modifier.width(96.dp).aspectRatio(16f / 9), smoothShape(12.dp))
+    Thumbnail(Video(video.id, video.title, thumbnailUrl = video.thumbnailUrl), Modifier.width(96.dp).aspectRatio(16f / 9), panelShape(12.dp))
     Column(Modifier.weight(1f)) {
         Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
         video.channel?.let {
@@ -130,7 +130,7 @@ private fun LazyItemScope.VideoRow(video: HiddenVideo, onRemove: () -> Unit) = E
 
 @Composable
 private fun Entry(onRemove: () -> Unit, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    GlassSurface(modifier.width(), smoothShape(24.dp)) {
+    GlassSurface(modifier.width(), panelShape(24.dp)) {
         Row(
             Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

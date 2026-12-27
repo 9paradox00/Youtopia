@@ -48,7 +48,7 @@ import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.GlassTopBar
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
@@ -106,7 +106,7 @@ fun SignInScreen(
 
 @Composable
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    GlassSurface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = smoothShape(36.dp)) {
+    GlassSurface(Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = panelShape(36.dp)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

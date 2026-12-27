@@ -36,11 +36,11 @@ import io.github.youtopia.R
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.laterPosition
 import io.github.youtopia.ui.glass.GlassCardSurface
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.playlists.rememberVideoMenu
 
-private val CardShape = smoothShape(28.dp)
-private val ThumbnailShape = smoothShape(20.dp)
+private val CardShape = panelShape(28.dp)
+private val ThumbnailShape = panelShape(20.dp)
 
 /**
  * The video on glass: its picture inset in the glass, the title and the channel under it.
@@ -59,8 +59,8 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, 
         modifier = modifier.fillMaxWidth().padding(horizontal = if (isInRow) gap else 12.dp, vertical = gap),
         shape = when (size) {
             1 -> CardShape
-            2 -> smoothShape(22.dp)
-            else -> smoothShape(18.dp)
+            2 -> panelShape(22.dp)
+            else -> panelShape(18.dp)
         },
     ) {
         Column(Modifier.padding(if (size == 1) 8.dp else 5.dp)) {
@@ -69,8 +69,8 @@ fun VideoCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 Modifier.fillMaxWidth().aspectRatio(16f / 9),
                 when (size) {
                     1 -> ThumbnailShape
-                    2 -> smoothShape(17.dp)
-                    else -> smoothShape(13.dp)
+                    2 -> panelShape(17.dp)
+                    else -> panelShape(13.dp)
                 },
                 isSmall = size == 3,
             )
@@ -127,7 +127,7 @@ fun VideoRow(
         onLongClick = rememberVideoMenu(video),
         longClickLabel = stringResource(R.string.video_actions),
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).semantics { selected = isOpen },
-        shape = smoothShape(24.dp),
+        shape = panelShape(24.dp),
     ) {
         Row(
             Modifier
@@ -137,7 +137,7 @@ fun VideoRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Thumbnail(video, Modifier.width(136.dp).aspectRatio(16f / 9), smoothShape(16.dp))
+            Thumbnail(video, Modifier.width(136.dp).aspectRatio(16f / 9), panelShape(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 video.subtitle?.let {
@@ -162,10 +162,10 @@ fun ShortsCard(video: Video, onClick: () -> Unit, modifier: Modifier = Modifier)
         onLongClick = rememberVideoMenu(video),
         longClickLabel = stringResource(R.string.video_actions),
         modifier = modifier.width(148.dp),
-        shape = smoothShape(24.dp),
+        shape = panelShape(24.dp),
     ) {
         Column(Modifier.padding(6.dp)) {
-            Thumbnail(video, Modifier.fillMaxWidth().aspectRatio(9f / 16), shape = smoothShape(18.dp))
+            Thumbnail(video, Modifier.fillMaxWidth().aspectRatio(9f / 16), shape = panelShape(18.dp))
             Text(
                 text = video.title,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),

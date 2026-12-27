@@ -46,7 +46,7 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.Thumbnail
 import io.github.youtopia.ui.glass.GlassCardSurface
 import io.github.youtopia.ui.glass.GlassPill
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 
 /** The videos kept on the device, and those on their way there. Works without the internet. */
@@ -116,9 +116,9 @@ private fun KindTab(text: String, isSelected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun DownloadCard(download: VideoDownload, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier) {
-    GlassCardSurface(onClick, smoothShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
+    GlassCardSurface(onClick, panelShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(download.video, Modifier.width(136.dp).aspectRatio(16f / 9), smoothShape(16.dp))
+            Thumbnail(download.video, Modifier.width(136.dp).aspectRatio(16f / 9), panelShape(16.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     download.video.title,

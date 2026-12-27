@@ -75,7 +75,7 @@ import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.video.SheetHeading
 import kotlinx.coroutines.flow.Flow
@@ -210,14 +210,14 @@ private fun PlaylistRow(
     onRemove: () -> Unit,
     modifier: Modifier,
 ) {
-    GlassCardSurface(onClick, smoothShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
+    GlassCardSurface(onClick, panelShape(24.dp), modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)) {
         Row(
             Modifier.padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.width(136.dp).aspectRatio(16f / 9).clip(smoothShape(16.dp))
+                Modifier.width(136.dp).aspectRatio(16f / 9).clip(panelShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             ) {
                 AsyncImage(playlist.thumbnailUrl, contentDescription = null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)

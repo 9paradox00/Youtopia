@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.feltAsSwitch
 
 /** A setting to turn on or off, by a tap anywhere on the row. */
@@ -24,7 +24,7 @@ fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(smoothShape(24.dp))
+            .clip(panelShape(24.dp))
             .toggleable(checked, role = Role.Switch, onValueChange = onChange.feltAsSwitch())
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

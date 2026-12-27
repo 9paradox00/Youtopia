@@ -111,7 +111,7 @@ import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.TakenBottom
 import io.github.youtopia.ui.glass.drawnOnce
 import io.github.youtopia.ui.glass.sideInsets
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.navigation.close
 import io.github.youtopia.ui.navigation.open
 import io.github.youtopia.ui.playlists.VideoMenuState
@@ -705,7 +705,7 @@ private fun VideoLayout(
         }
         // From edge to edge it has no corners.
         val corner = if (playerWidth == width) 0.dp else PlayerCorner
-        val playerShape = if (corner == 0.dp) RectangleShape else smoothShape(corner)
+        val playerShape = if (corner == 0.dp) RectangleShape else panelShape(corner)
         place.full = Rect(playerPlace.toOffset(), playerSize.toSize())
 
         val under = playerPlace.y + playerSize.height + gap

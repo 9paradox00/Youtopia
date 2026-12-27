@@ -97,7 +97,7 @@ import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassStyles
 import io.github.youtopia.ui.glass.GlassSurface
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import java.util.Locale
@@ -344,7 +344,7 @@ private fun CornerButton(
 private fun NextVideo(video: Video, startsAtMs: Long?, sizes: ControlSizes, onClick: () -> Unit, modifier: Modifier) = GlassButtonSurface(
     onClick = onClick,
     modifier = modifier.widthIn(max = 420.dp),
-    shape = smoothShape(24.dp),
+    shape = panelShape(24.dp),
     style = GlassStyles.Clear,
     touch = Touch.Key,
 ) {
@@ -356,8 +356,8 @@ private fun NextVideo(video: Video, startsAtMs: Long?, sizes: ControlSizes, onCl
     ) {
         Box(Modifier.height(sizes.nextPicture).aspectRatio(16f / 9)) {
             // Its length would only get in the way of the seconds.
-            Thumbnail(if (startsAtMs == null) video else video.copy(badge = null), Modifier.matchParentSize(), smoothShape(16.dp))
-            if (startsAtMs != null) Countdown(startsAtMs, Modifier.matchParentSize().clip(smoothShape(16.dp)))
+            Thumbnail(if (startsAtMs == null) video else video.copy(badge = null), Modifier.matchParentSize(), panelShape(16.dp))
+            if (startsAtMs != null) Countdown(startsAtMs, Modifier.matchParentSize().clip(panelShape(16.dp)))
         }
         Column(Modifier.weight(1f, fill = false).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val style = TextStyle(color = Color.White, shadow = OverPicture.shadow)

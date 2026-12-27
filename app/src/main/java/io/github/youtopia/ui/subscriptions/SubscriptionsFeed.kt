@@ -62,7 +62,7 @@ import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.RefreshStringBox
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.glassContent
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.history.KeepHistoryFresh
 import io.github.youtopia.ui.history.KeepLikedFresh
 import io.github.youtopia.ui.history.Past
@@ -229,7 +229,7 @@ private fun ChannelItem(
     Column(
         modifier
             .width(76.dp)
-            .clip(smoothShape(20.dp))
+            .clip(panelShape(20.dp))
             .selectable(isSelected, enabled = channel != null, role = Role.Tab, onClick = onClick.felt(Touch.Choice))
             .semantics { if (channel?.hasNew == true) stateDescription = newText }
             .graphicsLayer { this.alpha = alpha }

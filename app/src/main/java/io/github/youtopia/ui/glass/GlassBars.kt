@@ -236,7 +236,7 @@ fun GlassNavigationBar(
         val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         BottomItemSize.copy(width = minOf(BottomItemSize.width, (window - ItemPadding * 2 - BarPadding * 2) / items.size))
     }
-    val itemShape = if (isAtSide) smoothShape(24.dp) else CircleShape
+    val itemShape = if (isAtSide) panelShape(24.dp) else CircleShape
     val indicator by animateFloatAsState(
         targetValue = selected.toFloat(),
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -248,7 +248,7 @@ fun GlassNavigationBar(
             .windowInsetsPadding(sideInsets)
             .navigationBarsPadding()
             .padding(if (isAtSide) PaddingValues(start = BarPadding) else PaddingValues(bottom = BarPadding * 2)),
-        shape = if (isAtSide) smoothShape(30.dp) else CircleShape,
+        shape = if (isAtSide) panelShape(30.dp) else CircleShape,
         style = denseGlass(),
     ) {
         Box(

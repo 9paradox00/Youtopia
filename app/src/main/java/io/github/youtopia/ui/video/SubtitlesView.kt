@@ -50,7 +50,7 @@ import io.github.youtopia.R
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.playback.phoneLanguages
 import io.github.youtopia.ui.glass.GlassSheet
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import java.util.Locale
@@ -149,7 +149,7 @@ fun SheetHeading(text: String) =
 fun LanguageRow(name: String, isSelected: Boolean, note: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .clip(smoothShape(16.dp))
+            .clip(panelShape(16.dp))
             .selectable(isSelected, role = Role.RadioButton, onClick = onClick.felt(Touch.Choice))
             .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp),

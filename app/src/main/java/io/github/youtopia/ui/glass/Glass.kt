@@ -55,9 +55,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
+import dev.chrisbanes.haze.LocalHazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassStyleScope
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -78,15 +80,20 @@ private const val CONTENT_LAYER = 1f
 
 object GlassStyles {
     /** Diffuses what's behind it: for text and controls over anything. */
-    val Regular: GlassStyle = GlassStyle.regular
+    val Regular: GlassStyle = GlassStyle.regular.then { noDetail() }
 
     /** Keeps what's behind it visible, but dark enough for white icons on any picture: for controls over a video. */
     val Clear: GlassStyle = GlassStyle.clear.then {
         tint(Color.Black.copy(alpha = 0.4f))
-        // The second, sharper refraction can't be told by eye here, but would be nearly a third of the drawing.
-        optics { copy(refractionDetailIntensity = 0f) }
+        noDetail()
     }
 }
+
+/**
+ * The second, sharper refraction can't be told by eye here, but would be nearly a third of the drawing. With it Haze also blurs
+ * all of what's behind and not a smaller copy.
+ */
+private fun GlassStyleScope.noDetail() = optics { copy(refractionDetailIntensity = 0f) }
 
 /** Diffuses more, tinted with the screen's colour: for small text floating over pictures. */
 @Composable
@@ -95,8 +102,12 @@ fun denseGlass(): GlassStyle {
     return remember(tint) { GlassStyles.Regular.then { tint(tint) } }
 }
 
-/** Corners that ease into the edges, as the glass has them. */
-fun smoothShape(radius: Dp): Shape = ContinuousRoundedCornerShape(radius)
+/**
+ * The corners of panels, of glass and not. They're plain arcs: Android draws these by itself, while those that ease into the
+ * edges, [dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape], it renders on the CPU for every card in every frame. That
+ * was over a quarter of the energy of scrolling, and the two can hardly be told apart.
+ */
+fun panelShape(radius: Dp): Shape = RoundedCornerShape(radius)
 
 /** Whether Android can draw glass. Older versions always have plain panels, see [GlassSettings]. */
 val canHaveGlass: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -113,7 +124,12 @@ fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) 
     val isPowerSaving = rememberIsPowerSaveMode()
     val context = LocalContext.current
     val isWeak = remember(context) { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
-    CompositionLocalProvider(LocalPlainPanels provides (!canHaveGlass || reduceTransparency || isPowerSaving || isWeak), content = content)
+    CompositionLocalProvider(
+        LocalPlainPanels provides (!canHaveGlass || reduceTransparency || isPowerSaving || isWeak),
+        // Blurs a smaller copy of what's behind. Side by side it looks the same, but takes a quarter less of the GPU.
+        LocalHazePerformanceMode provides HazePerformanceMode.Performance,
+        content = content,
+    )
 }
 
 /**
@@ -177,8 +193,7 @@ fun AmbientBackground(modifier: Modifier = Modifier) {
 }
 
 /**
- * Glass under this element's content. Only corner shapes can be glass: [smoothShape], [RoundedCornerShape] and
- * [CircleShape].
+ * Glass under this element's content. Only corner shapes can be glass: [panelShape] and [CircleShape].
  *
  * @param interactionSource of what can be pressed: only then the glass gives way and lights up. Without a source Haze
  * would take any touch for a press, and a whole panel would flash under a finger scrolling its content.
@@ -198,11 +213,7 @@ fun Modifier.glass(
                 scale(0.95f)
                 lightingIntensity(1f)
             }
-            when (shape) {
-                is ContinuousRoundedCornerShape -> shape(shape)
-                is RoundedCornerShape -> shape(shape)
-                else -> error("Glass needs a corner shape, not $shape")
-            }
+            shape(shape as? RoundedCornerShape ?: error("Glass needs a corner shape, not $shape"))
         }
     }
     return hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
@@ -223,7 +234,7 @@ private fun Modifier.plainPanel(shape: Shape, overPicture: Boolean): Modifier {
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = smoothShape(28.dp),
+    shape: Shape = panelShape(28.dp),
     style: GlassStyle = GlassStyles.Regular,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,

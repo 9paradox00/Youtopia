@@ -19,7 +19,7 @@ import io.github.youtopia.ui.touch.felt
 fun GlassSnackbar(data: SnackbarData) {
     GlassSurface(
         Modifier.takesBottom().padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
-        shape = smoothShape(24.dp),
+        shape = panelShape(24.dp),
         style = denseGlass(),
     ) {
         Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

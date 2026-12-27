@@ -26,7 +26,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
-import io.github.youtopia.ui.glass.smoothShape
+import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
@@ -45,7 +45,7 @@ fun ColumnScope.NewPlaylist(onCreate: (String) -> Unit, onCancel: () -> Unit) {
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         onKeyboardAction = { create() },
         lineLimits = TextFieldLineLimits.SingleLine,
-        shape = smoothShape(20.dp),
+        shape = panelShape(20.dp),
     )
     Row(Modifier.align(Alignment.End).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onCancel.felt()) { Text(stringResource(R.string.cancel)) }
