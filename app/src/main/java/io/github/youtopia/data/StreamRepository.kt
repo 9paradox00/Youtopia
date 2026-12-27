@@ -49,7 +49,8 @@ class StreamRepository(private val service: ServiceManager) {
     }
 
     private suspend fun find(videoId: String, toKeep: Boolean): VideoStreams {
-        var progressive: VideoStreams? = null
+        var secondBest: VideoStreams? = null
+        val seen = HashSet<MediaItemFormatInfo.ClientInfo>()
         repeat(CLIENTS) {
             val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitCore()
             // By now the core has gone through all the clients itself.
@@ -60,16 +61,19 @@ class StreamRepository(private val service: ServiceManager) {
             if (toKeep && info.isLive) throw AppException(AppError.VideoUnavailable(null))
 
             val source = withContext(Dispatchers.IO) { info.toSource() }
-            Log.d(TAG, "Client ${info.clientInfo?.clientName}: ${source?.javaClass?.simpleName ?: "nothing to play"}")
+            val lacksProof = source is StreamSource.DashManifest && info.lacksProof()
+            Log.d(TAG, "Client ${info.clientInfo}: ${source?.javaClass?.simpleName ?: "nothing to play"}${if (lacksProof) " without a proof" else ""}")
             if (source != null && (!toKeep || source is StreamSource.DashManifest || source is StreamSource.Progressive)) {
                 val streams = VideoStreams(source, info.isLive, volumeFor(info.volumeLevel))
-                // A single file is 360p at most, another client may do better.
-                if (source !is StreamSource.Progressive) return streams
-                if (progressive == null) progressive = streams
+                // A single file is 360p at most, and without a proof there's only a minute. Another client may do better.
+                if (source !is StreamSource.Progressive && !lacksProof) return streams
+                if (secondBest == null || secondBest.source is StreamSource.Progressive && lacksProof) secondBest = streams
             }
+            // They've all been asked, there are just those that give anything.
+            if (info.clientInfo?.let(seen::add) == false) return secondBest ?: throw AppException(AppError.VideoUnavailable(null))
             switchClient(renewOnly = false)
         }
-        return progressive ?: throw AppException(AppError.VideoUnavailable(null))
+        return secondBest ?: throw AppException(AppError.VideoUnavailable(null))
     }
 
     /**
@@ -80,6 +84,9 @@ class StreamRepository(private val service: ServiceManager) {
     suspend fun switchClient(renewOnly: Boolean) = withContext(Dispatchers.IO) {
         if (renewOnly) service.switchNextClient() else service.switchNextClientNow()
     }
+
+    private fun MediaItemFormatInfo.lacksProof(): Boolean =
+        CoreClients.needsProof(clientInfo) && adaptiveFormats.orEmpty().none { format -> format.url?.let(PROOF::containsMatchIn) == true }
 
     private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
         // For these the core makes a manifest that changes, which only Media3 itself can reload.
@@ -99,6 +106,7 @@ class StreamRepository(private val service: ServiceManager) {
         const val TAG = "Streams"
         /** That's how many the core has. */
         const val CLIENTS = 11
+        val PROOF = Regex("[?&]pot=")
     }
 }
 
