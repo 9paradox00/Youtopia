@@ -243,6 +243,8 @@ class TvControl internal constructor(
         leaving?.cancel()
         leaving = scope.launch {
             state.first { !it.isSending }
+            // A pause right before the end still has to arrive.
+            withTimeoutOrNull(TOLD_MS.milliseconds) { telling?.join() }
             job.cancelAndJoin()
         }
     }
@@ -387,9 +389,12 @@ class TvControl internal constructor(
         return playing.video to position
     }
 
+    /** The last one. They go in order. */
+    private var telling: Job? = null
+
     private fun tell(command: suspend (TvLink) -> Unit) {
         val link = link ?: return
-        job.child { quietly { command(link) } }
+        telling = job.child { quietly { command(link) } }
     }
 
     /** If it's been lost, the state tells it soon. */
@@ -412,6 +417,7 @@ class TvControl internal constructor(
         const val TAG = "Tv"
         const val AGAIN_MS = 2_000L
         const val VOLUME_TOLD_MS = 1_500L
+        const val TOLD_MS = 3_000L
 
         /** One that's asleep has to wake up first. */
         const val TAKEN_MS = 25_000L

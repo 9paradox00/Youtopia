@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -38,13 +39,17 @@ class TvRepositoryTest {
     private val video = Video("aaaaaaaaaaa", title = "A video")
     private val told = mutableListOf<String>()
     private var kept: String? = null
+    private var slowMs = 0L
 
     private inner class FakeLink(override val isTvThere: Boolean = true) : TvLink {
         val channel = Channel<TvEvent>(Channel.UNLIMITED)
         override val events = channel.receiveAsFlow().takeWhile { it != TvEvent.Gone }
         override suspend fun play(videoId: String, positionMs: Long) { told += "play $videoId $positionMs" }
         override suspend fun play() { told += "play" }
-        override suspend fun pause() { told += "pause" }
+        override suspend fun pause() {
+            delay(slowMs)
+            told += "pause"
+        }
         override suspend fun seekTo(positionMs: Long) { told += "seek $positionMs" }
         override suspend fun next() { told += "next" }
         override suspend fun previous() { told += "previous" }
@@ -187,6 +192,18 @@ class TvRepositoryTest {
         assertEquals("bbbbbbbbbbb", back.id)
         assertEquals(13_000L, positionMs)
         assertEquals("pause", told.last())
+    }
+
+    @Test
+    fun `the last thing told arrives, even if the remote control is left at once`() = test { tvs ->
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        slowMs = 500
+        control.takeBack()
+        tvs.close()
+        advanceTimeBy(1_000)
+        assertEquals(listOf("pause", "close"), told.takeLast(2))
+        assertNull(tvs.control.value)
     }
 
     @Test

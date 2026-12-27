@@ -76,13 +76,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /** While the remote control is open they're for the TV. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val isUp = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
-        if (!isUp && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
-        val control = appContainer.tvs.control.value?.takeIf { it.isWanted } ?: return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_DOWN) control.stepVolume(isUp)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val control = controlFor(keyCode) ?: return super.onKeyDown(keyCode, event)
+        control.stepVolume(isUp = keyCode == KeyEvent.KEYCODE_VOLUME_UP)
         return true
     }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = controlFor(keyCode) != null || super.onKeyUp(keyCode, event)
+
+    private fun controlFor(keyCode: Int) =
+        appContainer.tvs.control.value?.takeIf { it.isWanted && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

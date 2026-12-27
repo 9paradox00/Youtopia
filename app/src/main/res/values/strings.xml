@@ -351,7 +351,6 @@
 
     <string name="remote">Remote</string>
     <string name="send_to_tv">Play on a TV</string>
-    <string name="tvs">TVs</string>
     <string name="tv_choose">Which TV?</string>
     <string name="tv_looking">Looking for TVs…</string>
     <string name="tv_none">No TV found yet</string>
@@ -359,12 +358,11 @@
     <string name="tv_not_allowed">Android doesn’t let Youtopia see devices at home. Allow it in the settings of the phone, or link the TV by its code.</string>
     <string name="tv_open_settings">Open settings</string>
     <string name="tv_by_code">Link by a code</string>
-    <string name="tv_by_code_hint">The code is on the TV: Settings → Link with TV code in YouTube, Remote control in SmartTube</string>
+    <string name="tv_by_code_hint">The code is on the TV: in the settings of YouTube, or in “Remote control” of SmartTube</string>
     <string name="tv_code">Code from the TV</string>
     <string name="tv_link">Link</string>
     <string name="tv_code_wrong">There’s no TV with this code. It may have changed: look at the TV again.</string>
     <string name="tv_no_answer">The TV doesn’t answer. Try again.</string>
-    <string name="tv_forget">Forget this TV</string>
     <string name="tv_youtube_ads">YouTube, with its ads</string>
     <string name="tv_sending">Sending to the TV…</string>
     <string name="tv_not_sent">The TV hasn’t taken the video. Is it on?</string>
@@ -384,7 +382,6 @@
     <string name="tv_down">Down</string>
     <string name="tv_left">Left</string>
     <string name="tv_right">Right</string>
-    <string name="tv_ok">OK</string>
     <string name="tv_home">Home on the TV</string>
     <string name="tv_power">Turn the TV on or off</string>
     <string name="tv_keyboard">Type on the TV</string>
@@ -403,7 +400,7 @@
     <string name="tv_take_back">Go on here</string>
     <string name="tv_apps">Apps on the TV</string>
     <string name="tv_apps_hint">Those you open on the TV appear here</string>
-    <string name="tv_sleep">Turn the TV off</string>
+    <string name="tv_sleep">TV sleep timer</string>
     <string name="tv_sleep_hint">The phone has to be at home then</string>
     <string name="tv_full">Full remote</string>
     <string name="tv_full_hint">Also turns the TV on and off, moves around in any app and types. Link it once by the code the TV shows.</string>

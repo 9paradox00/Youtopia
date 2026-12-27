@@ -7,6 +7,9 @@ This application is built on the following work by yuliskov, used under the MIT 
   SharedModules     https://github.com/yuliskov/SharedModules     (git submodule, unmodified)
   SmartTube         https://github.com/yuliskov/SmartTube         (reference for how the core is used)
 
+How to be the remote control of an Android TV was learned from androidtvremote2,
+https://github.com/tronikos/androidtvremote2, Copyright tronikos and contributors, Apache License 2.0 (text 2).
+
 The glass of the interface is drawn by Haze, https://github.com/chrisbanes/haze,
 Copyright Christopher Banes and the Haze project contributors, Apache License 2.0 (text 2).
 
