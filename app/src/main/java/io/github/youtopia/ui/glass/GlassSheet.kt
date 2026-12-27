@@ -129,13 +129,13 @@ fun SheetHandle(modifier: Modifier = Modifier) = Box(
         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
 )
 
-/** Glass in a sheet's rows: a little lighter, so that groups stand out from the sheet. */
+/** Glass in a sheet's rows: a little lighter, so that groups stand out from the sheet. On a white one they are darker. */
 @Composable
 fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.35f), panelShape(24.dp)),
+            .background(groupColor, panelShape(24.dp)),
         content = content,
     )
 }

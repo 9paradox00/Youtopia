@@ -111,7 +111,9 @@ import io.github.youtopia.ui.glass.GlassCover
 import io.github.youtopia.ui.glass.GlassScreen
 import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.TakenBottom
+import io.github.youtopia.ui.glass.backdropColor
 import io.github.youtopia.ui.glass.drawnOnce
+import io.github.youtopia.ui.glass.isDark
 import io.github.youtopia.ui.glass.sideInsets
 import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.navigation.close
@@ -616,7 +618,9 @@ private fun FitMiniWindow(window: MiniWindow, takenBottom: TakenBottom) {
 /** The video's own colours glow behind the screen, blurred beyond recognition and dimmed for the text over them. */
 @Composable
 private fun VideoGlow(video: Video) {
-    val surface = MaterialTheme.colorScheme.surface
+    val surface = backdropColor
+    // Dimmed, a dark picture would make a light screen a dirty grey.
+    val strength = if (isDark) 1f else 0.4f
     val context = LocalContext.current
     // Android 11 and older can't blur: there it's made so small that nothing but the colours is left, with no soft lower edge.
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -628,7 +632,7 @@ private fun VideoGlow(video: Video) {
             model = picture,
             contentDescription = null,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(72.dp, BlurredEdgeTreatment.Unbounded)
-                .graphicsLayer { alpha = 0.75f },
+                .graphicsLayer { alpha = 0.75f * strength },
             contentScale = ContentScale.Crop,
         )
         Box(

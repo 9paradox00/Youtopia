@@ -38,6 +38,7 @@ import io.github.youtopia.playback.UpNext
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.ui.common.SwitchRow
 import io.github.youtopia.ui.glass.GlassGroup
+import io.github.youtopia.ui.glass.isDark
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
@@ -218,12 +219,14 @@ fun <T> Choice(
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,
                     labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = if (isDark) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = if (isDark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimary,
                 ),
                 // The usual colour is lost on glass over something bright.
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = it == selected,
-                    borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                    borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.3f else 0.5f),
                 ),
             )
         }

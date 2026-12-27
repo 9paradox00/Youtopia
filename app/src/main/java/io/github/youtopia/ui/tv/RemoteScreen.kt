@@ -53,7 +53,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -95,6 +94,7 @@ import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.GlassSurface
+import io.github.youtopia.ui.glass.isDark
 import io.github.youtopia.ui.glass.keyGlass
 import io.github.youtopia.ui.glass.outlinedGlass
 import io.github.youtopia.ui.glass.panelShape
@@ -183,7 +183,7 @@ fun RemoteBar(onSheet: (RemoteSheet) -> Unit, modifier: Modifier = Modifier) {
         if (state != null) GlassIconButton(
             ImageVector.vectorResource(R.drawable.ic_power), stringResource(R.string.tv_power),
             { if (state.full != null) control?.press(TvKey.Power) else onSheet(RemoteSheet.Full) },
-            Modifier.padding(end = 4.dp), style = keyGlass(), tint = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) PowerOnDark else PowerOnLight, touch = Touch.Key,
+            Modifier.padding(end = 4.dp), style = keyGlass(), tint = if (isDark) PowerOnDark else PowerOnLight, touch = Touch.Key,
         )
     }
 }
