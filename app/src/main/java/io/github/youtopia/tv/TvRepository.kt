@@ -78,6 +78,7 @@ class TvRepository(
     val state: StateFlow<State> = _state.asStateFlow()
 
     /** All of them, the last used first. */
+    private val beforeMute = mutableMapOf<String, Float>()
     private var known: List<KnownTv> = kept?.let {
         try {
             Json.decodeFromString<List<KnownTv>>(it)
@@ -172,7 +173,7 @@ class TvRepository(
     fun open(tv: KnownTv): TvControl {
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
-        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, onChange = { change -> change(tv.id, change) }).also { control ->
+        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, onChange = { change -> change(tv.id, change) }).also { control ->
             _control.value = control
             control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
         }

@@ -207,6 +207,21 @@ class TvRepositoryTest {
     }
 
     @Test
+    fun `is as loud as before once unmuted, even if the remote control was left meanwhile`() = test { tvs ->
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(TvEvent.Volume(80, isMuted = false))
+        control.toggleMute()
+        assertEquals("volume 0", told.last())
+        tvs.close()
+        advanceTimeBy(1_000)
+        ways.link = FakeLink()
+        val again = tvs.open(tvs.found())
+        ways.link!!.channel.send(TvEvent.Volume(0, isMuted = false))
+        again.toggleMute()
+        assertEquals("volume 80", told.last())
+    }
+
+    @Test
     fun `an ad is skipped once it can be, and doesn't move the video`() = test { tvs ->
         val control = tvs.open(tvs.found())
         val events = ways.link!!.channel

@@ -42,6 +42,8 @@ class TvControl internal constructor(
     private val near: () -> NearTv?,
     private val about: suspend (videoId: String) -> Video?,
     private val now: () -> Long,
+    /** By the ids of the TVs: how loud they were before they were muted. Outlives the remote control. */
+    private val beforeMute: MutableMap<String, Float>,
     private val onChange: ((KnownTv) -> KnownTv) -> Unit,
 ) {
     enum class Connection { Coming, There, Absent }
@@ -99,7 +101,6 @@ class TvControl internal constructor(
     private var fullLink: FullLink? = null
     private var toSend: Pair<Video, Long>? = null
     private var isToOpen = false
-    private var beforeMute = 0.2f
     private var connecting: Job? = null
     private var sending: Job? = null
     private var leaving: Job? = null
@@ -357,8 +358,9 @@ class TvControl internal constructor(
     fun toggleMute() {
         if (fullLink != null) return press(TvKey.Mute)
         val volume = _state.value.volume ?: return
-        if (volume > 0) beforeMute = volume
-        setVolume(if (volume > 0) 0f else beforeMute)
+        val id = _state.value.tv.id
+        if (volume > 0) beforeMute[id] = volume
+        setVolume(if (volume > 0) 0f else beforeMute[id] ?: SOME_VOLUME)
     }
 
     /** @return whether the TV has listened, see [FullLink.speak] */
@@ -414,6 +416,7 @@ class TvControl internal constructor(
     private fun Job.child(block: suspend CoroutineScope.() -> Unit): Job = CoroutineScope(scope.coroutineContext + this).launch(block = block)
 
     private companion object {
+        const val SOME_VOLUME = 0.2f
         const val TAG = "Tv"
         const val AGAIN_MS = 2_000L
         const val VOLUME_TOLD_MS = 1_500L
