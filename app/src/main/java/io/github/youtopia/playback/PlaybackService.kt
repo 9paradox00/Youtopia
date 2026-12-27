@@ -90,7 +90,7 @@ class PlaybackService : MediaSessionService() {
             .setTrackSelectorFactory { context -> DefaultTrackSelector(context, SpeedTrackSelection.Factory()).also(selectors::add) }
             .setMediaSourceFactorySupplier(
                 OwnSources(
-                    YouTubeMediaSourceFactory(app.quickStreams, app.downloads, scope, app.http, app.shortsHttp) { item, video ->
+                    YouTubeMediaSourceFactory(app.quickStreams, app.downloads, scope, app.http, app.keptHttp) { item, video ->
                         volumes[item.mediaId] = video.volume
                         playback.onResolved(item, video)
                     },

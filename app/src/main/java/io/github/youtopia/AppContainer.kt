@@ -183,10 +183,11 @@ class AppContainer(val context: Context) {
     /** Reads the streams. */
     val http: DataSource.Factory by lazy(::createHttp)
     /**
-     * The same for Shorts. They go round, and one goes back to them: without this the player would load them each time
-     * from the start. What was seen the longest ago makes room for the new.
+     * Reads them through another one, in the end [http], and keeps what has been loaded for when one goes back to it or opens
+     * it again. Shorts even go round. What was seen the longest ago makes room for the new, and Android may take the room back
+     * at any time.
      */
-    val shortsHttp: (videoId: String) -> DataSource.Factory by lazy(::createShortsHttp)
+    val keptHttp: (Video, DataSource.Factory) -> DataSource.Factory by lazy(::createKeptHttp)
     val downloads by lazy {
         DownloadRepository(context, database, streams, http, { youTube.skipSegments(it) }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
     }
@@ -227,12 +228,15 @@ class AppContainer(val context: Context) {
     private fun createDatabase(): DatabaseProvider = StandaloneDatabaseProvider(context)
 
     @OptIn(UnstableApi::class)
-    private fun createShortsHttp(): (String) -> DataSource.Factory {
-        val cache = SimpleCache(context.cacheDir.resolve("shorts"), LeastRecentlyUsedCacheEvictor(SHORTS_CACHE_BYTES), database)
-        return { videoId ->
-            CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(http).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    private fun createKeptHttp(): (Video, DataSource.Factory) -> DataSource.Factory {
+        fun cache(name: String, bytes: Long) = SimpleCache(context.cacheDir.resolve(name), LeastRecentlyUsedCacheEvictor(bytes), database)
+        // A long video would push all the Shorts out.
+        val shorts = cache("shorts", SHORTS_CACHE_BYTES)
+        val videos = cache("videos", minOf(VIDEOS_CACHE_BYTES, context.cacheDir.usableSpace / FREE_SHARE))
+        return { video, upstream ->
+            CacheDataSource.Factory().setCache(if (video.isShorts) shorts else videos).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                 // The address is another one each time it's looked up, but what's there is the same.
-                .setCacheKeyFactory { spec -> CACHE_KEY.joinToString(" ", "$videoId ") { spec.uri.getQueryParameter(it).orEmpty() } }
+                .setCacheKeyFactory { spec -> CACHE_KEY.joinToString(" ", "${video.id} ") { spec.uri.getQueryParameter(it).orEmpty() } }
         }
     }
 
@@ -246,6 +250,12 @@ class AppContainer(val context: Context) {
 
     private companion object {
         const val SHORTS_CACHE_BYTES = 100L * 1024 * 1024
+
+        /** Some 20 minutes in Full HD. */
+        const val VIDEOS_CACHE_BYTES = 400L * 1024 * 1024
+
+        /** Where there's little room left, only this part of it. */
+        const val FREE_SHARE = 20
 
         /** The format, when it was made, and which of the sounds it is. */
         val CACHE_KEY = listOf("itag", "lmt", "xtags")
