@@ -1,8 +1,11 @@
 package io.github.youtopia
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -15,9 +18,9 @@ import androidx.media3.datasource.cache.SimpleCache
 import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
+import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.CommentCounts
 import io.github.youtopia.data.CoreClients
-import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
@@ -28,13 +31,13 @@ import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.ProoflessClients
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.QuickStreams
+import io.github.youtopia.data.Recommendations
 import io.github.youtopia.data.RememberedDns
+import io.github.youtopia.data.ShownVideos
 import io.github.youtopia.data.StreamCheck
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.StreamServer
 import io.github.youtopia.data.SurroundSound
-import io.github.youtopia.data.Recommendations
-import io.github.youtopia.data.ShownVideos
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.WatchHistory
 import io.github.youtopia.data.WatchedVideos
@@ -43,15 +46,25 @@ import io.github.youtopia.data.hasHttpEngine
 import io.github.youtopia.data.isDataSaved
 import io.github.youtopia.data.isOnline
 import io.github.youtopia.data.networkChanges
+import io.github.youtopia.data.safeDescription
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.FileExports
 import io.github.youtopia.settings.SettingsRepository
+import io.github.youtopia.tv.FullRemote
+import io.github.youtopia.tv.HomeNetwork
+import io.github.youtopia.tv.RealTvWays
+import io.github.youtopia.tv.RemoteIdentity
+import io.github.youtopia.tv.TvFinder
+import io.github.youtopia.tv.TvRemote
+import io.github.youtopia.tv.TvRepository
 import io.github.youtopia.ui.common.Notices
 import io.github.youtopia.updates.ReleaseSource
 import io.github.youtopia.updates.UpdateInstaller
 import io.github.youtopia.updates.UpdateRepository
 import io.github.youtopia.updates.UpdateService
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -224,6 +237,36 @@ class AppContainer(val context: Context) {
             isTold = settings.player.map { it.keepHistory },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             tell = youTube::tellWatched,
+        )
+    }
+
+    val homeNetwork by lazy { HomeNetwork(context) }
+    val tvs by lazy {
+        val kept = context.getSharedPreferences("tv", Context.MODE_PRIVATE)
+        val id = kept.getString("id", null) ?: UUID.randomUUID().toString().also { kept.edit { putString("id", it) } }
+        val identity by lazy { RemoteIdentity.of(context.filesDir) }
+        TvRepository(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            ways = RealTvWays(
+                TvFinder(homeNetwork::newSocket, homeNetwork::bind),
+                TvRemote(httpStack::open, Build.MODEL, id),
+                FullRemote({ identity }, Build.MODEL, homeNetwork::newSocket),
+            ),
+            mayLook = { homeNetwork.isThere && homeNetwork.isAllowed },
+            mayAsk = { homeNetwork.isThere },
+            kept = kept.getString("tvs", null),
+            keep = { kept.edit { putString("tvs", it) } },
+            about = {
+                try {
+                    youTube.details(it).video
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("Tv", "Nothing about it: ${e.safeDescription}")
+                    null
+                }
+            },
+            now = SystemClock::elapsedRealtime,
         )
     }
 

@@ -1,0 +1,194 @@
+package io.github.youtopia.tv
+
+import android.util.Log
+import io.github.youtopia.data.Video
+import io.github.youtopia.data.safeDescription
+import java.io.IOException
+import java.net.InetAddress
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * A TV this phone knows.
+ *
+ * @property lounge where YouTube has it, see [Tv.id]. Null until it's been connected to.
+ * @property address the last one in the home network, null if it was only linked by its code
+ * @property android see [NearTv.android]
+ * @property fingerprint for the [FullRemote], null if that isn't linked
+ * @property apps those that have been seen open there, the last one first
+ */
+@Serializable
+data class KnownTv(
+    val id: String,
+    val name: String,
+    val isSmartTube: Boolean,
+    val lounge: String? = null,
+    val address: String? = null,
+    val android: Int? = null,
+    val fingerprint: String? = null,
+    val apps: List<String> = emptyList(),
+) {
+    /** YouTube on a TV takes the arrows, SmartTube only where Android still lets it. */
+    val takesArrows: Boolean get() = !isSmartTube || android != null && android < NO_ARROWS_SINCE
+
+    /** Nothing is looked up: it's kept in numbers. */
+    internal val inetAddress: InetAddress? get() = address?.let(InetAddress::getByName)
+}
+
+private const val NO_ARROWS_SINCE = 13
+
+/**
+ * The TVs there are, and the one that's being controlled.
+ *
+ * To be used on the main thread, [scope] included, which outlives any screen.
+ *
+ * @param mayLook whether Android lets the app into the home network, and there's one
+ * @param mayAsk whether to ask YouTube of those that were linked by a code: away from home they aren't wanted
+ * @param kept what [keep] has been given the last time
+ * @param about what's known of a video by its id
+ */
+class TvRepository(
+    private val scope: CoroutineScope,
+    private val ways: TvWays,
+    private val mayLook: () -> Boolean,
+    private val mayAsk: () -> Boolean,
+    kept: String?,
+    private val keep: (String) -> Unit,
+    private val about: suspend (videoId: String) -> Video?,
+    private val now: () -> Long,
+) {
+    /**
+     * @property inReach those that can be used now, the last used first
+     * @property isLooking whether there may be more in a moment
+     */
+    data class State(val inReach: List<KnownTv> = emptyList(), val isLooking: Boolean = false)
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    /** All of them, the last used first. */
+    private var known: List<KnownTv> = kept?.let {
+        try {
+            Json.decodeFromString<List<KnownTv>>(it)
+        } catch (_: SerializationException) {
+            null
+        }
+    }.orEmpty()
+    private var near = emptyMap<String, NearTv>()
+    private var looking: Job? = null
+
+    private val _control = MutableStateFlow<TvControl?>(null)
+
+    /** Null unless the remote control is open, or a video is on its way. */
+    val control: StateFlow<TvControl?> = _control.asStateFlow()
+
+    /** Looks for them anew. Those that are there stay until it's known that they're gone. */
+    fun look(): Job = looking?.takeIf { it.isActive } ?: scope.launch {
+        _state.update { it.copy(isLooking = true) }
+        try {
+            val found = findNear()
+            near = found.associateBy { it.id }
+            found.forEach { tv ->
+                val old = known.find { it.id == tv.id }
+                val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android)
+                // One that's just been seen isn't used yet.
+                if (old == null) known += new else change(tv.id) { new }
+            }
+            keepThem()
+            val reached = coroutineScope { known.map { async { it.id.takeIf { _ -> it.id in near || isThere(it) } } }.awaitAll().filterNotNull().toSet() }
+            _state.update { it.copy(inReach = known.filter { tv -> tv.id in reached }) }
+        } finally {
+            _state.update { it.copy(isLooking = false) }
+        }
+    }.also { looking = it }
+
+    private suspend fun findNear(): List<NearTv> = if (!mayLook()) emptyList() else try {
+        ways.near()
+    } catch (e: IOException) {
+        Log.w(TAG, "Couldn't look: ${e.safeDescription}")
+        emptyList()
+    }
+
+    /** One that doesn't answer may be asleep, or in another network. */
+    private suspend fun isThere(tv: KnownTv): Boolean = try {
+        val address = tv.inetAddress
+        if (address != null) tv.fingerprint != null && mayLook() && ways.takesFull(address)
+        else mayAsk() && tv.lounge != null && ways.isOn(Tv(tv.lounge, tv.name))
+    } catch (e: IOException) {
+        Log.w(TAG, "Couldn't ask: ${e.safeDescription}")
+        false
+    }
+
+    /** @return null if the [code] isn't of any TV. Fails with an [IOException] if YouTube can't be reached. */
+    suspend fun link(code: String): KnownTv? {
+        val linked = ways.link(code) ?: return null
+        // It may be one that has been found nearby.
+        val old = known.find { it.lounge == linked.id }
+        val tv = old ?: KnownTv(linked.id, linked.name.replace(TvFinder.OWN_NAME, ""), isSmartTube = "SmartTube" in linked.name, lounge = linked.id)
+        if (old == null) known += tv
+        _state.update { it.copy(inReach = (it.inReach + tv).distinctBy(KnownTv::id)) }
+        use(tv.id)
+        return tv
+    }
+
+    fun forget(tv: KnownTv) {
+        if (_control.value?.tv?.id == tv.id) close()
+        known = known.filter { it.id != tv.id }
+        keepThem()
+        _state.update { state -> state.copy(inReach = state.inReach.filter { it.id != tv.id }) }
+    }
+
+    /** Opens the remote control of a [tv]. */
+    fun open(tv: KnownTv): TvControl {
+        _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
+        use(tv.id)
+        return TvControl(known.first { it.id == tv.id }, scope, ways, near[tv.id], about, now, onChange = { change -> change(tv.id, change) }).also { control ->
+            _control.value = control
+            control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
+        }
+    }
+
+    /** Has the [tv] play a [video] from where it was left here. It's then on its own, unless the remote control is open. */
+    fun send(tv: KnownTv, video: Video, positionMs: Long): TvControl = open(tv).apply { send(video, positionMs) }
+
+    /** The TV goes on playing. */
+    fun close() {
+        _control.value?.leave()
+    }
+
+    /** Puts it first. */
+    private fun use(id: String) {
+        fun List<KnownTv>.withFirst() = sortedByDescending { it.id == id }
+        known = known.withFirst()
+        keepThem()
+        _state.update { it.copy(inReach = it.inReach.withFirst()) }
+    }
+
+    private fun change(id: String, change: (KnownTv) -> KnownTv) {
+        fun List<KnownTv>.changed() = map { if (it.id == id) change(it) else it }
+        val changed = known.changed()
+        if (changed == known) return
+        known = changed
+        keepThem()
+        _state.update { it.copy(inReach = it.inReach.changed()) }
+    }
+
+    /** Those of someone else's network that have never been used aren't worth it. */
+    private fun keepThem() = keep(Json.encodeToString(known.filter { it.lounge != null || it.fingerprint != null }.take(MAX_KEPT)))
+
+    private companion object {
+        const val TAG = "Tv"
+        const val MAX_KEPT = 20
+    }
+}
