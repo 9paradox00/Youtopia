@@ -128,6 +128,7 @@ fun PlayerControls(
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
+    onTv: (() -> Unit)?,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
     insets: WindowInsets,
@@ -164,7 +165,7 @@ fun PlayerControls(
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes, insets)
                     !seeking.isActive -> UsualControls(
-                        player, state, sizes, insets, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onSettings,
+                        player, state, sizes, insets, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onTv, onSettings,
                     )
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center).inMiddleOfPicture(insets))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
@@ -234,6 +235,7 @@ private fun BoxScope.UsualControls(
     onLike: ((Boolean) -> Unit)?,
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
+    onTv: (() -> Unit)?,
     onSettings: () -> Unit,
 ) {
     Row(
@@ -253,6 +255,7 @@ private fun BoxScope.UsualControls(
             )
         }
         if (onChat != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_comment), R.string.live_chat, sizes, onChat)
+        if (onTv != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_tv_send), R.string.send_to_tv, sizes, onTv)
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
     // The bar below has as much room around it.

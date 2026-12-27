@@ -32,14 +32,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * To be used on the main thread.
  *
- * @param near where it is in the home network, null if it wasn't found there
+ * @param near where it is in the home network, null while it isn't found there
  * @param now the time by a clock that only goes forward
  */
 class TvControl internal constructor(
     tv: KnownTv,
     private val scope: CoroutineScope,
     private val ways: TvWays,
-    private val near: NearTv?,
+    private val near: () -> NearTv?,
     private val about: suspend (videoId: String) -> Video?,
     private val now: () -> Long,
     private val onChange: ((KnownTv) -> KnownTv) -> Unit,
@@ -98,12 +98,15 @@ class TvControl internal constructor(
     private var link: TvLink? = null
     private var fullLink: FullLink? = null
     private var toSend: Pair<Video, Long>? = null
+    private var isToOpen = false
+    private var beforeMute = 0.2f
+    private var connecting: Job? = null
     private var sending: Job? = null
     private var leaving: Job? = null
     private var linkingFull: Job? = null
 
     internal val job: Job = scope.launch(start = CoroutineStart.LAZY) {
-        launch { stayConnected() }
+        connecting = launch { stayConnected() }
         linkingFull = launch { stayFull() }
     }
 
@@ -120,8 +123,14 @@ class TvControl internal constructor(
                     this@TvControl.link = link
                     _state.update { it.copy(connection = Connection.There) }
                     val sent = launch { sendWaiting() }
+                    val asked = launch {
+                        // SmartTube doesn't tell it anew after a phone that was cut off. Asked, it also shows it on the TV.
+                        delay(VOLUME_TOLD_MS.milliseconds)
+                        if (tv.isSmartTube && state.value.volume == null) tell { it.changeVolume(0) }
+                    }
                     link.events.collect(::take)
                     sent.cancel()
+                    asked.cancel()
                 }
             } catch (e: IOException) {
                 Log.w(TAG, "Lost: ${e.safeDescription}")
@@ -143,8 +152,10 @@ class TvControl internal constructor(
             if (link?.isTvThere == true) return link
             link?.close()
         }
-        // Opened only for a video: the TV may be busy with something else.
-        if (near == null || toSend == null && tv.lounge != null) return null
+        // Not by itself once it's known: the TV may be busy with something else.
+        val near = near() ?: return null
+        if (toSend == null && !isToOpen && tv.lounge != null) return null
+        isToOpen = false
         val opened = ways.open(near) ?: return null
         change { it.copy(lounge = opened.id) }
         return ways.connect(opened)
@@ -175,11 +186,28 @@ class TvControl internal constructor(
         if (id == toSend?.first?.id) {
             toSend = null
             _state.update { it.copy(isSending = false) }
+            // It stays paused if it was, with the same video there.
+            if (progress.state == TvProgress.State.Paused) tell { it.play() }
         }
         if (old?.title.isNullOrBlank()) job.child {
             val video = about(id) ?: return@child
             _state.update { if (it.playing?.video?.id == id) it.copy(playing = it.playing.copy(video = video)) else it }
         }
+    }
+
+    /** Opens SmartTube, or YouTube, on the TV. */
+    fun openApp() {
+        isToOpen = true
+        if (_state.value.full?.isOn == false) press(TvKey.WakeUp)
+        hurry()
+    }
+
+    /** Rather than to wait until it's tried again. */
+    private fun hurry() {
+        if (_state.value.connection != Connection.Absent) return
+        _state.update { it.copy(connection = Connection.Coming) }
+        connecting?.cancel()
+        connecting = job.child { stayConnected() }
     }
 
     private suspend fun sendWaiting() {
@@ -197,6 +225,7 @@ class TvControl internal constructor(
         sending?.cancel()
         sending = job.child {
             if (fullLink?.state?.value?.isOn == false) press(TvKey.WakeUp)
+            hurry()
             launch { sendWaiting() }
             val isTaken = withTimeoutOrNull(TAKEN_MS.milliseconds) { state.first { !it.isSending } } != null
             if (isTaken) return@child
@@ -317,8 +346,15 @@ class TvControl internal constructor(
     /** The buttons at the side of the phone. */
     fun stepVolume(isUp: Boolean) {
         if (fullLink != null) return press(if (isUp) TvKey.VolumeUp else TvKey.VolumeDown)
-        val volume = _state.value.volume ?: return
+        val volume = _state.value.volume ?: return tell { it.changeVolume(if (isUp) 5 else -5) }
         setVolume((volume + if (isUp) VOLUME_STEP else -VOLUME_STEP).coerceIn(0f, 1f))
+    }
+
+    fun toggleMute() {
+        if (fullLink != null) return press(TvKey.Mute)
+        val volume = _state.value.volume ?: return
+        if (volume > 0) beforeMute = volume
+        setVolume(if (volume > 0) 0f else beforeMute)
     }
 
     fun write(text: String) {
@@ -365,6 +401,7 @@ class TvControl internal constructor(
     private companion object {
         const val TAG = "Tv"
         const val AGAIN_MS = 2_000L
+        const val VOLUME_TOLD_MS = 1_500L
 
         /** One that's asleep has to wake up first. */
         const val TAKEN_MS = 25_000L

@@ -28,6 +28,7 @@ import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
+import io.github.youtopia.tv.KnownTv
 import io.github.youtopia.ui.account.AccountScreen
 import io.github.youtopia.ui.account.BlacklistScreen
 import io.github.youtopia.ui.account.SignInScreen
@@ -163,6 +164,17 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
         }
     }
 
+    val tvs = LocalContext.current.appContainer.tvs
+    var isRemoteAsked by rememberSaveable { mutableStateOf(false) }
+    var isRemoteShown by remember { mutableStateOf(false) }
+    val sendToTv = { tv: KnownTv, video: Video, positionMs: Long ->
+        tvs.send(tv, video, positionMs)
+        // There it goes on without this phone.
+        videos.leaveForTv()
+        backStack.popToFirst()
+        isRemoteAsked = true
+    }
+
     val takenBottom = remember { TakenBottom() }
     Box {
         val isInFront = openedVideo == null || isMinimized
@@ -174,14 +186,16 @@ fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
             LocalOpenChannelOf provides openChannelOf,
         ) {
             Screens(
-                backStack, videos, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront,
+                backStack, videos, openVideo, openShorts, openPlaylist, openTarget, openChannel, signIn, isInFront, isRemoteAsked, onRemoteOpened = { isRemoteAsked = false }, onRemoteShown = { isRemoteShown = it },
                 if (isCovered) Modifier.unseen() else Modifier,
             )
         }
-        openedVideo?.let {
+        // Over the remote control it'd only be in the way.
+        val isUnseen = isMinimized && isRemoteShown && videos.isLeftForTv.collectAsStateWithLifecycle().value
+        openedVideo?.takeIf { !isUnseen }?.let {
             when (val list = shorts) {
                 null -> CompositionLocalProvider(LocalEnqueue provides videos::enqueue, LocalOpenChannelOf provides openChannelOf) {
-                    VideoScreen(it, videos, takenBottom, openVideo, openChannel, openLink, signIn, onCovering = { isCovered = it })
+                    VideoScreen(it, videos, takenBottom, openVideo, openChannel, openLink, signIn, onSendToTv = sendToTv, onCovering = { isCovered = it })
                 }
                 else -> if (!isMinimized) ShortsScreen(it, list, videos, openChannel, openLink, signIn, onCovering = { isCovered = it })
             }
@@ -205,6 +219,9 @@ private fun Screens(
     openChannel: (Channel, videoId: String) -> Unit,
     signIn: (hasAccounts: Boolean) -> Unit,
     isInFront: Boolean,
+    isRemoteAsked: Boolean,
+    onRemoteOpened: () -> Unit,
+    onRemoteShown: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     NavDisplay(
@@ -227,6 +244,10 @@ private fun Screens(
                     onChannelClick = openChannel,
                     onHistoryClick = { backStack.open(HistoryKey) },
                     onPlaylistClick = { backStack.open(PlaylistKey(it)) },
+                    isRemoteAsked = isRemoteAsked,
+                    onRemoteOpened = onRemoteOpened,
+                    onRemoteShown = onRemoteShown,
+                    onTakeBack = { video, positionMs -> videos.open(video, positionMs, playlist = null) },
                 )
             }
             entry<SearchKey> {

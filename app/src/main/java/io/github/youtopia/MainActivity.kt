@@ -3,6 +3,7 @@ package io.github.youtopia
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,9 @@ import io.github.youtopia.ui.navigation.AppNavigation
 import io.github.youtopia.ui.theme.AppTheme
 import io.github.youtopia.ui.touch.TouchSettings
 import io.github.youtopia.updates.dismissUpdateNotice
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 
@@ -45,6 +49,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.updates.checkIfDue() }
         }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { lookForTvs() } }
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
             val touchFeedback by settings.touchFeedback.collectAsStateWithLifecycle(initialValue = true)
@@ -59,6 +64,24 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         dismissUpdateNotice()
+    }
+
+    /** A TV is turned on now and then while the app is open. */
+    private suspend fun lookForTvs(): Nothing = appContainer.homeNetwork.network.collectLatest { network ->
+        while (true) {
+            appContainer.tvs.look().join()
+            if (network == null) break
+            delay(LOOK_FOR_TVS_EVERY)
+        }
+    }
+
+    /** While the remote control is open they're for the TV. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isUp = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (!isUp && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        val control = appContainer.tvs.control.value?.takeIf { it.isWanted } ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) control.stepVolume(isUp)
+        return true
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -83,3 +106,4 @@ class MainActivity : ComponentActivity() {
 
 /** Denser than Material has it, to show more at once. */
 private const val APP_SCALE = 0.8f
+private val LOOK_FOR_TVS_EVERY = 2.minutes

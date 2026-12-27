@@ -36,6 +36,9 @@ interface TvLink {
 
     /** @param percent of the loudest */
     suspend fun setVolume(percent: Int)
+
+    /** By so many percent. The TV then tells how loud it is, so 0 asks for that. */
+    suspend fun changeVolume(by: Int)
     suspend fun skipAd()
 
     /** Of [videoId], which is on. @param language like "en", null for none */
@@ -129,6 +132,8 @@ class TvSession internal constructor(private val open: (url: String) -> HttpURLC
     override suspend fun previous() = tell("previous")
 
     override suspend fun setVolume(percent: Int) = tell("setVolume", "volume" to percent.toString())
+
+    override suspend fun changeVolume(by: Int) = tell("setVolume", "delta" to by.toString())
 
     override suspend fun skipAd() = tell("skipAd")
 

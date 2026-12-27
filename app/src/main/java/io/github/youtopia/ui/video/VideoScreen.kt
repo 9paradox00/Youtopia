@@ -97,6 +97,8 @@ import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.playback.closestTo
 import io.github.youtopia.playback.isScreenOffOrLocked
 import io.github.youtopia.playback.setVideoHidden
+import io.github.youtopia.appContainer
+import io.github.youtopia.tv.KnownTv
 import io.github.youtopia.ui.common.LeftToRight
 import io.github.youtopia.ui.common.MarkMessages
 import io.github.youtopia.ui.common.RetryButton
@@ -116,6 +118,7 @@ import io.github.youtopia.ui.navigation.close
 import io.github.youtopia.ui.navigation.open
 import io.github.youtopia.ui.playlists.VideoMenuState
 import io.github.youtopia.ui.playlists.VideoMenus
+import io.github.youtopia.ui.tv.TvSheet
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
@@ -136,6 +139,7 @@ fun VideoScreen(
     onChannelClick: (channel: Channel, videoId: String) -> Unit,
     onLink: (YouTubeLink) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
+    onSendToTv: (KnownTv, Video, positionMs: Long) -> Unit,
     onCovering: (Boolean) -> Unit,
 ) {
     val player by viewModel.player.collectAsStateWithLifecycle()
@@ -156,6 +160,7 @@ fun VideoScreen(
     var areVoicesOpen by rememberSaveable { mutableStateOf(false) }
     var isSleepOpen by rememberSaveable { mutableStateOf(false) }
     var isSkipOpen by rememberSaveable { mutableStateOf(false) }
+    var isTvOpen by rememberSaveable { mutableStateOf(false) }
     var areSubtitlesOpen by rememberSaveable { mutableStateOf(false) }
     val isSoundOnly = settings.soundOnly || video.isSoundOnly
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
@@ -183,6 +188,8 @@ fun VideoScreen(
     val isQueueShown = isQueueOpen && status.queued.isNotEmpty()
     // Not to come up by itself with the next one queued.
     LaunchedEffect(status.queued.isEmpty()) { if (status.queued.isEmpty()) isQueueOpen = false }
+    val homeNetwork by LocalContext.current.appContainer.homeNetwork.network.collectAsStateWithLifecycle()
+    val canSendToTv = homeNetwork != null && !video.isSoundOnly
     val menus = remember { VideoMenuState() }
     val marks by viewModel.marks.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
@@ -234,6 +241,7 @@ fun VideoScreen(
             isSleepOpen = false
             isSkipOpen = false
             areSubtitlesOpen = false
+            isTvOpen = false
             areRelatedOpen = false
             isDownloadOpen = false
             isWriting = false
@@ -244,7 +252,7 @@ fun VideoScreen(
         }
     }
     // Each sheet over the video belongs here: Back closes it first, and the controls and the next video wait for it.
-    val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen ||
+    val isSheetOpen = areSettingsOpen || areVoicesOpen || isSleepOpen || isSkipOpen || areSubtitlesOpen || areRelatedOpen || isTvOpen ||
         isDownloadOpen || isUnsubscribing || areCodesOpen || isWriting || ownComment.isOpen || menus.isOpen
     // What's being read or chosen would close along with this video.
     val isBusy = !isMinimized && !isInPictureInPicture &&
@@ -399,6 +407,7 @@ fun VideoScreen(
                         onLike = { liked: Boolean -> viewModel.setLiked(liked) }.takeIf { fullscreen.isFullscreen && details != null },
                         onSubtitles = viewModel::setShowSubtitles,
                         onChat = { isChatOpen = !isChatOpen }.takeIf { chat != null && canChatBeside },
+                        onTv = { isTvOpen = true }.takeIf { canSendToTv },
                         onSettings = { areSettingsOpen = true },
                         onFullscreen = fullscreen.set,
                         onMinimize = { viewModel.setMinimized(true) },
@@ -507,6 +516,14 @@ fun VideoScreen(
                     if (it != null) viewModel.setSubtitles(it) else viewModel.setShowSubtitles(false)
                 },
                 onDismiss = { areSubtitlesOpen = false },
+            )
+            TvSheet(
+                visible = isTvOpen && !isInPictureInPicture,
+                onSelect = {
+                    isTvOpen = false
+                    onSendToTv(it, video.copy(author = details?.channel?.name ?: video.author), player?.currentPosition ?: 0)
+                },
+                onDismiss = { isTvOpen = false },
             )
             if (playerState != null) SleepSheet(
                 visible = isSleepOpen && !isInPictureInPicture,

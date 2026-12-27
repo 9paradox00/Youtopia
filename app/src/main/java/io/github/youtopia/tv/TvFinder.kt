@@ -30,8 +30,9 @@ data class NearTv(val id: String, val name: String, val address: InetAddress, va
  * @param wifi binds a socket to the home network, for when there's another one as well
  */
 class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi: (DatagramSocket) -> Unit = {}) {
-    suspend fun find(): List<NearTv> = coroutineScope {
-        answers().map { (address, answer) ->
+    /** @param waitMs how long they're waited for */
+    suspend fun find(waitMs: Int): List<NearTv> = coroutineScope {
+        answers(waitMs).map { (address, answer) ->
             async {
                 try {
                     runInterruptible(Dispatchers.IO) { describe(address, answer) }
@@ -44,28 +45,25 @@ class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi:
         }.awaitAll().filterNotNull().distinctBy { it.id }
     }
 
-    private suspend fun answers(): Map<InetAddress, String> = runInterruptible(Dispatchers.IO) {
+    private suspend fun answers(waitMs: Int): Map<InetAddress, String> = runInterruptible(Dispatchers.IO) {
         val found = LinkedHashMap<InetAddress, String>()
         DatagramSocket().use { socket ->
             wifi(socket)
             val question = QUESTION.toByteArray()
             val everyone = InetAddress.getByName("239.255.255.250")
-            // They get lost now and then.
-            for (wait in WAITS_MS) {
-                socket.send(DatagramPacket(question, question.size, everyone, 1900))
-                val until = System.nanoTime() + wait * 1_000_000L
-                while (true) {
-                    val left = (until - System.nanoTime()) / 1_000_000
-                    if (left <= 0) break
-                    socket.soTimeout = left.toInt()
-                    val packet = DatagramPacket(ByteArray(2048), 2048)
-                    try {
-                        socket.receive(packet)
-                    } catch (_: SocketTimeoutException) {
-                        break
-                    }
-                    String(packet.data, 0, packet.length).let { if (it.header("location") != null) found[packet.address] = it }
+            socket.send(DatagramPacket(question, question.size, everyone, 1900))
+            val until = System.nanoTime() + waitMs * 1_000_000L
+            while (true) {
+                val left = (until - System.nanoTime()) / 1_000_000
+                if (left <= 0) break
+                socket.soTimeout = left.toInt()
+                val packet = DatagramPacket(ByteArray(2048), 2048)
+                try {
+                    socket.receive(packet)
+                } catch (_: SocketTimeoutException) {
+                    break
                 }
+                String(packet.data, 0, packet.length).let { if (it.header("location") != null) found[packet.address] = it }
             }
         }
         found
@@ -92,8 +90,6 @@ class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi:
     }
 
     internal companion object {
-        /** How long they're waited for, each time. */
-        val WAITS_MS = listOf(700, 1_300)
         const val QUESTION = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: urn:dial-multiscreen-org:service:dial:1\r\n\r\n"
 
         /** SmartTube puts its own name after that of the TV: "Living room (SmartTube)". */

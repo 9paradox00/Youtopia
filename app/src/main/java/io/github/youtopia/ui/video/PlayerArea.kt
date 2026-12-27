@@ -218,6 +218,7 @@ fun Modifier.tellTouches(cover: GlassCover?): Modifier = if (cover == null) this
  * @param onStay not to go on by itself
  * @param onLike null if there's nothing to like yet, or if there's a button for it elsewhere on the screen
  * @param onChat shows the chat beside the picture or hides it, null if there's none
+ * @param onTv sends the video to a TV, null away from home
  * @param codes in the frame the video stands at
  * @param onPicture brings the picture back, null unless only the sound is played
  * @param skipped what has just been, null if nothing
@@ -246,6 +247,7 @@ fun PlayerOverlay(
     onStay: () -> Unit,
     onSubtitles: (show: Boolean) -> Unit,
     onChat: (() -> Unit)?,
+    onTv: (() -> Unit)?,
     onSettings: () -> Unit,
     onFullscreen: (Boolean) -> Unit,
     onMinimize: () -> Unit,
@@ -346,6 +348,7 @@ fun PlayerOverlay(
                         onSubtitles(state.shownSubtitles == null)
                     },
                     onChat = onChat,
+                    onTv = onTv,
                     onSettings = onSettings,
                     onFullscreen = { onFullscreen(!isFullscreen) },
                     insets = insets,

@@ -97,24 +97,32 @@ class TvRepository(
     fun look(): Job = looking?.takeIf { it.isActive } ?: scope.launch {
         _state.update { it.copy(isLooking = true) }
         try {
-            val found = findNear()
-            near = found.associateBy { it.id }
-            found.forEach { tv ->
-                val old = known.find { it.id == tv.id }
-                val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android)
-                // One that's just been seen isn't used yet.
-                if (old == null) known += new else change(tv.id) { new }
+            val found = LinkedHashMap<String, NearTv>()
+            for (wait in WAITS_MS) {
+                findNear(wait).forEach { found[it.id] = it }
+                near = near + found
+                learn(found.values)
+                // Those that are there already needn't wait for the others.
+                _state.update { it.copy(inReach = known.filter { tv -> tv.id in found || it.inReach.any { old -> old.id == tv.id } }) }
             }
+            near = found
             keepThem()
-            val reached = coroutineScope { known.map { async { it.id.takeIf { _ -> it.id in near || isThere(it) } } }.awaitAll().filterNotNull().toSet() }
+            val reached = coroutineScope { known.map { async { it.id.takeIf { _ -> it.id in found || isThere(it) } } }.awaitAll().filterNotNull().toSet() }
             _state.update { it.copy(inReach = known.filter { tv -> tv.id in reached }) }
         } finally {
             _state.update { it.copy(isLooking = false) }
         }
     }.also { looking = it }
 
-    private suspend fun findNear(): List<NearTv> = if (!mayLook()) emptyList() else try {
-        ways.near()
+    private fun learn(found: Collection<NearTv>) = found.forEach { tv ->
+        val old = known.find { it.id == tv.id }
+        val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android)
+        // One that's just been seen isn't used yet.
+        if (old == null) known += new else change(tv.id) { new }
+    }
+
+    private suspend fun findNear(waitMs: Int): List<NearTv> = if (!mayLook()) emptyList() else try {
+        ways.near(waitMs)
     } catch (e: IOException) {
         Log.w(TAG, "Couldn't look: ${e.safeDescription}")
         emptyList()
@@ -149,11 +157,22 @@ class TvRepository(
         _state.update { state -> state.copy(inReach = state.inReach.filter { it.id != tv.id }) }
     }
 
+    /** Whether the remote control is open or not. Fails with an [IOException] if the TV doesn't answer. */
+    suspend fun turnOff(id: String) {
+        val tv = known.find { it.id == id } ?: return
+        val full = ways.connectFull(tv.inetAddress ?: return, tv.fingerprint ?: return) ?: return
+        try {
+            if (full.state.value.isOn) full.press(TvKey.Power)
+        } finally {
+            full.close()
+        }
+    }
+
     /** Opens the remote control of a [tv]. */
     fun open(tv: KnownTv): TvControl {
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
-        return TvControl(known.first { it.id == tv.id }, scope, ways, near[tv.id], about, now, onChange = { change -> change(tv.id, change) }).also { control ->
+        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, onChange = { change -> change(tv.id, change) }).also { control ->
             _control.value = control
             control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
         }
@@ -190,5 +209,6 @@ class TvRepository(
     private companion object {
         const val TAG = "Tv"
         const val MAX_KEPT = 20
+        val WAITS_MS = listOf(500, 1_500)
     }
 }

@@ -554,7 +554,19 @@ class VideoViewModel(
 
     private val areShortsAside: Boolean get() = _shorts.value != null && isMinimized.value
 
+    private val _isLeftForTv = MutableStateFlow(false)
+
+    /** Whether it waits in its small window, paused, since it's been sent to a TV. */
+    val isLeftForTv: StateFlow<Boolean> = _isLeftForTv.asStateFlow()
+
+    fun leaveForTv() {
+        _player.value?.pause()
+        setMinimized(true)
+        _isLeftForTv.value = true
+    }
+
     fun setMinimized(minimized: Boolean) {
+        _isLeftForTv.value = false
         saved[MINIMIZED] = minimized
     }
 

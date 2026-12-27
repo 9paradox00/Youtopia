@@ -17,8 +17,14 @@ import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
+
+/** To say goodbye the socket has to write, which the main thread may not do. */
+internal fun Socket.closeElsewhere() {
+    thread(name = "TvClose") { try { close() } catch (_: IOException) {} }
+}
 
 /**
  * The phone as the whole remote control of a TV with Android: also turns it off and on, and works in any app there. The TV
@@ -107,7 +113,7 @@ class FullRemote(private val identity: () -> RemoteIdentity, private val name: S
             tv.fingerprint()
         }
 
-        fun close() = socket.close()
+        fun close() = socket.closeElsewhere()
 
         private fun say(write: ProtoWriter.() -> Unit) = socket.outputStream.run {
             write(ProtoWriter().number(1, 2).number(2, OK).apply(write).delimited())

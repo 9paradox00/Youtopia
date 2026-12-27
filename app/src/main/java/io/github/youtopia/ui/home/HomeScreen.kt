@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +74,10 @@ import io.github.youtopia.ui.shorts.AnyShort
 import io.github.youtopia.ui.shorts.WaitForShort
 import io.github.youtopia.ui.subscriptions.SubscribedChannelsViewModel
 import io.github.youtopia.ui.subscriptions.SubscriptionsFeed
+import io.github.youtopia.ui.tv.RemoteBar
+import io.github.youtopia.ui.tv.RemoteScreen
+import io.github.youtopia.ui.tv.RemoteSheet
+import io.github.youtopia.ui.tv.RemoteSheets
 import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,7 +90,7 @@ import kotlinx.coroutines.launch
 
 
 private enum class Tab(val title: Int) {
-    Home(R.string.home), Shorts(R.string.shorts), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads)
+    Home(R.string.home), Shorts(R.string.shorts), Subscriptions(R.string.subscriptions), Downloads(R.string.downloads), Remote(R.string.remote)
 }
 
 @Composable
@@ -99,6 +104,10 @@ fun HomeScreen(
     onChannelClick: (Channel, videoId: String) -> Unit,
     onHistoryClick: () -> Unit,
     onPlaylistClick: (Playlist) -> Unit,
+    isRemoteAsked: Boolean,
+    onRemoteOpened: () -> Unit,
+    onRemoteShown: (Boolean) -> Unit,
+    onTakeBack: (Video, positionMs: Long) -> Unit,
     accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
@@ -107,6 +116,8 @@ fun HomeScreen(
     // A Short is to be opened once there's one, over the tab that was chosen before: that's where Back leads from it.
     var isShortAwaited by rememberSaveable { mutableStateOf(false) }
     val tab = if (isShortAwaited) Tab.Shorts else chosenTab
+    val tvs by LocalContext.current.appContainer.tvs.state.collectAsStateWithLifecycle()
+    var remoteSheet by rememberSaveable { mutableStateOf<RemoteSheet?>(null) }
     // Here rather than in the tabs, so that each keeps its place.
     val grids = Tab.entries.associateWith { rememberLazyGridState() }
     val savedTabs = rememberSaveableStateHolder()
@@ -160,6 +171,17 @@ fun HomeScreen(
         anyShort.lookUp()
     }
 
+    if (tab == Tab.Remote) DisposableEffect(Unit) {
+        onRemoteShown(true)
+        onDispose { onRemoteShown(false) }
+    }
+    LaunchedEffect(isRemoteAsked) {
+        if (!isRemoteAsked) return@LaunchedEffect
+        isShortAwaited = false
+        chosenTab = Tab.Remote
+        onRemoteOpened()
+    }
+
     fun onTabClick(clicked: Tab) {
         topBar.show()
         if (clicked == Tab.Shorts && areShortsAtOnce != false) {
@@ -180,6 +202,8 @@ fun HomeScreen(
                         onReady = { isShortAwaited = !anyShort.open() },
                         contentPadding = padding,
                         modifier = Modifier.glassContent(),
+                    ) else if (tab == Tab.Remote) RemoteScreen(
+                        isInFront, padding, onSheet = { remoteSheet = it }, onTakeBack = { video, positionMs -> onTakeBack(video, positionMs) },
                     ) else if (tab == Tab.Downloads) DownloadList(
                         downloads = downloaded,
                         onClick = { onVideoClick(it.video) },
@@ -229,7 +253,7 @@ fun HomeScreen(
                 }
             }
             StatusBarBlur(Modifier.align(Alignment.TopCenter))
-            GlassTopBar(
+            if (tab == Tab.Remote) RemoteBar(onSheet = { remoteSheet = it }, Modifier.align(Alignment.TopCenter)) else GlassTopBar(
                 title = stringResource(tab.title),
                 modifier = Modifier.align(Alignment.TopCenter),
                 state = topBar,
@@ -240,7 +264,7 @@ fun HomeScreen(
                 }
             }
             GlassNavigationBar(
-                items = listOf(
+                items = listOfNotNull(
                     GlassNavigationItem(stringResource(R.string.home), Icons.Default.Home) { onTabClick(Tab.Home) },
                     GlassNavigationItem(stringResource(R.string.shorts), ImageVector.vectorResource(R.drawable.ic_shorts)) {
                         onTabClick(Tab.Shorts)
@@ -251,6 +275,9 @@ fun HomeScreen(
                     GlassNavigationItem(stringResource(R.string.downloads), ImageVector.vectorResource(R.drawable.ic_download)) {
                         onTabClick(Tab.Downloads)
                     },
+                    // Not to be taken from under the finger if the TV goes.
+                    if (tvs.inReach.isEmpty() && tab != Tab.Remote) null
+                    else GlassNavigationItem(stringResource(R.string.remote), ImageVector.vectorResource(R.drawable.ic_remote)) { onTabClick(Tab.Remote) },
                 ),
                 selected = tab.ordinal,
                 place = navigation,
@@ -265,6 +292,7 @@ fun HomeScreen(
                 onRemove = downloads::remove,
                 onDismiss = { isManaging = false },
             )
+            RemoteSheets(remoteSheet.takeIf { tab == Tab.Remote }, onSheet = { remoteSheet = it })
             UpdateSheet(isUpdating, update, updates, onDismiss = { isUpdating = false })
         }
     }

@@ -58,6 +58,7 @@ import io.github.youtopia.tv.RemoteIdentity
 import io.github.youtopia.tv.TvFinder
 import io.github.youtopia.tv.TvRemote
 import io.github.youtopia.tv.TvRepository
+import io.github.youtopia.tv.TvSleep
 import io.github.youtopia.ui.common.Notices
 import io.github.youtopia.updates.ReleaseSource
 import io.github.youtopia.updates.UpdateInstaller
@@ -240,7 +241,8 @@ class AppContainer(val context: Context) {
         )
     }
 
-    val homeNetwork by lazy { HomeNetwork(context) }
+    val tvSleep by lazy { TvSleep(context) }
+    val homeNetwork by lazy { HomeNetwork(context, scope) }
     val tvs by lazy {
         val kept = context.getSharedPreferences("tv", Context.MODE_PRIVATE)
         val id = kept.getString("id", null) ?: UUID.randomUUID().toString().also { kept.edit { putString("id", it) } }

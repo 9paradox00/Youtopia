@@ -13,18 +13,15 @@ import java.io.IOException
 import java.net.DatagramSocket
 import java.net.Socket
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 
 /** The one the phone is in along with the TVs, even if the Internet comes another way. */
-class HomeNetwork(private val context: Context) {
-    @Volatile
-    private var network: Network? = null
-
-    val isThere: Boolean get() = network != null
+class HomeNetwork(private val context: Context, scope: CoroutineScope) {
+    val isThere: Boolean get() = network.value != null
 
     /** Whether Android lets the app talk to devices there. Before Android 17 it always did. */
     val isAllowed: Boolean
@@ -32,18 +29,21 @@ class HomeNetwork(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
     /** Null while there's none. It has to be listened to for the rest to work. */
-    val changes: Flow<Network?> = callbackFlow {
+    val network: StateFlow<Network?> = callbackFlow {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val callback = object : ConnectivityManager.NetworkCallback() {
+            private var last: Network? = null
+
             override fun onAvailable(network: Network) {
+                last = network
                 trySend(network)
             }
 
             override fun onLost(network: Network) {
-                if (this@HomeNetwork.network == network) trySend(null)
+                last = last.takeIf { it != network }
+                trySend(last)
             }
         }
-        trySend(null)
         // Any of the transports will do. A VPN isn't one of them.
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -51,7 +51,7 @@ class HomeNetwork(private val context: Context) {
             .build()
         connectivity.registerNetworkCallback(request, callback)
         awaitClose { connectivity.unregisterNetworkCallback(callback) }
-    }.onEach { network = it }.distinctUntilChanged().conflate()
+    }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     fun newSocket(): Socket = Socket().also { socket -> bind { it.bindSocket(socket) } }
 
@@ -60,7 +60,7 @@ class HomeNetwork(private val context: Context) {
     /** Under some VPNs an app can't choose. Those that let the home network through do so by themselves. */
     private fun bind(bind: (Network) -> Unit) {
         try {
-            network?.let(bind)
+            network.value?.let(bind)
         } catch (_: IOException) {
         }
     }

@@ -48,6 +48,7 @@ class TvRepositoryTest {
         override suspend fun next() { told += "next" }
         override suspend fun previous() { told += "previous" }
         override suspend fun setVolume(percent: Int) { told += "volume $percent" }
+        override suspend fun changeVolume(by: Int) { if (by != 0) told += "volume by $by" }
         override suspend fun skipAd() { told += "skip" }
         override suspend fun setSubtitles(videoId: String, language: String?) { told += "subtitles $videoId $language" }
         override suspend fun press(key: TvKey) { told += "press $key" }
@@ -60,6 +61,7 @@ class TvRepositoryTest {
         override suspend fun press(key: TvKey) { told += "full $key" }
         override suspend fun write(text: String) { told += "write $text" }
         override suspend fun open(link: String) { told += "open $link" }
+        override fun close() { told += "full close" }
     }
 
     private inner class FakeWays : TvWays {
@@ -68,7 +70,7 @@ class TvRepositoryTest {
         var link: FakeLink? = FakeLink()
         var full: FakeFull? = null
         var takesFull = false
-        override suspend fun near(): List<NearTv> = if (isOffline) throw IOException() else there
+        override suspend fun near(waitMs: Int): List<NearTv> = if (isOffline) throw IOException() else there
         override suspend fun open(tv: NearTv): Tv? = Tv("lounge", tv.name).also { told += "open" }
         override suspend fun link(code: String): Tv? = Tv("coded", "Bedroom").takeIf { code == "123" }
         override suspend fun isOn(tv: Tv) = tv.id == "coded"
@@ -143,6 +145,13 @@ class TvRepositoryTest {
     }
 
     @Test
+    fun `plays even if the same video was paused there`() = test { tvs ->
+        tvs.send(tvs.found(), video, 0)
+        ways.link!!.channel.send(playing(video.id, state = TvProgress.State.Paused))
+        assertEquals("play", told.last())
+    }
+
+    @Test
     fun `tells if a video isn't taken`() = test { tvs ->
         val control = tvs.send(tvs.found(), video, 0)
         val problems = mutableListOf<TvControl.Problem>()
@@ -203,6 +212,20 @@ class TvRepositoryTest {
         assertEquals("full Up", told.last())
         assertEquals(0.3f, control.state.value.volume)
         assertEquals(listOf("org.smarttube.stable"), control.tv.apps)
+    }
+
+    @Test
+    fun `turns the TV off without the remote control, but never on`() = test { tvs ->
+        ways.full = FakeFull()
+        tvs.open(tvs.found()).onFullLinked("print")
+        tvs.close()
+        told.clear()
+        tvs.turnOff("room")
+        assertEquals(listOf("full Power", "full close"), told)
+        told.clear()
+        ways.full!!.state.value = FullState(isOn = false)
+        tvs.turnOff("room")
+        assertEquals(listOf("full close"), told)
     }
 
     @Test

@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To find a TV at home and send videos to it, since Android 17. It's only asked for along with that. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- To turn a TV off at the time that was set: other alarms may come an hour late. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- To keep loading the video with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -118,6 +123,10 @@
             android:name=".updates.UpdateService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".tv.TvSleepReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".updates.UpdatedReceiver"

@@ -40,6 +40,7 @@ interface FullLink {
 
     /** @param link of a page an app there opens, or of an app: "market://launch?id=" and its name */
     suspend fun open(link: String)
+    fun close()
 }
 
 class FullSession private constructor(private val socket: SSLSocket) : FullLink {
@@ -110,7 +111,7 @@ class FullSession private constructor(private val socket: SSLSocket) : FullLink 
         flush()
     }
 
-    fun close() = try { socket.close() } catch (_: IOException) {}
+    override fun close() = socket.closeElsewhere()
 
     internal companion object {
         private const val PING = 1

@@ -9,8 +9,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** The ways there are to TVs. Any of them fails with an [IOException] where there's no network, or the TV doesn't answer. */
 interface TvWays {
-    /** Those in the home network that are on. */
-    suspend fun near(): List<NearTv>
+    /** Those in the home network that are on, and have answered in this time. The question may get lost now and then. */
+    suspend fun near(waitMs: Int): List<NearTv>
 
     /** Opens YouTube, or SmartTube, on a [tv] nearby. @return where to connect to it from then on, null if it hasn't come */
     suspend fun open(tv: NearTv): Tv?
@@ -27,7 +27,7 @@ interface TvWays {
 }
 
 class RealTvWays(private val finder: TvFinder, private val remote: TvRemote, private val full: FullRemote) : TvWays {
-    override suspend fun near() = finder.find()
+    override suspend fun near(waitMs: Int) = finder.find(waitMs)
 
     override suspend fun open(tv: NearTv): Tv? {
         val code = UUID.randomUUID().toString()
