@@ -761,7 +761,7 @@ class VideoViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "No playback service: ${e.safeDescription}")
                 this@VideoViewModel.connection = null
-                _status.value = PlaybackStatus(AppError.Unknown)
+                _status.value = PlaybackStatus(AppError.Unknown, "NO_SERVICE · ${e.safeDescription}")
                 return@launch
             }
             _status.value = PlaybackStatus.from(controller.sessionExtras)

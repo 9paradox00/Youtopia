@@ -228,6 +228,7 @@ fun PlayerOverlay(
     player: Player?,
     state: PlayerUiState?,
     error: AppError?,
+    report: String?,
     segments: List<SkipSegment>,
     chapters: List<Chapter>,
     storyboard: Storyboard?,
@@ -383,7 +384,7 @@ fun PlayerOverlay(
                 )
             }
         }
-        error?.let { PlayerError(it, onRetry) }
+        error?.let { PlayerError(it, report, onRetry) }
         Hints(hints)
         AnimatedVisibility(
             // With nothing playing it's the only way back.

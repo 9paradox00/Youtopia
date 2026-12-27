@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +71,7 @@ class VideoPlayback(
     private val onDetails: (videoId: String, details: VideoDetails) -> Unit,
     private val volume: Volume,
     private val isOnline: Flow<Boolean>,
+    private val decoders: SpareDecoders = SpareDecoders(),
     /** Before what the network has stopped goes on by itself. */
     private val beforeGoingOn: suspend () -> Unit = {},
     isVp9InHardware: () -> Boolean = ::isVp9InHardware,
@@ -88,7 +90,13 @@ class VideoPlayback(
     private var detailsJob: Job? = null
     private var hasDetails = false
     private var recoveryJob: Job? = null
-    private var failures = 0
+    private val refusals = Failures()
+    /** Of the device itself: its decoders, sound or surfaces. */
+    private val breakdowns = Failures()
+    /** The most compatible codec is taken, since VP9 has failed here. */
+    private var avoidsVp9 = false
+    /** The best quality that's still tried of the current video. */
+    private var maxLines = Int.MAX_VALUE
     private val networkRetry = NetworkRetry(isOnline)
     private var voices = emptyList<Voice>()
     /** What's known of the last videos, those loaded ahead among them. */
@@ -99,7 +107,6 @@ class VideoPlayback(
     private val refused = mutableSetOf<Subtitles>()
     /** Translations it refuses all at once, for any video and for some time. */
     private var noTranslationsUntilMs = 0L
-    private var lastFailurePositionMs = 0L
 
     init {
         player.addListener(object : Player.Listener {
@@ -170,7 +177,8 @@ class VideoPlayback(
 
     /** Tries the current video again after an error, from where it was. */
     fun retry() {
-        failures = 0
+        refusals.reset()
+        breakdowns.reset()
         recoveryJob?.cancel()
         // They may have been let down by the network as well.
         if (marked == null) loadSegments()
@@ -182,8 +190,9 @@ class VideoPlayback(
         val newId = id?.takeIf { it.isNotEmpty() }
         if (newId == videoId) return
         videoId = newId
-        failures = 0
-        lastFailurePositionMs = 0
+        refusals.reset()
+        breakdowns.reset()
+        maxLines = Int.MAX_VALUE
         voices = resolved[newId]?.voices.orEmpty()
         volume.ofVideo = resolved[newId]?.volume ?: 1f
         refused.clear()
@@ -276,13 +285,20 @@ class VideoPlayback(
     private fun TrackSelectionParameters.Builder.setQuality(qualities: List<Quality>) = apply {
         // Between two sources there are no tracks.
         if (qualities.isEmpty()) return@apply
-        val selected = settings.quality?.let(qualities::closestTo)
+        val selected = settings.quality?.let { qualities.closestTo(minOf(it, maxLines)) }
+        val autoLines = minOf(AUTO_MAX_LINES, maxLines)
         // Left to itself, the player would take AV1. That takes a decoder twice the energy: https://arxiv.org/abs/2402.09001
-        val isThrifty = hasVp9.isCompleted && hasVp9.getCompleted() && (selected ?: qualities.closestTo(AUTO_MAX_LINES))?.isInVp9 == true
-        setPreferredVideoMimeType(if (isThrifty) MimeTypes.VIDEO_VP9 else null)
+        val isThrifty = !avoidsVp9 && hasVp9.isCompleted && hasVp9.getCompleted() && (selected ?: qualities.closestTo(autoLines))?.isInVp9 == true
+        setPreferredVideoMimeType(
+            when {
+                avoidsVp9 -> MimeTypes.VIDEO_H264
+                isThrifty -> MimeTypes.VIDEO_VP9
+                else -> null
+            },
+        )
         if (selected == null) {
             // By the speed of the network, see SpeedTrackSelection. What's above Full HD has to be asked for.
-            val best = qualities.closestTo(AUTO_MAX_LINES)
+            val best = qualities.closestTo(autoLines)
             setMinVideoSize(0, 0)
                 .setMaxVideoSize(best?.width ?: Int.MAX_VALUE, best?.height ?: Int.MAX_VALUE)
                 .setViewportSizeToPhysicalDisplaySize(/* viewportOrientationMayChange= */ true)
@@ -344,7 +360,7 @@ class VideoPlayback(
 
         val position = currentPosition()
         // YouTube has stopped giving the streams away: they have expired, or the client has fallen out of favour.
-        if (httpStatus != null && canFailAgain(position ?: 0)) {
+        if (httpStatus != null && refusals.mayGoOn(position ?: 0)) {
             recoveryJob = scope.launch {
                 if (!quick.refuse(videoId.orEmpty())) streams.switchClient(renewOnly = (position ?: 0) > 0)
                 reload(position)
@@ -352,9 +368,19 @@ class VideoPlayback(
             return
         }
 
+        if (chain.none { it is IOException } && breakdowns.mayGoOn(position ?: 0)) {
+            makeItEasier(error.isOfPicture, error.failedDecoder)
+            recoveryJob = scope.launch {
+                // Whatever has the decoder or the sound may let go of it meanwhile.
+                delay(BREAKDOWN_PAUSE_MS * breakdowns.count)
+                reload(position)
+            }
+            return
+        }
+
         val appError = chain.filterIsInstance<AppException>().firstOrNull()?.error
             ?: if (httpStatus == null && chain.any { it is IOException }) AppError.Network else AppError.Unknown
-        _status.update { it.copy(error = appError) }
+        _status.update { it.copy(error = appError, report = if (appError == AppError.Unknown) error.report(httpStatus) else null) }
         if (appError == AppError.Network) {
             recoveryJob = scope.launch {
                 networkRetry.await()
@@ -365,17 +391,20 @@ class VideoPlayback(
         }
     }
 
-    /** Failures in a row are limited, but a long video may have a few. */
-    private fun canFailAgain(positionMs: Long): Boolean {
-        if (positionMs - lastFailurePositionMs > ENOUGH_PLAYED_MS) failures = 0
-        lastFailurePositionMs = positionMs
-        return ++failures <= MAX_FAILURES
+    /** The first time the same may do. After that each next try asks less of the device. */
+    private fun makeItEasier(isOfPicture: Boolean, decoder: String?) {
+        if (isOfPicture) {
+            if (breakdowns.count >= 2) avoidsVp9 = true
+            if (breakdowns.count >= 3) maxLines = EASY_LINES
+        }
+        // For a picture the others are likely to be slow.
+        if (decoder != null && breakdowns.count >= (if (isOfPicture) 4 else 2)) decoders.putLast(decoder)
     }
 
     /** Sets the current video anew, so that its streams are looked up again. */
     private fun reload(positionMs: Long?) {
         val item = player.currentMediaItem ?: return
-        _status.update { it.copy(error = null) }
+        _status.update { it.copy(error = null, report = null) }
         ahead.forget(item.mediaId)
         player.setMediaItem(VideoItems.playable(item), positionMs ?: C.TIME_UNSET)
         player.prepare()
@@ -389,9 +418,33 @@ class VideoPlayback(
     private companion object {
         const val TAG = "Playback"
         const val AUTO_MAX_LINES = 1080
-        const val MAX_FAILURES = 4
+        const val EASY_LINES = 720
+        const val BREAKDOWN_PAUSE_MS = 300L
         const val MAX_RESOLVED = 8
         const val NO_TRANSLATIONS_MS = 30 * 60_000L
+    }
+}
+
+/** Those in a row are limited, but a long video may have a few. */
+private class Failures {
+    var count = 0
+        private set
+    private var lastPositionMs = 0L
+
+    /** Counts one more at [positionMs]. @return whether it's worth another try */
+    fun mayGoOn(positionMs: Long): Boolean {
+        if (positionMs - lastPositionMs > ENOUGH_PLAYED_MS) count = 0
+        lastPositionMs = positionMs
+        return ++count <= MAX
+    }
+
+    fun reset() {
+        count = 0
+        lastPositionMs = 0
+    }
+
+    private companion object {
+        const val MAX = 4
         const val ENOUGH_PLAYED_MS = 60_000L
     }
 }

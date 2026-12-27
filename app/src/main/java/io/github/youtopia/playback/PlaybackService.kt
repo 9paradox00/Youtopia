@@ -79,9 +79,10 @@ class PlaybackService : MediaSessionService() {
         val loading = PortionLoadControl()
         // Asked for on the playback thread.
         val volumes = ConcurrentHashMap<String, Float>()
+        val decoders = SpareDecoders()
         val selectors = mutableListOf<TrackSelector>()
         val builder = DefaultPreloadManager.Builder(this, ShortsAheadOrder(), control)
-            .setRenderersFactory(BoostingRenderers(this) { volumes[it] ?: 1f })
+            .setRenderersFactory(BoostingRenderers(this) { volumes[it] ?: 1f }.setMediaCodecSelector(decoders))
             .setLoadControl(loading)
             .setBandwidthMeter(SpeedMeter.create(this))
             .setTrackSelectorFactory { context -> DefaultTrackSelector(context, SpeedTrackSelection.Factory()).also(selectors::add) }
@@ -137,6 +138,7 @@ class PlaybackService : MediaSessionService() {
             },
             volume = volume,
             isOnline = app.isOnline,
+            decoders = decoders,
             beforeGoingOn = ::untilMayGoOn,
         )
         sleepTimer = SleepTimer(player, volume, scope, onStopped = { session.broadcastCustomCommand(PlaybackCommands.SLEPT, Bundle.EMPTY) })

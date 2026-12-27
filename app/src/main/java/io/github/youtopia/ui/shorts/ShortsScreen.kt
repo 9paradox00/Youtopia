@@ -259,6 +259,7 @@ fun ShortsScreen(
                     player = player,
                     state = playerState,
                     error = status.error.takeIf { short.id == video.id },
+                    report = status.report,
                     segments = status.segments,
                     details = details,
                     marks = marks,

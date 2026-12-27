@@ -10,18 +10,19 @@ import androidx.media3.test.utils.FakeMediaSource
 import androidx.media3.test.utils.FakeTimeline
 import androidx.media3.test.utils.FakeTimeline.TimelineWindowDefinition
 import androidx.media3.test.utils.TestExoPlayerBuilder
-import java.io.IOException
 import org.robolectric.RuntimeEnvironment
 
 /** Videos of ten seconds without a picture and a sound. Those with an error in [errors] fail with it instead, once each. */
 class FakeVideos : MediaSource.Factory {
-    val errors = ArrayDeque<IOException>()
+    val errors = ArrayDeque<Exception>()
 
     /** The videos asked for, in order. */
     val opened = mutableListOf<String>()
+    var onOpened: (videoId: String) -> Unit = {}
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
         opened += mediaItem.mediaId
+        onOpened(mediaItem.mediaId)
         val error = errors.removeFirstOrNull()
         val timeline = FakeTimeline(
             TimelineWindowDefinition.Builder().setUid(mediaItem.mediaId).setMediaItem(mediaItem)

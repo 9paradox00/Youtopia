@@ -3,10 +3,15 @@ package io.github.youtopia.playback
 import android.app.Application
 import androidx.core.net.toUri
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlaybackException
+import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.test.utils.FakeDataSource
@@ -70,6 +75,7 @@ class VideoPlaybackTest {
         DownloadRepository(RuntimeEnvironment.getApplication(), StandaloneDatabaseProvider(RuntimeEnvironment.getApplication()), core.streams, FakeDataSource.Factory(), { emptyList() }, scope),
         settings, scope, onSkipped = { skipped += it }, onSubtitlesRefused = {},
         ahead = ahead, aheadSelector = DefaultTrackSelector(RuntimeEnvironment.getApplication()), onDetails = { _, _ -> }, volume = Volume(player), isOnline = isOnline,
+        isVp9InHardware = { true },
     )
 
     @After
@@ -109,6 +115,55 @@ class VideoPlaybackTest {
         playback.retry()
         runMainLooperUntil { player.playbackState == Player.STATE_READY }
         assertNull(playback.status.value.error)
+    }
+
+    private fun breakdown() = ExoPlaybackException.createForRenderer(
+        MediaCodecDecoderException(IllegalStateException(), null), "video", 0,
+        Format.Builder().setSampleMimeType(MimeTypes.VIDEO_VP9).setWidth(1920).setHeight(1080).build(), C.FORMAT_HANDLED,
+        null, false, PlaybackException.ERROR_CODE_DECODING_FAILED,
+    )
+
+    private val asked get() = player.trackSelectionParameters.run { preferredVideoMimeTypes.firstOrNull() to maxVideoHeight }
+
+    /** What a real source tells once it has found the streams. */
+    private fun tellQualitiesOf(id: String) = playback.onResolved(
+        VideoItems.create(Video(id, "A")),
+        ResolvedVideo(isLive = false, voices = emptyList(), qualities = listOf(1080, 720).map { Quality(it, it * 16 / 9, it, 25, isInVp9 = true) }),
+    )
+
+    @Test
+    fun brokenDecoderIsTriedAgainAndThenAskedForLess() {
+        val seen = mutableListOf<Pair<String?, Int>>()
+        videos.onOpened = {
+            tellQualitiesOf(it)
+            seen += asked
+        }
+        repeat(3) { videos.errors += breakdown() }
+        ShadowLooper.idleMainLooper()
+        open(positionMs = 6_000)
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        val vp9 = MimeTypes.VIDEO_VP9 to 1080
+        // The first source is made before the video is known to be open.
+        assertEquals(listOf(vp9, MimeTypes.VIDEO_H264 to 1080, MimeTypes.VIDEO_H264 to 720), seen.drop(1))
+        assertNull(playback.status.value.error)
+        assertTrue(player.currentPosition >= 6_000)
+        // The next one gets its quality back, but not what doesn't work here.
+        open(Video("b", "B"))
+        tellQualitiesOf("b")
+        assertEquals(MimeTypes.VIDEO_H264 to 1080, asked)
+    }
+
+    @Test
+    fun whatExactlyIsBrokenIsToldInTheEnd() {
+        repeat(5) { videos.errors += breakdown() }
+        open()
+        runMainLooperUntil { playback.status.value.error != null }
+        assertEquals(5, videos.opened.size)
+        assertEquals(AppError.Unknown, playback.status.value.error)
+        assertEquals("DECODING_FAILED · video/x-vnd.on2.vp9 1920x1080 · IllegalStateException · Android 14", playback.status.value.report)
+        playback.retry()
+        assertNull(playback.status.value.report)
+        runMainLooperUntil { player.playbackState == Player.STATE_READY }
     }
 
     @Test

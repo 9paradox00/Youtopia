@@ -135,6 +135,7 @@ fun ShortPage(
     player: Player?,
     state: PlayerUiState?,
     error: AppError?,
+    report: String?,
     segments: List<SkipSegment>,
     details: VideoDetails?,
     marks: Map<Mark, Boolean>,
@@ -190,7 +191,7 @@ fun ShortPage(
             area.fillMaxWidth().onGloballyPositioned { if (isOpen) onBounds(it.boundsInWindow()) },
         )
         Box(area.width(width), Alignment.Center) {
-            if (isOpen && error != null) PlayerError(error, onRetry)
+            if (isOpen && error != null) PlayerError(error, report, onRetry)
             else Paused(isShown = isOpen && isLoaded && state != null && !state.isPlaying && !state.isBuffering && !isSeeking)
         }
         if (look.isAlone) return@BoxWithConstraints

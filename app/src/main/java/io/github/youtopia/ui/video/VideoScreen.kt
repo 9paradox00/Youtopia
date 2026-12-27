@@ -378,6 +378,7 @@ fun VideoScreen(
                         player = player,
                         state = playerState,
                         error = status.error,
+                        report = status.report,
                         segments = status.segments,
                         chapters = details?.chapters.orEmpty(),
                         storyboard = storyboard,
@@ -621,7 +622,7 @@ private fun VideoGlow(video: Video) {
 }
 
 @Composable
-fun PlayerError(error: AppError, onRetry: () -> Unit) {
+fun PlayerError(error: AppError, report: String?, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -635,6 +636,13 @@ fun PlayerError(error: AppError, onRetry: () -> Unit) {
             maxLines = 5,
         )
         RetryButton(onRetry)
+        if (report != null) Text(
+            text = report,
+            color = Color.White.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 4,
+        )
     }
 }
 

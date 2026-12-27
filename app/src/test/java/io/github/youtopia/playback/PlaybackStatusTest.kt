@@ -27,10 +27,10 @@ class PlaybackStatusTest {
     fun statusGoesThroughBundle() {
         listOf(
             PlaybackStatus(),
-            PlaybackStatus(AppError.Network, segments),
+            PlaybackStatus(AppError.Network, segments = segments),
             PlaybackStatus(AppError.VideoUnavailable("Private video")),
             PlaybackStatus(AppError.VideoUnavailable(null)),
-            PlaybackStatus(AppError.Unknown),
+            PlaybackStatus(AppError.Unknown, "DECODING_FAILED"),
             PlaybackStatus(next = Video("a", "A", author = "B", badge = "3:07", watched = WatchPosition(1, 2, 3)), nextAtMs = 5_000),
             PlaybackStatus(sleep = Sleep.After(15, 900_123)),
             PlaybackStatus(segments = segments, sleep = Sleep.AtEnd),

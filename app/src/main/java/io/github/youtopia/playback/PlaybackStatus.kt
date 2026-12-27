@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
  *
  * @property error why the video doesn't play, once the service has given up on it. The player's own error may come
  *   and go meanwhile, while other streams are being tried.
+ * @property report what exactly it was, see [report]. Null if [error] says it all
  * @property segments the parts that are skipped, in order
  * @property sleep when playback stops by itself, null if it doesn't
  * @property nextAtMs when [next] begins by itself, by [android.os.SystemClock.elapsedRealtime]. Null unless it's about to
@@ -24,6 +25,7 @@ import kotlinx.serialization.Serializable
  */
 data class PlaybackStatus(
     val error: AppError? = null,
+    val report: String? = null,
     val segments: List<SkipSegment> = emptyList(),
     val sleep: Sleep? = null,
     val next: Video? = null,
@@ -38,6 +40,7 @@ data class PlaybackStatus(
             AppError.Unknown -> UNKNOWN
         },
         REASON to (error as? AppError.VideoUnavailable)?.reason,
+        REPORT to report,
         SEGMENT_STARTS to segments.map { it.startMs }.toLongArray(),
         SEGMENT_ENDS to segments.map { it.endMs }.toLongArray(),
         SEGMENT_CATEGORIES to segments.map { it.category.id }.toTypedArray(),
@@ -52,6 +55,7 @@ data class PlaybackStatus(
     companion object {
         private const val ERROR = "error"
         private const val REASON = "reason"
+        private const val REPORT = "report"
         private const val NETWORK = "network"
         private const val UNAVAILABLE = "unavailable"
         private const val UNKNOWN = "unknown"
@@ -76,6 +80,7 @@ data class PlaybackStatus(
                     UNKNOWN -> AppError.Unknown
                     else -> null
                 },
+                report = bundle.getString(REPORT),
                 segments = starts.indices.mapNotNull { i ->
                     val category = SkipCategory.entries.find { it.id == categories.getOrNull(i) }
                     if (category == null || i >= ends.size) null else SkipSegment(starts[i], ends[i], category)
