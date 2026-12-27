@@ -73,6 +73,9 @@ import io.github.youtopia.tv.KnownTv
 import io.github.youtopia.tv.TvControl
 import io.github.youtopia.tv.TvKey
 import io.github.youtopia.tv.TvProgress
+import io.github.youtopia.ui.common.Cassette
+import io.github.youtopia.ui.common.CenteredMessage
+import io.github.youtopia.ui.common.RetryButton
 import io.github.youtopia.ui.common.LeftToRight
 import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.windowRoom
@@ -103,11 +106,17 @@ enum class RemoteSheet { Tvs, Full, Keyboard, Voice, Apps, Sleep, Subtitles }
 fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (RemoteSheet) -> Unit, onTakeBack: (Video, positionMs: Long) -> Unit) {
     val app = LocalContext.current.appContainer
     val control by app.tvs.control.collectAsStateWithLifecycle()
-    LifecycleStartEffect(isInFront) {
+    val tvs by app.tvs.state.collectAsStateWithLifecycle()
+    // The app may have been opened right here, before any TV has been found.
+    val hasTv = control != null || tvs.inReach.isNotEmpty()
+    LifecycleStartEffect(isInFront, hasTv) {
         if (isInFront) (app.tvs.control.value?.tv ?: app.tvs.state.value.inReach.firstOrNull())?.let(app.tvs::open)
         onStopOrDispose { if (isInFront) app.tvs.close() }
     }
-    val current = control ?: return
+    val current = control ?: return Box(Modifier.fillMaxSize().padding(contentPadding), Alignment.Center) {
+        if (tvs.isLooking || hasTv) Cassette()
+        else CenteredMessage(stringResource(R.string.tv_none_hint), title = stringResource(R.string.tv_none)) { RetryButton { app.tvs.look() } }
+    }
     val state by current.state.collectAsStateWithLifecycle()
     LaunchedEffect(current) { current.problems.collect { app.notices.tell(R.string.tv_not_sent) } }
 
@@ -366,13 +375,14 @@ private fun Volume(state: TvControl.State, control: TvControl) = GlassSurface(Mo
                 )
             }
             var chosen by remember { mutableStateOf<Float?>(null) }
-            val volume = chosen ?: state.volume ?: 0f
-            val percent = (volume * 100).roundToInt()
-            Line(volume, stringResource(R.string.tv_volume), "$percent%", Modifier.weight(1f), onDone = {
+            val volume = chosen ?: state.volume
+            val percent = volume?.let { (it * 100).roundToInt().toString() }
+            // The TV may not have told it yet.
+            Line(volume ?: 0f, stringResource(R.string.tv_volume), percent?.let { "$it%" }.orEmpty(), Modifier.weight(1f), onDone = {
                 chosen?.let(control::setVolume)
                 chosen = null
             }) { chosen = it }
-            Text("$percent", Modifier.width(32.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
+            Text(percent.orEmpty(), Modifier.width(32.dp), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
