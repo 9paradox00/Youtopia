@@ -69,7 +69,7 @@ newer).
 
 Outside the app a video goes on playing by default: in the small window or as sound only, with buttons in the notification
 shade and on the lock screen. “Pause when leaving” (in the player's settings and in “Account and settings”) stops it when you
-leave the app, though the small window goes on playing. “Pause when the screen goes off”, in the same places and on at first,
+leave the app, though the small window goes on playing. “Pause when the screen goes off”, in the same places and off at first too,
 stops it when the screen goes dark.
 
 While the video can be seen, even in the small window, there's nothing in the shade: the player appears there and on the lock

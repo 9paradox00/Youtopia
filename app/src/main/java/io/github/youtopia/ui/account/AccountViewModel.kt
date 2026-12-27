@@ -69,7 +69,7 @@ class AccountViewModel(
     }
 
     val pauseOnScreenOff: StateFlow<Boolean> =
-        settings.player.map { it.pauseOnScreenOff }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+        settings.player.map { it.pauseOnScreenOff }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setPauseOnScreenOff(pause: Boolean) {
         viewModelScope.launch { settings.setPauseOnScreenOff(pause) }
