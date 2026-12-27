@@ -390,6 +390,11 @@
     <string name="tv_keyboard">Type on the TV</string>
     <string name="tv_keyboard_hint">Open a search on the TV first: the text goes where it waits for it</string>
     <string name="tv_send_text">Send</string>
+    <string name="tv_voice">Speak to the TV</string>
+    <string name="tv_voice_speak">Speak</string>
+    <string name="tv_voice_not_allowed">Youtopia isn’t allowed to use the microphone. Allow it in the settings of the phone.</string>
+    <string name="tv_voice_nothing">Didn’t catch that. Tap the microphone to try again.</string>
+    <string name="tv_voice_none">This TV doesn’t take voice from the phone. Type instead: the phone’s keyboard has a microphone too.</string>
     <string name="tv_volume">Volume of the TV</string>
     <string name="tv_mute">Mute</string>
     <string name="tv_unmute">Unmute</string>

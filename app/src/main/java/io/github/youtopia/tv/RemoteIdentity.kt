@@ -10,6 +10,7 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
+import java.util.UUID
 
 /** What a TV knows this phone by: a key of its own, and a certificate that only says which key it is. */
 class RemoteIdentity(val key: PrivateKey, val certificate: X509Certificate) {
@@ -41,7 +42,7 @@ class RemoteIdentity(val key: PrivateKey, val certificate: X509Certificate) {
         private fun certificate(publicKey: ByteArray, key: PrivateKey): ByteArray {
             // SHA-256 with RSA.
             val algorithm = der(0x30, der(0x06, byteArrayOf(0x2a, 0x86.toByte(), 0x48, 0x86.toByte(), 0xf7.toByte(), 0x0d, 1, 1, 11)), der(0x05))
-            val name = der(0x30, der(0x31, der(0x30, der(0x06, byteArrayOf(0x55, 4, 3)), der(0x0c, "Youtopia".toByteArray()))))
+            val name = der(0x30, der(0x31, der(0x30, der(0x06, byteArrayOf(0x55, 4, 3)), der(0x0c, ownName().toByteArray()))))
             // The clock of a TV may be wrong.
             val validity = der(0x30, der(0x17, "200101000000Z".toByteArray()), der(0x18, "20990101000000Z".toByteArray()))
             val version = der(0xa0, der(0x02, byteArrayOf(2)))
@@ -52,6 +53,9 @@ class RemoteIdentity(val key: PrivateKey, val certificate: X509Certificate) {
             }.sign()
             return der(0x30, content, algorithm, der(0x03, byteArrayOf(0) + signature))
         }
+
+        /** A TV knows only the last one of those with the same name: a second phone at home would unlink the first. */
+        private fun ownName() = "Youtopia/" + UUID.randomUUID()
 
         private fun der(tag: Int, vararg parts: ByteArray): ByteArray = ByteArrayOutputStream().apply {
             val size = parts.sumOf { it.size }

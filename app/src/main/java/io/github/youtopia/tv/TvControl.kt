@@ -199,7 +199,9 @@ class TvControl internal constructor(
     fun openApp() {
         isToOpen = true
         if (_state.value.full?.isOn == false) press(TvKey.WakeUp)
-        hurry()
+        // It's connected even with another app over it.
+        val near = near()
+        if (link != null && near != null) job.child { quietly { ways.open(near) } } else hurry()
     }
 
     /** Rather than to wait until it's tried again. */
@@ -355,6 +357,14 @@ class TvControl internal constructor(
         val volume = _state.value.volume ?: return
         if (volume > 0) beforeMute = volume
         setVolume(if (volume > 0) 0f else beforeMute)
+    }
+
+    /** @return whether the TV has listened, see [FullLink.speak] */
+    suspend fun speak(sound: Flow<ByteArray>): Boolean = try {
+        fullLink?.speak(sound) == true
+    } catch (e: IOException) {
+        Log.w(TAG, "Not heard: ${e.safeDescription}")
+        false
     }
 
     fun write(text: String) {

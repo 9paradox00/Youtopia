@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To find a TV at home and send videos to it, since Android 17. It's only asked for along with that. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- To speak to a TV's assistant. It's only asked for along with that. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
     <!-- To turn a TV off at the time that was set: other alarms may come an hour late. -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -32,6 +37,10 @@
         <!-- To find the browser that opens the sign-in page. -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <!-- To have the phone understand what's said, for a search on a TV. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
         <!-- To tell the user that it's the one that has the links to YouTube. -->
         <package android:name="com.google.android.youtube" />

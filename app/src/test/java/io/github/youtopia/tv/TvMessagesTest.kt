@@ -96,4 +96,14 @@ class TvMessagesTest {
             folder.deleteRecursively()
         }
     }
+
+    @Test
+    fun `no two phones have the same name for a TV`() {
+        val folders = List(2) { kotlin.io.path.createTempDirectory().toFile() }
+        try {
+            assertEquals(2, folders.map { RemoteIdentity.of(it).certificate.subjectX500Principal.name }.toSet().size)
+        } finally {
+            folders.forEach { it.deleteRecursively() }
+        }
+    }
 }

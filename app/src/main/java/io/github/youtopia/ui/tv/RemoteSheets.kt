@@ -1,40 +1,71 @@
 package io.github.youtopia.ui.tv
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.playback.phoneLanguages
 import io.github.youtopia.tv.FullRemote
 import io.github.youtopia.tv.TvControl
-import io.github.youtopia.ui.common.SmallCassette
+import io.github.youtopia.tv.TvKey
+import io.github.youtopia.tv.loudness
+import io.github.youtopia.tv.microphone
+import io.github.youtopia.tv.recognizeSpeech
 import io.github.youtopia.ui.account.ownName
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -45,7 +76,10 @@ import java.io.IOException
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the remote control has opened. @param onSheet opens another one, or none */
 @Composable
@@ -70,7 +104,8 @@ fun BoxScope.RemoteSheets(sheet: RemoteSheet?, onSheet: (RemoteSheet?) -> Unit) 
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) { content() }
     }
     Sheet(RemoteSheet.Full) { FullLinking(control, state, onLinked = close) }
-    Sheet(RemoteSheet.Keyboard) { Keyboard(control) }
+    Sheet(RemoteSheet.Keyboard) { Keyboard(control, state.isInSmartTube, onDone = close) }
+    Sheet(RemoteSheet.Voice) { Voice(control, state.isInSmartTube, onDone = close) }
     Sheet(RemoteSheet.Apps) { Apps(control, state, onDone = close) }
     Sheet(RemoteSheet.Sleep) {
         val set = app.tvSleep.state.collectAsStateWithLifecycle().value?.takeIf { it.tvId == state.tv.id }
@@ -174,31 +209,125 @@ private fun FullLinking(control: TvControl, state: TvControl.State, onLinked: ()
 }
 
 @Composable
-private fun Keyboard(control: TvControl) {
+private fun Keyboard(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit) {
     val text = rememberTextFieldState()
+    // That's how its search is opened.
+    LaunchedEffect(isInSmartTube) { if (isInSmartTube) control.press(TvKey.Search) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetHeading(stringResource(R.string.tv_keyboard))
-        Hint(stringResource(R.string.tv_keyboard_hint))
+        if (!isInSmartTube) Hint(stringResource(R.string.tv_keyboard_hint))
         val send = {
-            if (text.text.isNotBlank()) control.write(text.text.toString())
+            if (text.text.isNotBlank()) {
+                control.write(text.text.toString().trim())
+                onDone()
+            }
         }
         Field(text, stringResource(R.string.search), KeyboardType.Text, maxLength = 200, isCode = false, send)
         Button(send.felt(), Modifier.align(Alignment.End).padding(end = 4.dp), enabled = text.text.isNotBlank()) { Text(stringResource(R.string.tv_send_text)) }
     }
 }
 
+/** @return whether the TV has listened until it was quiet again */
+private suspend fun TvControl.speakToAssistant(onLoudness: (Float) -> Unit): Boolean {
+    var loud = 0f
+    // One who has said something has finished once it's quiet.
+    var quietSince = 0L
+    var hasSpoken = false
+    @SuppressLint("MissingPermission")
+    val sound = microphone().onEach {
+        loud = loudness(it)
+        onLoudness(loud)
+    }
+    // Too long is still heard.
+    return withTimeoutOrNull(LONGEST_SPEECH_MS.milliseconds) {
+        speak(sound.takeWhile {
+            val now = SystemClock.elapsedRealtime()
+            if (loud > SPEECH) hasSpoken = true
+            if (loud > SPEECH || quietSince == 0L) quietSince = now
+            !hasSpoken || now - quietSince < QUIET_MS
+        })
+    } ?: true
+}
+
+/** Listens as long as it's open. */
+@Composable
+private fun Voice(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var isAllowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    // Nothing is said before the answer.
+    var isDenied by remember { mutableStateOf(false) }
+    val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        isAllowed = it
+        isDenied = !it
+    }
+    var loud by remember { mutableFloatStateOf(0f) }
+    var attempt by remember { mutableIntStateOf(0) }
+    // What there's to say about it if it hasn't worked.
+    var outcome by remember { mutableStateOf<Int?>(null) }
+    val done by rememberUpdatedState(onDone)
+    LaunchedEffect(isAllowed, attempt) {
+        if (!isAllowed) return@LaunchedEffect asking.launch(Manifest.permission.RECORD_AUDIO)
+        outcome = null
+        haptic.play(Touch.On)
+        val canPhone = SpeechRecognizer.isRecognitionAvailable(context)
+        // SmartTube takes the button for itself, and opens its search.
+        val isOwnSearch = isInSmartTube && canPhone
+        if (isOwnSearch) control.press(TvKey.Search)
+        if (isOwnSearch || !control.speakToAssistant { loud = it }) {
+            if (!canPhone) {
+                outcome = R.string.tv_voice_none
+                return@LaunchedEffect
+            }
+            @SuppressLint("MissingPermission")
+            val text = withTimeoutOrNull(LONGEST_SPEECH_MS.milliseconds) { recognizeSpeech(context) { loud = it } }
+            loud = 0f
+            if (text == null) {
+                outcome = R.string.tv_voice_nothing
+                return@LaunchedEffect
+            }
+            control.write(text)
+        }
+        done()
+    }
+    val size by animateFloatAsState(0.55f + 0.45f * loud, label = "loudness")
+    val color = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        val again = stringResource(R.string.tv_voice)
+        Box(
+            Modifier.size(120.dp).clip(CircleShape).clickable(enabled = outcome != null, onClickLabel = again) { attempt++ }
+                .drawBehind { drawCircle(color.copy(alpha = 0.25f), this.size.minDimension / 2 * size) },
+            Alignment.Center,
+        ) {
+            Icon(ImageVector.vectorResource(R.drawable.ic_mic), contentDescription = again, Modifier.size(40.dp))
+        }
+        Text(
+            when {
+                outcome != null -> stringResource(outcome!!)
+                isAllowed -> stringResource(R.string.tv_voice_speak)
+                isDenied -> stringResource(R.string.tv_voice_not_allowed)
+                else -> ""
+            },
+            Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
 @Composable
 private fun Apps(control: TvControl, state: TvControl.State, onDone: () -> Unit) {
     SheetHeading(stringResource(R.string.tv_apps))
-    val apps = state.tv.apps.mapNotNull { id -> appName(id)?.let { id to it } }
+    // The one that's connected can always be opened.
+    val apps = listOf("" to state.tv.appName) + state.tv.apps.mapNotNull { id -> appName(id)?.takeIf { it != state.tv.appName }?.let { id to it } }
     apps.forEach { (id, name) ->
-        LanguageRow(name, isSelected = id == state.full?.app) {
-            control.openThere("market://launch?id=$id")
+        LanguageRow(name, isSelected = name == state.full?.app?.let(::appName)) {
+            if (name == state.tv.appName) control.openApp() else control.openThere("market://launch?id=$id")
             onDone()
         }
     }
     Hint(stringResource(R.string.tv_apps_hint))
 }
+
+private val TvControl.State.isInSmartTube get() = full?.app?.let(::appName) == SMART_TUBE
 
 /** The TV only tells the ids. Null for what isn't an app to open, like the home screen. */
 internal fun appName(id: String): String? = when {
@@ -218,6 +347,9 @@ private val APP_NAMES = mapOf(
 )
 private val NOT_APPS = listOf("launcher", "tvrecommendations", "systemui", "katniss", "setupwraith", "inputmethod", "dreamx", "backdrop", "packageinstaller", "tungsten")
 private val COMMON_PARTS = setOf("com", "org", "net", "tv", "android", "androidtv", "app", "client", "google", "mobile", "stable", "beta", "release")
+private const val SPEECH = 0.12f
+private const val QUIET_MS = 1_500L
+private const val LONGEST_SPEECH_MS = 15_000L
 private val MINUTES = listOf(15, 30, 45, 60, 90, 120)
 
 /** After those of the phone. */

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -61,6 +62,7 @@ class TvRepositoryTest {
         override suspend fun press(key: TvKey) { told += "full $key" }
         override suspend fun write(text: String) { told += "write $text" }
         override suspend fun open(link: String) { told += "open $link" }
+        override suspend fun speak(sound: Flow<ByteArray>) = true
         override fun close() { told += "full close" }
     }
 

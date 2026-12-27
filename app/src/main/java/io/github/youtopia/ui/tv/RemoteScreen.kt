@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +91,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /** What the remote control may open over itself. */
-enum class RemoteSheet { Tvs, Full, Keyboard, Apps, Sleep, Subtitles }
+enum class RemoteSheet { Tvs, Full, Keyboard, Voice, Apps, Sleep, Subtitles }
 
 /**
  * The remote control of a TV: connected while it's in sight, and only then.
@@ -168,10 +169,10 @@ private fun TvControl.State.orFull(sheet: RemoteSheet) = if (full != null) sheet
 @Composable
 private fun NowOnTv(state: TvControl.State, control: TvControl, onTakeBack: () -> Unit, onSheet: (RemoteSheet) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val playing = state.playing
+    val playing = state.playing?.takeIf { state.isOn }
     GlassSurface(Modifier.fillMaxWidth(), shape = panelShape(28.dp)) {
         Column(Modifier.padding(12.dp), Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.heightIn(min = 60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = if (playing != null) 72.dp else 60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 if (playing != null) AsyncImage(
                     playing.video.thumbnailUrl ?: "https://i.ytimg.com/vi/${playing.video.id}/mqdefault.jpg", contentDescription = null,
                     Modifier.width(106.dp).aspectRatio(16f / 9).clip(panelShape(14.dp)), contentScale = ContentScale.Crop,
@@ -224,7 +225,8 @@ private fun TvTime(playing: TvControl.Playing, control: TvControl) {
         }
     }
     val durationMs = playing.progress.durationMs
-    if (durationMs <= 0) return
+    // It comes in a moment, and nothing should move then.
+    if (durationMs <= 0) return Spacer(Modifier.height(LineHeight))
     val shownMs = soughtMs ?: positionMs
     LeftToRight {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -256,7 +258,7 @@ private fun Line(
     val done by rememberUpdatedState(onDone)
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
     Canvas(
-        modifier.height(36.dp)
+        modifier.height(LineHeight)
             .semantics {
                 contentDescription = description
                 stateDescription = told
@@ -328,6 +330,8 @@ private fun ColumnScope.Buttons(state: TvControl.State, control: TvControl, onSh
         }
         Key(Icons.Default.Home, R.string.tv_home) { if (isFull) control.press(TvKey.Home) else onSheet(RemoteSheet.Full) }
         Key(ImageVector.vectorResource(R.drawable.ic_keyboard), R.string.tv_keyboard) { onSheet(state.orFull(RemoteSheet.Keyboard)) }
+        // Not every TV has someone to listen.
+        if (state.full?.takesVoice != false) Key(ImageVector.vectorResource(R.drawable.ic_mic), R.string.tv_voice) { onSheet(state.orFull(RemoteSheet.Voice)) }
     }
     // Which way time goes doesn't depend on the language.
     LeftToRight {
@@ -377,5 +381,6 @@ private fun Volume(state: TvControl.State, control: TvControl) = GlassSurface(Mo
 private fun Key(icon: ImageVector, text: Int, isEnabled: Boolean = true, onClick: () -> Unit) =
     GlassIconButton(icon, stringResource(text), onClick, size = 54.dp, iconSize = 26.dp, enabled = isEnabled, touch = Touch.Key)
 
+private val LineHeight = 36.dp
 private const val SEEK_MS = 10_000L
 private val PowerRed = Color(0xFFFF453A)
