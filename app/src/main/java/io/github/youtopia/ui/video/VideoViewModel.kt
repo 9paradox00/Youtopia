@@ -340,10 +340,15 @@ class VideoViewModel(
 
     /** Shows the open video large again. @param startMs where to go on, null to leave it where it is */
     fun reopen(startMs: Long?) {
+        val wasLeft = isLeftForTv.value
         setMinimized(false)
-        if (startMs != null) _player.value?.run {
-            seekTo(startMs)
-            play()
+        if (startMs == null && !wasLeft) return
+        viewModelScope.launch {
+            // The app may just be starting again.
+            _player.filterNotNull().first().run {
+                if (startMs != null) seekTo(startMs)
+                play()
+            }
         }
     }
 
@@ -447,9 +452,15 @@ class VideoViewModel(
         setShorts(shorts)
         setPlaylist(playlist)
         setVideo(video)
+        val wasLeft = isLeftForTv.value
         setMinimized(false)
         val controller = _player.value
-        if (controller != null) return play(controller)
+        if (controller != null) {
+            play(controller)
+            // The same one again: it's to be watched here now.
+            if (wasLeft) controller.play()
+            return
+        }
         // It may as well be on its way while the player is being made.
         quickStreams.getReadyToOpen(video)
         connect()

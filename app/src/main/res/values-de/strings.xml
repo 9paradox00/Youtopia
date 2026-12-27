@@ -346,7 +346,7 @@
     <string name="gesture_hold_side">Lange nahe am Rand drücken</string>
     <string name="gesture_hold_middle">Lange in der Mitte drücken</string>
     <string name="gesture_short_menu">Das Menü des Videos</string>
-    <string name="remote">Fernbedienung</string>
+    <string name="remote">Steuerung</string>
     <string name="send_to_tv">Auf dem TV ansehen</string>
     <string name="tv_choose">Auf welchem Fernseher?</string>
     <string name="tv_looking">Fernseher werden gesucht …</string>

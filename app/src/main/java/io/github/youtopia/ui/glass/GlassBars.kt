@@ -247,7 +247,8 @@ fun GlassNavigationBar(
         modifier = modifier
             .windowInsetsPadding(sideInsets)
             .navigationBarsPadding()
-            .padding(if (isAtSide) PaddingValues(start = BarPadding) else PaddingValues(bottom = BarPadding * 2)),
+            // Five of them would reach the bar at the top of a phone turned sideways.
+            .padding(if (isAtSide) PaddingValues(start = BarPadding, top = if (items.size > 4) GlassBarHeight else 0.dp) else PaddingValues(bottom = BarPadding * 2)),
         shape = if (isAtSide) panelShape(30.dp) else CircleShape,
         style = denseGlass(),
     ) {

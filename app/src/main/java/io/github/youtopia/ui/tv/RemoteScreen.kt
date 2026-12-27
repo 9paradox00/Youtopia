@@ -124,7 +124,11 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     Box(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp, vertical = 4.dp), Alignment.TopCenter) {
         val room = windowRoom()
         if (room.width > room.height && room.isWide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
-            Pad(state, current, onSheet, Modifier.weight(1f).fillMaxHeight())
+            // All of it fits into a phone turned sideways like this.
+            Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(12.dp)) {
+                Pad(state, current, onSheet, Modifier.weight(1f).fillMaxWidth())
+                Volume(state, current)
+            }
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                 NowOnTv(state, current, takeBack, onSheet)
                 Buttons(state, current, onSheet)
@@ -133,6 +137,7 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
             NowOnTv(state, current, takeBack, onSheet)
             Pad(state, current, onSheet, Modifier.weight(1f).fillMaxWidth())
             Buttons(state, current, onSheet)
+            Volume(state, current)
         }
     }
 }
@@ -360,7 +365,6 @@ private fun ColumnScope.Buttons(state: TvControl.State, control: TvControl, onSh
             Key(ImageVector.vectorResource(Media3R.drawable.media3_icon_next), R.string.next_video, isEnabled = isThere && state.hasNext, onClick = control::next)
         }
     }
-    Volume(state, control)
 }
 
 @Composable
