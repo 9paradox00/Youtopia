@@ -63,7 +63,7 @@ class VideoPlaybackTest {
     private var segments = emptyList<SponsorSegment>()
     private val skipped = mutableListOf<SkipSegment>()
 
-    private val shorts = QuickStreams(scope, ask = { id, _ -> QuickVideo("", null, VideoStreams(StreamSource.Hls(id), isLive = false, volume = 1f)) }, core.streams::streams, now = { 0 })
+    private val shorts = QuickStreams(scope, ask = { id, _, _ -> QuickVideo("", null, VideoStreams(StreamSource.Hls(id), isLive = false, volume = 1f)) }, core.streams::streams, now = { 0 })
 
     private val ahead = ShortsAheadControl().let {
         ShortsAhead(player, DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), it).setMediaSourceFactory(videos).build(), it, PortionLoadControl(), shorts, scope)

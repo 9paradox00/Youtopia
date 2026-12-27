@@ -45,7 +45,7 @@ class ShortsAheadTest {
     private val control = ShortsAheadControl()
     private val ahead = control.let {
         val manager = DefaultPreloadManager.Builder(RuntimeEnvironment.getApplication(), ShortsAheadOrder(), it).setMediaSourceFactory(videos).build()
-        ShortsAhead(player, manager, it, PortionLoadControl(), QuickStreams(scope, { id, _ -> lookedUp += id; null }, { error("Not asked for") }, { 0 }), scope).apply { follow(around) }
+        ShortsAhead(player, manager, it, PortionLoadControl(), QuickStreams(scope, { id, _, _ -> lookedUp += id; null }, { error("Not asked for") }, { 0 }), scope).apply { follow(around) }
     }
 
     @After

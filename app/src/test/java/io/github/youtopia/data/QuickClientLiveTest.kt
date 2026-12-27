@@ -44,7 +44,7 @@ class QuickClientLiveTest {
         val (page, pageTime) = measureTimedValue { quick.page(null) }
         println("Page of ${page.entries.size} in $pageTime")
         assertTrue(page.entries.size > 3)
-        val (found, time) = measureTimedValue { page.entries.map { async { measureTimedValue { quick.find(it.id, isWhole = false) } } }.awaitAll() }
+        val (found, time) = measureTimedValue { page.entries.map { async { measureTimedValue { quick.find(it.id, isWhole = false) {} } } }.awaitAll() }
         println("Found in $time: ${found.map { it.duration.inWholeMilliseconds }}")
         val shorts = found.mapNotNull { it.value }
         assertTrue(shorts.size > found.size / 2)
@@ -60,7 +60,7 @@ class QuickClientLiveTest {
     @Test
     fun whatHasSurroundSoundIsLeftToTheCore() = runBlocking {
         suspend fun isFound(id: String, isWhole: Boolean = true): Boolean {
-            val (found, time) = measureTimedValue { quick.find(id, isWhole) }
+            val (found, time) = measureTimedValue { quick.find(id, isWhole) {} }
             println("$id for $playable: ${found?.title} in $time")
             return found != null
         }

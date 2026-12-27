@@ -31,6 +31,7 @@ import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.StreamCheck
 import io.github.youtopia.data.StreamRepository
+import io.github.youtopia.data.StreamServer
 import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Recommendations
 import io.github.youtopia.data.ShownVideos
@@ -128,7 +129,7 @@ class AppContainer(val context: Context) {
 
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val streams by lazy {
-        val check = StreamCheck { url -> httpStack.open(url).apply { setRequestProperty("User-Agent", DefaultHeaders.APP_USER_AGENT) } }
+        val check = StreamCheck(::openStream)
         val proofless = object : ProoflessClients {
             override suspend fun tv(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.tv(videoId) }
             override suspend fun headset(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.headset(videoId) }
@@ -140,7 +141,7 @@ class AppContainer(val context: Context) {
     val quickStreams by lazy {
         // The core is what the first request goes through.
         core
-        QuickStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::find, streams::streams, SystemClock::elapsedRealtime).also { quick ->
+        QuickStreams(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::find, streams::streams, SystemClock::elapsedRealtime, StreamServer(::openStream)::connect).also { quick ->
             scope.launch(Dispatchers.Main.immediate) { context.networkChanges().collect { quick.forget() } }
         }
     }
@@ -180,6 +181,8 @@ class AppContainer(val context: Context) {
     /** One for all that keeps streams: they share a file. */
     private val database by lazy(::createDatabase)
     val httpStack by lazy { HttpStack(context) }
+    private fun openStream(url: String) = httpStack.open(url).apply { setRequestProperty("User-Agent", DefaultHeaders.APP_USER_AGENT) }
+
     /** Reads the streams. */
     val http: DataSource.Factory by lazy(::createHttp)
     /**

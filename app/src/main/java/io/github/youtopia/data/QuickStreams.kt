@@ -4,9 +4,11 @@ import android.util.Log
 import java.io.IOException
 import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
@@ -25,16 +27,21 @@ class QuickVideo(val title: String, val author: String?, val streams: VideoStrea
  *
  * @param ask the quick way, null if it doesn't give this one. As a whole it's with what Shorts have no use for: subtitles
  * and the frames to seek by.
+ * @param ask is told the address of a stream as soon as it's known, which is well before the rest of the answer is read
  * @param usual the core's way
+ * @param connect see [StreamServer]
  * @param now in milliseconds, only to compare
  */
 class QuickStreams(
     private val scope: CoroutineScope,
-    private val ask: suspend (videoId: String, isWhole: Boolean) -> QuickVideo?,
+    private val ask: suspend (videoId: String, isWhole: Boolean, onAddress: (String) -> Unit) -> QuickVideo?,
     private val usual: suspend (videoId: String) -> VideoStreams,
     private val now: () -> Long,
+    private val connect: suspend (address: String) -> Unit = {},
 ) {
-    private class Asked(val answer: Deferred<QuickVideo?>, val isWhole: Boolean, val atMs: Long)
+    private class Asked(val answer: Deferred<QuickVideo?>, val address: CompletableDeferred<String?>, val isWhole: Boolean, val atMs: Long) {
+        var isConnected = false
+    }
 
     /** The last ones. */
     private val asked = object : LinkedHashMap<String, Asked>() {
@@ -58,6 +65,18 @@ class QuickStreams(
         if (askedAt.size < MAX_AN_HOUR) lookUpAhead(listOf(it))
     }
 
+    /**
+     * For one that's being opened: looks it up if it isn't yet, and connects to the server it's on while the player gets ready.
+     */
+    fun getReadyToOpen(video: Video) {
+        if (video.isLive || isRefused(video.id)) return
+        lookUpAhead(listOf(video))
+        val asked = asked[video.id] ?: return
+        if (asked.isConnected) return
+        asked.isConnected = true
+        scope.launch { asked.address.await()?.let { connect(it) } }
+    }
+
     /** They're only given away to the network they've been asked from. */
     fun forget() = asked.clear()
 
@@ -71,6 +90,7 @@ class QuickStreams(
     }
 
     suspend fun streams(video: Video): VideoStreams {
+        getReadyToOpen(video)
         // What's on now is only given the usual way.
         val found = if (video.isLive || isRefused(video.id)) null else find(video.id, isWhole = !video.isShorts)
         if (found == null) {
@@ -103,9 +123,10 @@ class QuickStreams(
 
     private fun answer(videoId: String, isWhole: Boolean): Deferred<QuickVideo?> {
         asked[videoId]?.takeIf { (it.isWhole || !isWhole) && now() - it.atMs < FRESH_MS && !it.hasFailed }?.let { return it.answer }
+        val address = CompletableDeferred<String?>()
         val answer = scope.async {
             try {
-                ask(videoId, isWhole)
+                ask(videoId, isWhole, address::complete)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -113,11 +134,13 @@ class QuickStreams(
             } catch (e: Exception) {
                 Log.w(TAG, "Not the quick way: ${e.safeDescription}")
                 null
+            } finally {
+                address.complete(null)
             }
         }
         asked.remove(videoId)
         askedAt += now()
-        asked[videoId] = Asked(answer, isWhole, now())
+        asked[videoId] = Asked(answer, address, isWhole, now())
         return answer
     }
 
@@ -134,6 +157,10 @@ class QuickStreams(
 
         /** YouTube gives them away for six hours. */
         private const val FRESH_MS = 5 * 60 * 60 * 1000L
+
+        /** Of any of its streams: they're all on the same server. */
+        internal fun address(player: JSONObject): String? =
+            player.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")?.optJSONObject(0)?.optString("url")?.ifEmpty { null }
 
         /** @return null if it can't be played like this */
         internal fun read(player: JSONObject, isWhole: Boolean): QuickVideo? {

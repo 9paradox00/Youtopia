@@ -451,7 +451,7 @@ class VideoViewModel(
         val controller = _player.value
         if (controller != null) return play(controller)
         // It may as well be on its way while the player is being made.
-        quickStreams.lookUpAhead(listOf(video))
+        quickStreams.getReadyToOpen(video)
         connect()
     }
 

@@ -123,6 +123,11 @@ The beginning of the home feed is kept on the device (`KeptHome`), so there's so
 without a network. The new videos take its place once they're there, or come below what's being looked at if it's been
 scrolled already.
 
+While the player is getting ready, the app already connects to the server the video is on, and asks for its beginning along
+with the table of contents. At first only some twenty seconds are loaded, and full portions once the video is really being
+watched: leaving it early costs little. What has been loaded is kept in a cache (up to 400 MB, less on a phone with little
+free space), so going back to a video doesn't load it again.
+
 ## Touch feedback
 
 Presses and gestures answer with a short vibration that tells what has happened:

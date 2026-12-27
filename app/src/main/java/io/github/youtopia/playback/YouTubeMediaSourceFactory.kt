@@ -94,6 +94,7 @@ class YouTubeMediaSourceFactory(
         private var isReleased = false
         private var child: MediaSource? = null
         private var error: IOException? = null
+        @Volatile private var isFromStart = false
 
         override fun getMediaItem(): MediaItem = item
 
@@ -152,7 +153,9 @@ class YouTubeMediaSourceFactory(
                     }
                     voices = manifest.voices()
                     qualities = manifest.qualities()
-                    DashMediaSource.Factory(kept(video, http)).setLoadErrorHandlingPolicy(subtitlesMayFail).createMediaSource(manifest, item)
+                    val bytesOn = manifest.firstBytes()
+                    val readOn = DataSource.Factory { ReadOnDataSource(http.createDataSource()) { if (isFromStart) bytesOn[it.toString()] ?: 0 else 0 } }
+                    DashMediaSource.Factory(kept(video, readOn)).setLoadErrorHandlingPolicy(subtitlesMayFail).createMediaSource(manifest, item)
                 }
                 is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
                 is StreamSource.Hls -> hls.createMediaSource(item.withUri(source.url))
@@ -171,8 +174,10 @@ class YouTubeMediaSourceFactory(
         override fun onChildSourceInfoRefreshed(childSourceId: Int, mediaSource: MediaSource, newTimeline: Timeline) =
             refreshSourceInfo(ItemTimeline(newTimeline, item))
 
-        override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod =
-            checkNotNull(child).createPeriod(id, allocator, startPositionUs)
+        override fun createPeriod(id: MediaSource.MediaPeriodId, allocator: Allocator, startPositionUs: Long): MediaPeriod {
+            isFromStart = startPositionUs == 0L
+            return checkNotNull(child).createPeriod(id, allocator, startPositionUs)
+        }
 
         override fun releasePeriod(mediaPeriod: MediaPeriod) = checkNotNull(child).releasePeriod(mediaPeriod)
 

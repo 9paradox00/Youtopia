@@ -27,14 +27,17 @@ class QuickStreamsTest {
     private val asked = mutableListOf<String>()
     private var answer: suspend (String) -> QuickVideo? = { QuickVideo("T", "A", streams("quick")) }
     private var now = 0L
+    private val connected = mutableListOf<String>()
     private val shorts = QuickStreams(
         CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        ask = { id, isWhole ->
+        ask = { id, isWhole, onAddress ->
+            onAddress("https://$id")
             asked += if (isWhole) "$id whole" else id
             answer(id)
         },
         usual = { streams("usual") },
         now = { now },
+        connect = { connected += it },
     )
 
     private fun streams(from: String) = VideoStreams(StreamSource.Hls(from), isLive = false, volume = 1f)
@@ -52,6 +55,18 @@ class QuickStreamsTest {
         now = 6 * 60 * 60 * 1000L
         way("a")
         assertEquals("it's no good for long", listOf("a", "b", "a"), asked)
+    }
+
+    @Test
+    fun onlyTheOpenedOneIsConnectedToAndOnce() = runTest {
+        shorts.lookUpAhead(listOf(short("a"), short("b")))
+        assertEquals(emptyList<String>(), connected)
+        shorts.getReadyToOpen(short("a"))
+        way("a")
+        assertEquals(listOf("https://a"), connected)
+        assertEquals("it has been looked up already", listOf("a", "b"), asked)
+        shorts.getReadyToOpen(Video("live", "L", isLive = true))
+        assertEquals(listOf("a", "b"), asked)
     }
 
     @Test

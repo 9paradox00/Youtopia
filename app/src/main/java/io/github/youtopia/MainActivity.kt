@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.ui.common.Scaled
 import io.github.youtopia.ui.feed.LocalWatchPositions
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeLink(intent)
+        // Its screen is only made after this. Not when the app is just starting: that has enough to do.
+        (link as? YouTubeLink.ToVideo)?.let { appContainer.quickStreams.getReadyToOpen(Video(it.id, title = "", isShorts = it.isShorts)) }
     }
 
     private fun takeLink(intent: Intent) {

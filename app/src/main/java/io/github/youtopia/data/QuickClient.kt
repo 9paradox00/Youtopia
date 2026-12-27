@@ -23,8 +23,8 @@ class QuickClient(private val kept: SharedPreferences, private val canPlay: (mim
     @Volatile
     private var isRenewed = false
 
-    /** Null if it can't be had like this. @param isWhole see [QuickStreams] */
-    suspend fun find(videoId: String, isWhole: Boolean): QuickVideo? = withContext(Dispatchers.IO) {
+    /** Null if it can't be had like this. @param isWhole and [onAddress] see [QuickStreams] */
+    suspend fun find(videoId: String, isWhole: Boolean, onAddress: (String) -> Unit): QuickVideo? = withContext(Dispatchers.IO) {
         val visitor = visitor()
         val hasSurround = async { isWhole && hasSurround(videoId, visitor) }
         var answer = QuickRequests.player(videoId, visitor)
@@ -34,8 +34,17 @@ class QuickClient(private val kept: SharedPreferences, private val canPlay: (mim
             val other = newVisitor()
             if (other != visitor) answer = QuickRequests.player(videoId, other)
         }
+        QuickStreams.address(answer)?.let(onAddress)
         // It's only given to the core.
-        QuickStreams.read(answer, isWhole)?.takeUnless { hasSurround.await() }.also { hasSurround.cancel() }
+        read(answer, isWhole)?.takeUnless { hasSurround.await() }.also { hasSurround.cancel() }
+    }
+
+    private fun read(answer: JSONObject, isWhole: Boolean): QuickVideo? = try {
+        QuickStreams.read(answer, isWhole)
+    } catch (e: RuntimeException) {
+        // Now and then the core trips over an answer it reads well the next time. The usual way would take a second longer.
+        Log.w(TAG, "Read once more: ${e.safeDescription}")
+        QuickStreams.read(answer, isWhole)
     }
 
     /** Asked at the same time as for the rest, so that it takes no longer. False if there's no telling. */
