@@ -1,7 +1,6 @@
 package io.github.youtopia.ui.tv
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,11 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.R as Media3R
@@ -86,7 +81,6 @@ import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.common.windowRoom
 import io.github.youtopia.ui.glass.GlassBar
 import io.github.youtopia.ui.glass.GlassBarHeight
-import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.GlassSurface
@@ -131,13 +125,17 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     val takeBack: () -> Unit = { current.takeBack()?.let { (video, positionMs) -> onTakeBack(video, positionMs) } }
     if (isRemoteSideways()) return SidewaysRemote(state, current, contentPadding, takeBack, onSheet)
     Box(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp, vertical = 4.dp), Alignment.TopCenter) {
-        val sizes = if (windowRoom().height < LowHeight) KeySizes.Small else KeySizes.Usual
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize(), Arrangement.spacedBy(sizes.gap)) {
+        val isLow = windowRoom().height < LowHeight
+        val strip = if (isLow) 48.dp else 56.dp
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize(), Arrangement.spacedBy(if (isLow) 10.dp else 14.dp)) {
             NowOnTv(state, current)
-            Extras(state, sizes, takeBack, onSheet)
-            Pad(state, current, onSheet, Modifier.weight(1f).fillMaxWidth())
-            Keys(state, current, sizes, onSheet)
-            Volume(state, current)
+            ExtraStrip(state, strip, takeBack, onSheet)
+            Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                UprightVolume(state, current, Modifier.width(44.dp).fillMaxHeight())
+                Pad(state, current, onSheet, Modifier.weight(1f).fillMaxHeight())
+            }
+            KeyStrip(tvKeys(state, current, onSheet), strip)
+            PlayerStrip(state, current, strip)
         }
     }
 }
@@ -218,31 +216,10 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl) {
     }
 }
 
-/** What an ordinary remote control doesn't have. */
-@Composable
-private fun Extras(state: TvControl.State, sizes: KeySizes, onTakeBack: () -> Unit, onSheet: (RemoteSheet) -> Unit) {
-    val isPlaying = state.playing != null && state.isOn
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        GlassButtonSurface(onTakeBack, Modifier.weight(1f).height(sizes.extra), style = keyGlass(), enabled = isPlaying) {
-            val color = LocalContentColor.current.copy(alpha = if (isPlaying) 1f else DISABLED)
-            Row(Modifier.padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_phone), contentDescription = null, Modifier.size(20.dp), tint = color)
-                val style = MaterialTheme.typography.labelLarge
-                Text(
-                    stringResource(R.string.tv_take_back), color = color, maxLines = 1, style = style,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
-                )
-            }
-        }
-        extraKeys(state, onSheet).forEach {
-            GlassIconButton(ImageVector.vectorResource(it.icon), stringResource(it.text), it.onClick, size = sizes.extra, style = keyGlass(), enabled = it.isEnabled)
-        }
-    }
-}
-
 /** @param label a short [text], for under the icon */
 internal class RemoteKey(val icon: Int, val text: Int, val label: Int = text, val isEnabled: Boolean = true, val onClick: () -> Unit)
 
+/** What an ordinary remote control doesn't have. */
 internal fun extraKeys(state: TvControl.State, onSheet: (RemoteSheet) -> Unit) = listOf(
     RemoteKey(R.drawable.ic_subtitles, R.string.subtitles, isEnabled = state.playing != null && state.isOn) { onSheet(RemoteSheet.Subtitles) },
     RemoteKey(R.drawable.ic_apps, R.string.tv_apps, R.string.tv_label_apps) { onSheet(state.orFull(RemoteSheet.Apps)) },
@@ -394,79 +371,33 @@ internal fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteShe
 }
 
 @Composable
-private fun Keys(state: TvControl.State, control: TvControl, sizes: KeySizes, onSheet: (RemoteSheet) -> Unit) {
-    // Smaller where five of them don't fit side by side.
-    @Composable
-    fun RowScope.Key(key: RemoteKey) = GlassIconButton(
-        ImageVector.vectorResource(key.icon), stringResource(key.text), key.onClick,
-        Modifier.weight(1f, fill = false).widthIn(max = sizes.key).aspectRatio(1f),
-        size = sizes.key, iconSize = 26.dp, style = keyGlass(), enabled = key.isEnabled, touch = Touch.Key,
-    )
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { tvKeys(state, control, onSheet).forEach { Key(it) } }
-    // Which way time goes doesn't depend on the language.
-    LeftToRight {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            val (before, after) = playerKeys(state, control)
-            before.forEach { Key(it) }
-            PlayKey(state.showsPause, state.canPlay, sizes.play, control::playPause)
-            after.forEach { Key(it) }
-        }
-    }
-}
-
-/** The one that's needed the most, in the colour of the app. */
-@Composable
-private fun PlayKey(isPlaying: Boolean, isEnabled: Boolean, size: Dp, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    GlassButtonSurface(onClick, Modifier.size(size), style = keyGlass(), enabled = isEnabled, touch = Touch.Key) {
-        if (isEnabled) Box(Modifier.matchParentSize().background(colors.primary))
-        AnimatedContent(isPlaying, label = "play") {
-            Icon(
-                ImageVector.vectorResource(if (it) Media3R.drawable.media3_icon_pause else Media3R.drawable.media3_icon_play),
-                stringResource(if (it) R.string.pause else R.string.play), Modifier.size(size / 2),
-                tint = if (isEnabled) colors.onPrimary else colors.onSurface.copy(alpha = DISABLED),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Volume(state: TvControl.State, control: TvControl) = LeftToRight {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        MuteIcon(state, control)
-        VolumeSlider(state, control, isUpright = false, Modifier.weight(1f).height(36.dp))
-        LouderIcon(control)
-    }
-}
-
-@Composable
 internal fun UprightVolume(state: TvControl.State, control: TvControl, modifier: Modifier) =
     Column(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         LouderIcon(control)
-        VolumeSlider(state, control, isUpright = true, Modifier.weight(1f).width(40.dp))
+        VolumeSlider(state, control, Modifier.weight(1f).width(40.dp))
         MuteIcon(state, control)
     }
 
 private val TvControl.State.isSilent get() = isMuted || volume == 0f
 
 @Composable
-private fun VolumeSlider(state: TvControl.State, control: TvControl, isUpright: Boolean, modifier: Modifier) {
+private fun VolumeSlider(state: TvControl.State, control: TvControl, modifier: Modifier) {
     var chosen by remember { mutableStateOf<Float?>(null) }
     // The TV may not have told it yet.
     val volume = chosen ?: state.volume ?: 0f
     val told = (chosen ?: state.volume)?.let { "${(it * 100).roundToInt()}%" }.orEmpty()
     GlassSurface(
-        modifier.setting(volume, stringResource(R.string.tv_volume), told, isUpright, onDone = {
+        modifier.setting(volume, stringResource(R.string.tv_volume), told, isUpright = true, onDone = {
             chosen?.let(control::setVolume)
             chosen = null
         }) { chosen = it },
         shape = CircleShape,
         style = outlinedGlass(),
-        contentAlignment = if (isUpright) Alignment.BottomStart else Alignment.TopStart,
+        contentAlignment = Alignment.BottomStart,
     ) {
         val shown = (if (chosen == null) animateFloatAsState(volume, label = "volume").value else volume).coerceIn(0f, 1f)
         Box(
-            (if (isUpright) Modifier.fillMaxWidth().fillMaxHeight(shown) else Modifier.fillMaxHeight().fillMaxWidth(shown))
+            Modifier.fillMaxWidth().fillMaxHeight(shown)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.isSilent && chosen == null) 0.12f else 0.38f)),
         )
     }
@@ -485,12 +416,6 @@ private fun LouderIcon(control: TvControl) =
 private fun VolumeIcon(icon: Int, text: Int, tint: Color, onClick: () -> Unit) = Box(
     Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick.felt(Touch.Key)), Alignment.Center,
 ) { Icon(ImageVector.vectorResource(icon), stringResource(text), Modifier.size(24.dp), tint = tint) }
-
-private enum class KeySizes(val key: Dp, val play: Dp, val extra: Dp, val gap: Dp) {
-    Usual(key = 60.dp, play = 72.dp, extra = 48.dp, gap = 16.dp),
-    /** For a phone turned sideways, or a small one. */
-    Small(key = 50.dp, play = 60.dp, extra = 44.dp, gap = 10.dp),
-}
 
 internal val LowHeight = 700.dp
 private val TimeHeight = 22.dp
