@@ -21,8 +21,8 @@ import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.AppException
 import io.github.youtopia.data.FakeCore
-import io.github.youtopia.data.QuickVideo
 import io.github.youtopia.data.QuickStreams
+import io.github.youtopia.data.QuickVideo
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.StreamSource
@@ -34,6 +34,7 @@ import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.settings.PlayerSettings
 import io.reactivex.Observable
 import java.io.IOException
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -118,6 +120,12 @@ class VideoPlaybackTest {
         assertNull(playback.status.value.error)
     }
 
+    /** The clock only goes while the player works, and it doesn't between two tries. */
+    private fun runWithClockUntil(isSo: () -> Boolean) = runMainLooperUntil {
+        ShadowSystemClock.advanceBy(Duration.ofMillis(10))
+        isSo()
+    }
+
     private fun breakdown() = ExoPlaybackException.createForRenderer(
         MediaCodecDecoderException(IllegalStateException(), null), "video", 0,
         Format.Builder().setSampleMimeType(MimeTypes.VIDEO_VP9).setWidth(1920).setHeight(1080).build(), C.FORMAT_HANDLED,
@@ -142,7 +150,7 @@ class VideoPlaybackTest {
         repeat(3) { videos.errors += breakdown() }
         ShadowLooper.idleMainLooper()
         open(positionMs = 6_000)
-        runMainLooperUntil { player.playbackState == Player.STATE_READY }
+        runWithClockUntil { player.playbackState == Player.STATE_READY }
         val vp9 = MimeTypes.VIDEO_VP9 to 1080
         // The first source is made before the video is known to be open.
         assertEquals(listOf(vp9, MimeTypes.VIDEO_H264 to 1080, MimeTypes.VIDEO_H264 to 720), seen.drop(1))
@@ -158,7 +166,7 @@ class VideoPlaybackTest {
     fun whatExactlyIsBrokenIsToldInTheEnd() {
         repeat(5) { videos.errors += breakdown() }
         open()
-        runMainLooperUntil { playback.status.value.error != null }
+        runWithClockUntil { playback.status.value.error != null }
         assertEquals(5, videos.opened.size)
         assertEquals(AppError.Unknown, playback.status.value.error)
         assertEquals("DECODING_FAILED · video/x-vnd.on2.vp9 1920x1080 · IllegalStateException · Android 14", playback.status.value.report)
