@@ -4,6 +4,7 @@ import android.app.Application
 import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -54,20 +55,42 @@ class StreamRepositoryTest {
         assertEquals(11, core.switched)
     }
 
+    private fun of(name: String): MediaItemFormatInfo =
+        info("https://a.example/$name", "getClientInfo" to { client(name) }, "createMpdStream" to { name.byteInputStream() })
+
+    private suspend fun FakeCore.found() = (streams.streams("id").source as StreamSource.DashManifest).xml.decodeToString()
+
     @Test
-    fun clientWithoutItsProofIsTheLastResort() = runTest {
-        fun of(client: String, url: String) = info(url, "getClientInfo" to { client(client) }, "createMpdStream" to { client.byteInputStream() })
-        suspend fun FakeCore.found() = (streams.streams("id").source as StreamSource.DashManifest).xml.decodeToString()
-        val clients = ArrayDeque(listOf(of("TV_SAMSUNG", "https://a.example/v?itag=137"), of("TV_DOWNGRADED", "https://a.example/v?itag=137")))
+    fun streamsThatAreRefusedAreTheLastResort() = runTest {
+        val clients = ArrayDeque(listOf("TV", "TV_SAMSUNG", "TV_DOWNGRADED").map(::of))
         val core = FakeCore { clients.removeFirst() }
+        core.isRefused = { !it.endsWith("TV_DOWNGRADED") }
         assertEquals("TV_DOWNGRADED", core.found())
-        assertEquals(1, core.switched)
-        // It has the proof.
-        assertEquals("TV_SAMSUNG", FakeCore { of("TV_SAMSUNG", "https://a.example/v?itag=137&pot=abc") }.found())
-        // There's no other: a minute is better than nothing.
-        val alone = FakeCore { of("TV_SAMSUNG", "https://a.example/v?itag=137") }
+        assertEquals(2, core.switched)
+        // There's no other: a minute is better than nothing. The same one isn't asked for ever.
+        val alone = FakeCore { of("TV_SAMSUNG") }
+        alone.isRefused = { true }
         assertEquals("TV_SAMSUNG", alone.found())
         assertEquals(1, alone.switched)
+    }
+
+    @Test
+    fun anotherWayIsTakenWhenTheCoreIsStuck() = runTest {
+        val gate = CountDownLatch(1)
+        val core = FakeCore {
+            gate.await()
+            of("TV")
+        }
+        core.withoutProof = { of("TV_DOWNGRADED") }
+        assertEquals("TV_DOWNGRADED", core.found())
+        // The core is still busy, so it isn't even asked.
+        core.info = { error("asked") }
+        assertEquals("TV_DOWNGRADED", core.found())
+        // Refused there as well, there's nothing but to wait.
+        core.info = { of("TV") }
+        core.isRefused = { it.endsWith("TV_DOWNGRADED") }
+        gate.countDown()
+        assertEquals("TV", core.found())
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.youtopia.playback
 
 import android.media.MediaCodec
 import android.os.Build
+import android.webkit.WebView
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
@@ -42,6 +43,10 @@ fun PlaybackException.report(httpStatus: Int?): String {
         format?.run { listOfNotNull(codecs ?: sampleMimeType, "${width}x$height".takeIf { width > 0 }).joinToString(" ") },
         chain.filterIsInstance<MediaCodec.CodecException>().firstOrNull()?.diagnosticInfo?.substringAfterLast('.')
             ?: chain.last().javaClass.simpleName.takeIf { httpStatus == null },
+        // The proof for YouTube is made in it, see StreamRepository.
+        httpStatus?.let { "WebView ${webViewVersion()}" },
         "Android ${Build.VERSION.RELEASE}",
     ).joinToString(" · ")
 }
+
+private fun webViewVersion(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WebView.getCurrentWebViewPackage()?.versionName else null

@@ -112,6 +112,7 @@ class VideoPlaybackTest {
         runMainLooperUntil { playback.status.value.error != null }
         assertEquals(5, videos.opened.size)
         assertEquals(4, core.switched)
+        assertEquals("IO_BAD_HTTP_STATUS · HTTP 403 · WebView null · Android 14", playback.status.value.report)
         playback.retry()
         runMainLooperUntil { player.playbackState == Player.STATE_READY }
         assertNull(playback.status.value.error)

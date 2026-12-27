@@ -7,8 +7,13 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaSubtitle
 import com.liskovsoft.youtubeapi.formatbuilders.utils.MediaFormatUtils
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Where to get a video from.
@@ -16,9 +21,26 @@ import kotlinx.coroutines.withContext
  * The core asks YouTube on behalf of one of YouTube's own apps (a TV, a browser and so on), here called a client. To
  * some of them YouTube offers only SABR, a protocol of its own that Media3 can't play, so this goes through the
  * clients until one gets something else. The core goes on with the client that worked.
+ *
+ * Some clients have to prove what they are, and not every device can do that: then YouTube refuses all but the first
+ * minute, or the core waits for long. So nothing is taken on trust: what's found is checked, and if there's nothing for
+ * a while, it's looked for another way as well.
+ *
+ * @param isRefused whether YouTube doesn't give away what's at this address, see [StreamCheck]
+ * @param withoutProof asks on behalf of a client that needs no proof, null if there's nothing
+ * @param scope for what the core is still busy with when it isn't waited for any more
  */
-class StreamRepository(private val service: ServiceManager) {
+class StreamRepository(
+    private val service: ServiceManager,
+    private val isRefused: suspend (url: String) -> Boolean,
+    private val withoutProof: suspend (videoId: String) -> MediaItemFormatInfo?,
+    private val scope: CoroutineScope,
+) {
     private val hasLooked = AtomicBoolean()
+
+    /** Since the core has kept somebody waiting, and until it's done with that. */
+    @Volatile
+    private var isCoreStuck = false
 
     /**
      * The first lookup of all takes a few times longer than the next ones: the core has to get ready for it, and to find
@@ -49,7 +71,54 @@ class StreamRepository(private val service: ServiceManager) {
     }
 
     private suspend fun find(videoId: String, toKeep: Boolean): VideoStreams {
-        var secondBest: VideoStreams? = null
+        if (isCoreStuck) result { findWithoutProof(videoId, toKeep) }.getOrNull()?.let { return it }
+        val usual = scope.async { result { findUsual(videoId, toKeep) } }
+        try {
+            withTimeoutOrNull(PATIENCE_MS) { usual.await() }?.let { return it.getOrThrow() }
+            Log.w(TAG, "The core takes long")
+            val found = coroutineScope {
+                val other = async { result { findWithoutProof(videoId, toKeep) }.getOrNull() }
+                val first = select {
+                    usual.onAwait { it.getOrNull() }
+                    other.onAwait { it }
+                }
+                if (first != null) other.cancel()
+                first ?: other.await()
+            }
+            // If there's nothing at all, the core tells why.
+            if (found == null) return usual.await().getOrThrow()
+            // What it's busy with goes on: a proof that's only slow will do for the next ones.
+            if (!usual.isCompleted) {
+                isCoreStuck = true
+                usual.invokeOnCompletion { isCoreStuck = false }
+            }
+            return found
+        } catch (e: CancellationException) {
+            usual.cancel()
+            throw e
+        }
+    }
+
+    private suspend fun <T> result(find: suspend () -> T): Result<T> = try {
+        Result.success(find())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private suspend fun findWithoutProof(videoId: String, toKeep: Boolean): VideoStreams? {
+        val info = withoutProof(videoId) ?: return null
+        if (info.isUnplayable || !info.containsMedia() || toKeep && info.isLive) return null
+        val source = withContext(Dispatchers.IO) { info.toSource() } ?: return null
+        Log.d(TAG, "Without a proof: ${source.javaClass.simpleName}")
+        if (source is StreamSource.Progressive || toKeep && source !is StreamSource.DashManifest || info.areRefused(source)) return null
+        return VideoStreams(source, info.isLive, volumeFor(info.volumeLevel))
+    }
+
+    private suspend fun findUsual(videoId: String, toKeep: Boolean): VideoStreams {
+        var progressive: VideoStreams? = null
+        var refused: VideoStreams? = null
         val seen = HashSet<MediaItemFormatInfo.ClientInfo>()
         repeat(CLIENTS) {
             val info = service.mediaItemService.getFormatInfoObserve(videoId).awaitCore()
@@ -61,20 +130,32 @@ class StreamRepository(private val service: ServiceManager) {
             if (toKeep && info.isLive) throw AppException(AppError.VideoUnavailable(null))
 
             val source = withContext(Dispatchers.IO) { info.toSource() }
-            val lacksProof = source is StreamSource.DashManifest && info.lacksProof()
-            Log.d(TAG, "Client ${info.clientInfo}: ${source?.javaClass?.simpleName ?: "nothing to play"}${if (lacksProof) " without a proof" else ""}")
+            val isRefused = source != null && info.areRefused(source)
+            Log.d(TAG, "Client ${info.clientInfo}: ${source?.javaClass?.simpleName ?: "nothing to play"}${if (isRefused) ", refused" else ""}")
             if (source != null && (!toKeep || source is StreamSource.DashManifest || source is StreamSource.Progressive)) {
                 val streams = VideoStreams(source, info.isLive, volumeFor(info.volumeLevel))
-                // A single file is 360p at most, and without a proof there's only a minute. Another client may do better.
-                if (source !is StreamSource.Progressive && !lacksProof) return streams
-                if (secondBest == null || secondBest.source is StreamSource.Progressive && lacksProof) secondBest = streams
+                // A single file is 360p at most, another client may do better.
+                if (source is StreamSource.Progressive) progressive = progressive ?: streams
+                else if (isRefused) refused = refused ?: streams
+                else return streams
             }
-            // They've all been asked, there are just those that give anything.
-            if (info.clientInfo?.let(seen::add) == false) return secondBest ?: throw AppException(AppError.VideoUnavailable(null))
+            // They've all been asked.
+            if (info.clientInfo?.let(seen::add) == false) return progressive.orElse(refused)
             switchClient(renewOnly = false)
         }
-        return secondBest ?: throw AppException(AppError.VideoUnavailable(null))
+        return progressive.orElse(refused)
     }
+
+    /** What there is if nothing is good. */
+    private suspend fun VideoStreams?.orElse(refused: VideoStreams?): VideoStreams {
+        val file = this?.source as? StreamSource.Progressive
+        val best = if (file != null && (refused == null || !isRefused(file.url))) this else refused
+        return best ?: throw AppException(AppError.VideoUnavailable(null))
+    }
+
+    /** One stream tells of all: it's the client that isn't believed. */
+    private suspend fun MediaItemFormatInfo.areRefused(source: StreamSource): Boolean =
+        source is StreamSource.DashManifest && adaptiveFormats?.firstOrNull { it.url != null }?.let { isRefused(it.url) } == true
 
     /**
      * For when YouTube stops giving the streams away.
@@ -84,9 +165,6 @@ class StreamRepository(private val service: ServiceManager) {
     suspend fun switchClient(renewOnly: Boolean) = withContext(Dispatchers.IO) {
         if (renewOnly) service.switchNextClient() else service.switchNextClientNow()
     }
-
-    private fun MediaItemFormatInfo.lacksProof(): Boolean =
-        CoreClients.needsProof(clientInfo) && adaptiveFormats.orEmpty().none { format -> format.url?.let(PROOF::containsMatchIn) == true }
 
     private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
         // For these the core makes a manifest that changes, which only Media3 itself can reload.
@@ -106,7 +184,9 @@ class StreamRepository(private val service: ServiceManager) {
         const val TAG = "Streams"
         /** That's how many the core has. */
         const val CLIENTS = 11
-        val PROOF = Regex("[?&]pot=")
+
+        /** A device that can do all takes half of that at most, even the first time. */
+        const val PATIENCE_MS = 6_000L
     }
 }
 

@@ -16,6 +16,7 @@ import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.CommentCounts
+import io.github.youtopia.data.CoreClients
 import io.github.youtopia.data.DismissedVideos
 import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
@@ -26,6 +27,7 @@ import io.github.youtopia.data.MarkRepository
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.RememberedDns
+import io.github.youtopia.data.StreamCheck
 import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Video
@@ -55,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the app, created on first use. */
@@ -90,7 +93,10 @@ class AppContainer(val context: Context) {
     val dismissed by lazy {
         DismissedVideos(accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), youTube::dismiss, marks::tellNotSaved)
     }
-    val streams by lazy { StreamRepository(core) }
+    val streams by lazy {
+        val check = StreamCheck { url -> httpStack.open(url).apply { setRequestProperty("User-Agent", DefaultHeaders.APP_USER_AGENT) } }
+        StreamRepository(core, check::isRefused, { runInterruptible(Dispatchers.IO) { CoreClients.withoutProof(it) } }, scope)
+    }
     private val quickClient by lazy { QuickClient(context.getSharedPreferences("shorts", Context.MODE_PRIVATE), SurroundSound(context)::canPlay) }
     val quickStreams by lazy {
         // The core is what the first request goes through.

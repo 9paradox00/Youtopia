@@ -5,6 +5,8 @@ import com.liskovsoft.mediaserviceinterfaces.ServiceManager
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import io.reactivex.Observable
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Something of the core that only knows what [answers] by the methods' names. Anything else is nothing: no list, no text,
@@ -42,7 +44,11 @@ class FakeCore(var info: () -> MediaItemFormatInfo) {
         "switchNextClient" to { renewed++; null },
         "switchNextClientNow" to { switched++; null },
     )
-    val streams = StreamRepository(service)
+
+    /** The addresses YouTube doesn't give away. */
+    var isRefused: (url: String) -> Boolean = { false }
+    var withoutProof: () -> MediaItemFormatInfo? = { null }
+    val streams = StreamRepository(service, { isRefused(it) }, { withoutProof() }, CoroutineScope(Dispatchers.Default))
 
     companion object {
         fun file(url: String): MediaItemFormatInfo = stub(
