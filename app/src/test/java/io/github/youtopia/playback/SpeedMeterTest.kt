@@ -101,6 +101,9 @@ class SpeedMeterTest {
     fun givesUpOnlyWhatWouldComeTooLate() {
         assertTrue(SpeedTrackSelection.isTooSlow(leftMs = 10_000, insteadMs = 2000, bufferedMs = 4000))
         assertFalse("in time", SpeedTrackSelection.isTooSlow(leftMs = 3000, insteadMs = 500, bufferedMs = 4000))
+        assertEquals("the network has little to spare", 25_000, SpeedTrackSelection.keptMs(bitrate = 4_000_000, speed = 4_000_000))
+        assertEquals(14_500, SpeedTrackSelection.keptMs(bitrate = 4_000_000, speed = 8_000_000))
+        assertEquals(4_840, SpeedTrackSelection.keptMs(bitrate = 4_000_000, speed = 100_000_000))
         assertFalse("nearly here", SpeedTrackSelection.isTooSlow(leftMs = 3000, insteadMs = 2000, bufferedMs = 0))
     }
 }
