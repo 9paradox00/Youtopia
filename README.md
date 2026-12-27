@@ -133,7 +133,7 @@ free space), so going back to a video doesn't load it again.
 The button with a TV in the corner of the player sends the video to a TV, from the same moment. The video on the phone is
 paused, and a remote control opens in its place. From then on the TV plays on its own: put the phone away or close the app.
 
-- **SmartTube** takes the video at once, without a code. On the TV, turn on Settings → Remote control → Show in YouTube cast
+- **SmartTube** (32.70 and newer) takes the video at once, without a code. On the TV, turn on Settings → Remote control → Show in YouTube cast
   list (DIAL) once. The phone and the TV have to be on the same Wi-Fi.
 - **YouTube on a TV** works too, but shows its ads. The remote control skips them as soon as YouTube lets it. If the TV isn't
   found by itself, it can be linked by a code.
