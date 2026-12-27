@@ -118,7 +118,7 @@ class YouTubeRepository(
         val found = page(token)
         val videos = found.entries.map { entry ->
             async(Dispatchers.IO) {
-                attempt { QuickRequests.details(entry.id, entry.params, entry.pictureUrl) }.getOrNull()?.let { item -> item.toVideo()?.copy(dismissal = item.toDismissal()) }
+                attempt { QuickRequests.details(entry.id, entry.params, entry.pictureUrl) }.getOrNull()?.let { item -> item.toVideo()?.copy(dismissal = item.toDismissal(), isRecommended = true) }
             }
         }.awaitAll().filterNotNull()
         if (videos.isEmpty()) null else FeedGroup(title = null, videos, next = found.next?.let { { shortsPage(it, page) } })
@@ -141,6 +141,12 @@ class YouTubeRepository(
     /** What the account has watched, the last first. */
     fun history(): Flow<List<FeedGroup>> = flow {
         emit(listOfNotNull(content.historyObserve.awaitCore()?.toFeedGroup(title = null)))
+    }
+
+    /** The same page by page, from any on. Null if YouTube doesn't give it. */
+    suspend fun historyPage(token: String?): HistoryPage? {
+        val page = if (token == null) content.historyObserve.awaitCore() else withContext(Dispatchers.IO) { HistoryRequests.page(token) }
+        return page?.let { HistoryPage(it.mediaItems.orEmpty().mapNotNull { item -> item?.toVideo() }, it.nextPageKey) }
     }
 
     /** The account's own and those it has saved. All of them come at once, or page by page if there are many. */
@@ -197,15 +203,19 @@ class YouTubeRepository(
     /** Deletes one of the account's own, or takes one it has saved off its list. Throws [Refused] if YouTube doesn't. */
     suspend fun removePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) { PlaylistRequests.remove(playlist.id) }
 
-    /** Only for an account. YouTube doesn't tell whether it has taken it. */
-    suspend fun dismiss(dismissal: Dismissal) {
-        val token = if (dismissal.panelId == null) dismissal.token else {
+    /**
+     * Only for an account. YouTube doesn't tell whether it has taken it.
+     *
+     * @param isChannel whether it's all of the video's channel that isn't wanted
+     */
+    suspend fun dismiss(dismissal: Dismissal, isChannel: Boolean) {
+        val token = if (dismissal.panelId == null) dismissal.token.takeIf { !isChannel } else {
             val endpoint = object : FeedbackEndpoint {
                 override fun getPanelId() = dismissal.panelId
                 override fun getParams() = dismissal.params
             }
             // The second one is for the whole channel.
-            mediaItems.getFeedbackTokensObserve(endpoint).awaitCore()?.firstOrNull()
+            mediaItems.getFeedbackTokensObserve(endpoint).awaitCore()?.getOrNull(if (isChannel) 1 else 0)
         }
         mediaItems.markAsNotInterestedObserve(token ?: throw AppException(AppError.Unknown)).awaitCore()
     }
@@ -283,11 +293,12 @@ class YouTubeRepository(
 
     private fun MediaItemMetadata.related(videoId: String): List<Video> {
         val suggested = suggestions.orEmpty().filterNotNull()
-            .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo() }
+            .flatMap { it.mediaItems.orEmpty() }.mapNotNull { it?.toVideo()?.copy(dismissal = it.toDismissal()) }
         // The one YouTube itself would play next has less told about it than the same one among the suggestions.
         val next = nextVideo?.toVideo()?.let { next -> suggested.find { it.id == next.id } ?: next }
         return (listOfNotNull(next) + suggested).distinctBy { it.id }
             .filter { it.id != videoId && !it.isShorts && it.title.isNotBlank() }
+            .map { it.copy(isRecommended = true) }
     }
 
     /** At times YouTube refuses for a few seconds, for which the core has nothing to return, and then answers again. */
@@ -448,7 +459,7 @@ class YouTubeRepository(
         title = title?.takeIf { it.isNotBlank() },
         videos = mediaItems.orEmpty().mapNotNull { item ->
             val video = item?.toVideo() ?: return@mapNotNull null
-            video.copy(author = author ?: video.author, dismissal = if (isRecommended) item.toDismissal() else null)
+            video.copy(author = author ?: video.author, dismissal = if (isRecommended) item.toDismissal() else null, isRecommended = isRecommended)
         },
         next = nextPageKey?.let { { content.continueGroupObserve(this).awaitCore()?.toFeedGroup(title, isRecommended, author) } },
     )
@@ -503,7 +514,7 @@ class YouTubeRepository(
             id = id,
             title = title.orEmpty(),
             author = author?.takeIf { it.isNotBlank() },
-            subtitle = secondTitle?.toString()?.replace(WIDE_GAP, " • ")?.takeIf { it.isNotBlank() },
+            subtitle = secondTitle?.toString()?.replace(WIDE_GAP, Video.SUBTITLE_GAP)?.takeIf { it.isNotBlank() },
             thumbnailUrl = cardImageUrl,
             badge = badgeText?.takeIf { it.isNotBlank() },
             isLive = isLive,

@@ -217,6 +217,15 @@
 
     <string name="not_interested">Pas intéressé</string>
     <string name="dismissed">Masquée, il y en aura moins de ce genre</string>
+    <string name="hide_channel">Ne pas recommander cette chaîne</string>
+    <string name="channel_dismissed">« %s » ne sera plus recommandée</string>
+    <string name="blacklist">Liste noire</string>
+    <string name="blacklist_hint">Les chaînes et vidéos que vous avez demandé de ne pas recommander</string>
+    <string name="channels">Chaînes</string>
+    <string name="blacklist_empty">Rien ici pour l’instant. Appuyez longuement sur une vidéo recommandée et choisissez « Pas intéressé » ou « Ne pas recommander cette chaîne »</string>
+    <string name="recommend_again">Recommander à nouveau</string>
+    <string name="watched_whole">Regardées jusqu’au bout</string>
+    <string name="watched_whole_hint">Elles ne sont plus recommandées. Celles que vous avez aimées peuvent revenir un an après leur publication</string>
     <string name="liked_videos">J’aime</string>
     <string name="show_liked">Afficher toutes les vidéos aimées</string>
     <string name="download_started">Téléchargement en cours, à retrouver dans Téléchargements</string>

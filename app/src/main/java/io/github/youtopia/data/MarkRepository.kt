@@ -108,11 +108,6 @@ class MarkRepository(
         set(Mark.CommentLike(comment.id), isLiked, send = { service.toggleCommentLike(key) }, check = null)
     }
 
-    /** For what's saved without a mark. */
-    fun tellNotSaved() {
-        _problems.tryEmit(MarkProblem.NotSaved)
-    }
-
     /** False without an account, and then the user is told of it. */
     fun checkAccount(): Boolean {
         val state = accounts.value

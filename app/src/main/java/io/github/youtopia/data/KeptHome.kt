@@ -42,7 +42,7 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
             return emptyList()
         }
         if (kept.account != account()) return emptyList()
-        return kept.groups.map { group -> FeedGroup(title = null, group.map { it.video.copy(dismissal = it.dismissal) }, next = null) }
+        return kept.groups.map { group -> FeedGroup(title = null, group.map { it.video.copy(dismissal = it.dismissal, isRecommended = true) }, next = null) }
     }
 
     /** The same [feed], the beginning of which is kept as it comes. */
@@ -54,16 +54,11 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
             emit(new)
             if (count >= MAX_KEPT) return@collect
             // By the next time it'll be over.
-            val videos = new.map { group -> group.videos.filter { !it.isLive }.map { KeptVideo(it.copy(dismissal = null), it.dismissal) } }
+            val videos = new.map { group -> group.videos.filter { !it.isLive }.map { KeptVideo(it.copy(dismissal = null, isRecommended = false), it.dismissal) } }
             groups = groups + videos.filter { it.isNotEmpty() }
             count = groups.sumOf { it.size }
             if (count > 0) edit { Kept(account, groups.first(MAX_KEPT)) }
         }
-    }
-
-    /** The user doesn't want to see this one again. */
-    fun forget(videoId: String) = edit { kept ->
-        kept.copy(groups = kept.groups.map { group -> group.filter { it.video.id != videoId } }.filter { it.isNotEmpty() })
     }
 
     private fun edit(change: (Kept) -> Kept) {
@@ -104,7 +99,7 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
     private companion object {
         const val TAG = "Home"
 
-        /** Enough to scroll through until the new ones come. */
-        const val MAX_KEPT = 24
+        /** For there to be enough of those that haven't been in sight yet. */
+        const val MAX_KEPT = 60
     }
 }

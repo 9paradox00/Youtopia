@@ -72,9 +72,17 @@ private fun List<FeedSection>.firstItems(count: Int): List<FeedSection> {
 
 fun FeedState.videos(): List<Video> = sections.flatMap { it.videos }
 
-fun FeedState.without(ids: Set<String>): FeedState =
-    if (ids.isEmpty()) this
-    else copy(sections = sections.map { section -> FeedSection(section.videos.filter { it.id !in ids }) }.filter { it.videos.isNotEmpty() })
+fun FeedState.without(isUnwanted: (Video) -> Boolean): FeedState =
+    if (videos().none(isUnwanted)) this
+    else copy(sections = sections.map { section -> FeedSection(section.videos.filterNot(isUnwanted)) }.filter { it.videos.isNotEmpty() })
+
+/** The same with this one before all the others, wherever it was. Nothing changes while there are no others. */
+fun FeedState.startingWith(video: Video?): FeedState {
+    if (video == null || sections.isEmpty()) return this
+    val others = without { it.id == video.id }.sections
+    val next = others.firstOrNull { !it.isShorts }
+    return copy(sections = listOf(FeedSection(listOf(video) + next?.videos.orEmpty())) + (others - setOfNotNull(next)))
+}
 
 /**
  * Turns groups of videos into an endless feed: first the groups as they come, then the next pages of the first group
@@ -187,7 +195,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
         }
     }
 
-    fun remove(videoId: String) = _state.update { it.without(setOf(videoId)) }
+    fun remove(isUnwanted: (Video) -> Boolean) = _state.update { it.without(isUnwanted) }
 
     /** Repeats what has failed. */
     fun retry() {

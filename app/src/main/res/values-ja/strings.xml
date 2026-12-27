@@ -217,6 +217,15 @@
 
     <string name="not_interested">興味なし</string>
     <string name="dismissed">非表示にしました。似た動画が減ります</string>
+    <string name="hide_channel">このチャンネルをおすすめしない</string>
+    <string name="channel_dismissed">「%s」は今後おすすめに表示されません</string>
+    <string name="blacklist">ブラックリスト</string>
+    <string name="blacklist_hint">おすすめしないように指定したチャンネルと動画</string>
+    <string name="channels">チャンネル</string>
+    <string name="blacklist_empty">まだ何もありません。おすすめの動画を長押しして「興味なし」または「このチャンネルをおすすめしない」を選んでください</string>
+    <string name="recommend_again">再びおすすめする</string>
+    <string name="watched_whole">最後まで見た動画</string>
+    <string name="watched_whole_hint">今後はおすすめに表示されません。高く評価した動画は、公開から 1 年たつと再び表示されることがあります</string>
     <string name="liked_videos">高く評価した動画</string>
     <string name="show_liked">高く評価した動画をすべて表示</string>
     <string name="download_started">ダウンロード中です。「ダウンロード」に表示されます</string>

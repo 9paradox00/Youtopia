@@ -43,6 +43,11 @@ private fun LookUpVisible(videos: List<Video>, state: Any, visibleKeys: () -> Li
 }
 
 /** In a grid with other things than videos. */
-fun videoKey(video: Video) = "video ${video.id}"
+fun videoKey(video: Video) = "$VIDEO_KEY${video.id}"
+
+/** Null if it's the key of something else. */
+fun videoIdOf(key: Any): String? = (key as? String)?.takeIf { it.startsWith(VIDEO_KEY) }?.removePrefix(VIDEO_KEY)
+
+private const val VIDEO_KEY = "video "
 
 private const val REST_MS = 300L

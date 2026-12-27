@@ -4,6 +4,8 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import java.io.IOException
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runInterruptible
@@ -45,6 +47,17 @@ class QuickClient(private val kept: SharedPreferences, private val canPlay: (mim
         } catch (e: IOException) {
             Log.w(TAG, "No telling whether there's surround sound: ${e.safeDescription}")
             false
+        }
+    }
+
+    /** When the video was published, null if YouTube doesn't tell. */
+    suspend fun publishedMs(videoId: String): Long? = withContext(Dispatchers.IO) {
+        val date = QuickRequests.published(videoId, visitor()) ?: return@withContext null
+        try {
+            OffsetDateTime.parse(date).toInstant().toEpochMilli()
+        } catch (e: DateTimeParseException) {
+            Log.w(TAG, "Not a date: ${e.safeDescription}")
+            null
         }
     }
 

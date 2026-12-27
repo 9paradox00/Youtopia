@@ -217,6 +217,15 @@
 
     <string name="not_interested">관심 없음</string>
     <string name="dismissed">숨겼습니다. 비슷한 동영상이 줄어듭니다</string>
+    <string name="hide_channel">이 채널 추천 안함</string>
+    <string name="channel_dismissed">“%s” 채널은 더 이상 추천되지 않습니다</string>
+    <string name="blacklist">블랙리스트</string>
+    <string name="blacklist_hint">추천하지 않도록 요청한 채널과 동영상</string>
+    <string name="channels">채널</string>
+    <string name="blacklist_empty">아직 아무것도 없습니다. 추천 동영상을 길게 누른 다음 “관심 없음” 또는 “이 채널 추천 안함”을 선택하세요</string>
+    <string name="recommend_again">다시 추천</string>
+    <string name="watched_whole">끝까지 본 동영상</string>
+    <string name="watched_whole_hint">더 이상 추천되지 않습니다. 좋아요를 표시한 동영상은 게시된 지 1년이 지나면 다시 나올 수 있습니다</string>
     <string name="liked_videos">좋아요 표시한 동영상</string>
     <string name="show_liked">좋아요 표시한 동영상 모두 보기</string>
     <string name="download_started">다운로드하는 중입니다. 다운로드 화면에 표시됩니다</string>

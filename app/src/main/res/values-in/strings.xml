@@ -217,6 +217,15 @@
 
     <string name="not_interested">Tidak tertarik</string>
     <string name="dismissed">Disembunyikan, yang serupa akan berkurang</string>
+    <string name="hide_channel">Jangan rekomendasikan channel ini</string>
+    <string name="channel_dismissed">“%s” tidak akan direkomendasikan lagi</string>
+    <string name="blacklist">Daftar hitam</string>
+    <string name="blacklist_hint">Channel dan video yang Anda minta untuk tidak direkomendasikan</string>
+    <string name="channels">Channel</string>
+    <string name="blacklist_empty">Belum ada apa-apa di sini. Tahan jari pada video yang direkomendasikan, lalu pilih “Tidak tertarik” atau “Jangan rekomendasikan channel ini”</string>
+    <string name="recommend_again">Rekomendasikan lagi</string>
+    <string name="watched_whole">Ditonton sampai habis</string>
+    <string name="watched_whole_hint">Video ini tidak direkomendasikan lagi. Yang Anda sukai dapat muncul kembali setahun setelah dipublikasikan</string>
     <string name="liked_videos">Disukai</string>
     <string name="show_liked">Tampilkan semua video yang disukai</string>
     <string name="download_started">Sedang didownload, akan ada di Hasil download</string>

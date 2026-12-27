@@ -49,9 +49,9 @@ class KeptHomeTest {
     @Test
     fun beginningIsKeptWithItsGroups() {
         assertTrue(kept().isEmpty())
-        val passed = load(flowOf(listOf(group("a", "b")), listOf(group(), group(*Array(30) { "c$it" }))))
-        assertEquals("nothing is lost on the way", 30, passed[1][1].videos.size)
-        assertKept(listOf("a", "b"), List(22) { "c$it" })
+        val passed = load(flowOf(listOf(group("a", "b")), listOf(group(), group(*Array(70) { "c$it" }))))
+        assertEquals("nothing is lost on the way", 70, passed[1][1].videos.size)
+        assertKept(listOf("a", "b"), List(58) { "c$it" })
         assertEquals("Title a", kept()[0].videos[0].title)
         assertEquals("it may still be dismissed", Dismissal("token a"), kept()[0].videos[0].dismissal)
         load(flowOf(listOf(group("d"))))
@@ -69,14 +69,6 @@ class KeptHomeTest {
         load(flowOf(listOf(group("a"))))
         load(flow<List<FeedGroup>> { throw IOException() }.catch { })
         assertKept(listOf("a"))
-    }
-
-    @Test
-    fun dismissedIsForgotten() {
-        load(flowOf(listOf(group("a"), group("b", "c"))))
-        home.forget("a")
-        home.forget("b")
-        assertKept(listOf("c"))
     }
 
     @Test

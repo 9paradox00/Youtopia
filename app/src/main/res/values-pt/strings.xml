@@ -217,6 +217,15 @@
 
     <string name="not_interested">Não tenho interesse</string>
     <string name="dismissed">Oculto, haverá menos vídeos assim</string>
+    <string name="hide_channel">Não recomendar este canal</string>
+    <string name="channel_dismissed">“%s” não será mais recomendado</string>
+    <string name="blacklist">Lista negra</string>
+    <string name="blacklist_hint">Canais e vídeos que você pediu para não recomendar</string>
+    <string name="channels">Canais</string>
+    <string name="blacklist_empty">Nada aqui ainda. Toque e segure um vídeo recomendado e escolha “Não tenho interesse” ou “Não recomendar este canal”</string>
+    <string name="recommend_again">Recomendar de novo</string>
+    <string name="watched_whole">Assistidos até o fim</string>
+    <string name="watched_whole_hint">Eles não são mais recomendados. Os que você curtiu podem voltar um ano depois da publicação</string>
     <string name="liked_videos">Curtidos</string>
     <string name="show_liked">Mostrar todos os curtidos</string>
     <string name="download_started">Baixando, ficará em Downloads</string>

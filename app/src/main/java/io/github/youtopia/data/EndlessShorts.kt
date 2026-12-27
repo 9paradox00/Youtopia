@@ -42,6 +42,7 @@ class ShortsPage(val entries: List<Entry>, val next: String?) {
  * @param subscribed new ones of the account
  * @param find what one of a page is called: a page doesn't tell
  * @param usual the core's way to all of them, in case YouTube changes something about these
+ * @param isUnwanted whether the user doesn't want to see it, see [Blacklist]
  */
 class EndlessShorts(
     file: File,
@@ -51,6 +52,7 @@ class EndlessShorts(
     private val subscribed: suspend () -> List<Video>,
     private val find: suspend (videoId: String) -> QuickVideo?,
     private val usual: () -> Flow<List<FeedGroup>>,
+    private val isUnwanted: suspend (Video) -> Boolean = { false },
 ) {
     private val store: DataStore<Kept> = DataStoreFactory.create(
         serializer = KeptSerializer,
@@ -62,11 +64,11 @@ class EndlessShorts(
     private var kept: Kept? = null
 
     /** Those that come first, for them to be got ready. */
-    suspend fun first(): List<Video> = kept().unseen.take(FIRST)
+    suspend fun first(): List<Video> = unseen(kept().unseen).take(FIRST)
 
     /** Some at once if there are any, then more. */
     fun shorts(): Flow<List<FeedGroup>> = flow {
-        val unseen = kept().unseen
+        val unseen = unseen(kept().unseen)
         if (unseen.isNotEmpty()) emit(listOf(FeedGroup(title = null, unseen.take(FIRST), next = null)))
         val rest = unseen.drop(FIRST)
         val others = try {
@@ -108,16 +110,18 @@ class EndlessShorts(
         val seen = kept().seen.toSet()
         val entries = page.entries.filter { it.id !in seen }.distinctBy { it.id }
         // Their streams come along, so it's not in vain.
-        val videos = entries.map { entry -> async { find(entry.id)?.let { entry.toVideo(it) } } }.awaitAll().filterNotNull()
+        val videos = entries.map { entry -> async { find(entry.id)?.let { entry.toVideo(it) } } }.awaitAll().filterNotNull().filterNot { isUnwanted(it) }
         if (videos.isNotEmpty() || page.entries.isNotEmpty() && entries.isEmpty()) return@coroutineScope videos
         Log.w(TAG, "The usual way: ${page.entries.size} on a page")
         unseen(usual().toList().flatten().flatMap { it.videos })
     }
 
     private fun ShortsPage.Entry.toVideo(found: QuickVideo) =
-        Video(id, found.title, found.author, found.author, pictureUrl, isShorts = true)
+        Video(id, found.title, found.author, found.author, pictureUrl, isShorts = true, isRecommended = true)
 
-    private suspend fun unseen(videos: List<Video>): List<Video> = kept().seen.toSet().let { seen -> videos.filter { it.id !in seen } }
+    private suspend fun unseen(videos: List<Video>): List<Video> = kept().seen.toSet().let { seen ->
+        videos.filter { it.id !in seen && !isUnwanted(it) }.map { it.copy(isRecommended = true) }
+    }
 
     private suspend fun keep(videos: List<Video>) = change {
         it.copy(unseen = (it.unseen + videos).filter { video -> video.id !in it.seen }.distinctBy(Video::id).take(MAX_UNSEEN))

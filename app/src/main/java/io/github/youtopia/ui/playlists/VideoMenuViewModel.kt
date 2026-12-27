@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.youtopia.data.AppError
-import io.github.youtopia.data.DismissedVideos
+import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkProblem
 import io.github.youtopia.data.MarkRepository
@@ -53,7 +53,7 @@ class VideoMenuViewModel(
     private val youTube: YouTubeRepository,
     private val marks: MarkRepository,
     private val downloads: DownloadRepository,
-    private val dismissed: DismissedVideos,
+    private val blacklist: Blacklist,
     private val settings: SettingsRepository,
 ) : ViewModel() {
     enum class Change { Added, Removed, AlreadyThere }
@@ -64,7 +64,9 @@ class VideoMenuViewModel(
         class NotCreated(val problem: Throwable) : Message
         data object DownloadStarted : Message
         class Queued(val isFirst: Boolean) : Message
-        class Dismissed(val videoId: String) : Message
+
+        /** @property isChannel whether it's the whole channel of the [video] */
+        class Dismissed(val video: Video, val isChannel: Boolean) : Message
     }
 
     private val _playlists = MutableStateFlow<PlaylistsForVideo>(PlaylistsForVideo.Loading)
@@ -167,13 +169,12 @@ class VideoMenuViewModel(
 
     fun removeDownload(download: VideoDownload) = downloads.remove(download)
 
-    fun dismiss(video: Video) {
-        if (!checkAccount()) return
-        dismissed.dismiss(video)
-        _messages.tryEmit(Message.Dismissed(video.id))
+    fun dismiss(video: Video, isChannel: Boolean) {
+        if (isChannel) blacklist.hideChannelOf(video) else blacklist.hide(video)
+        _messages.tryEmit(Message.Dismissed(video, isChannel))
     }
 
-    fun undoDismissal(videoId: String) = dismissed.undo(videoId)
+    fun undo(dismissal: Message.Dismissed) = blacklist.undo(dismissal.video, dismissal.isChannel)
 
     private companion object {
         const val TAG = "Playlists"

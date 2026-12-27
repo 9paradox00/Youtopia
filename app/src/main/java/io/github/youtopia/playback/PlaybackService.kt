@@ -35,6 +35,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.youtopia.data.Video
 import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
@@ -42,6 +43,7 @@ import io.github.youtopia.openAppIntent
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -111,13 +113,27 @@ class PlaybackService : MediaSessionService() {
 
         queue = QueuePlayer(player, app.history::resumeMs, open = { item, positionMs -> playback.open(item, positionMs) })
         ahead.follow(queue.around)
-        tracker = WatchTracker(player, scope, app.history::keep, app.history::tellYouTube).also(player::addListener)
+        tracker = WatchTracker(
+            player, scope,
+            keep = { video, positionMs, durationMs ->
+                app.history.keep(video.id, positionMs, durationMs)
+                app.watched.onWatched(video, positionMs, durationMs)
+            },
+            tell = app.history::tellYouTube,
+        ).also(player::addListener)
         val session = MediaSession.Builder(this, queue)
             .setCallback(Callback())
             .setSessionActivity(openAppIntent())
             .build()
         this.session = session
 
+        val related = MutableStateFlow<Pair<String, List<Video>>?>(null)
+        scope.launch {
+            // What isn't wanted doesn't play by itself either.
+            combine(related.filterNotNull(), app.recommendations.unwanted, ::Pair).collect { (related, unwanted) ->
+                queue.suggest(related.first, related.second.filter { it !in unwanted })
+            }
+        }
         like = PlayingLike(
             videoId = queue.around.map { it.current?.id },
             marks = app.marks.marks,
@@ -133,7 +149,7 @@ class PlaybackService : MediaSessionService() {
             aheadSelector = aheadSelector,
             onDetails = { id, details ->
                 details.video?.let(queue::learn)
-                queue.suggest(id, details.related)
+                related.value = id to details.related
                 like.onLoaded(id, details.isLiked)
             },
             volume = volume,

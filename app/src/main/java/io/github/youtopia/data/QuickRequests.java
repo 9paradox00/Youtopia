@@ -59,6 +59,9 @@ final class QuickRequests {
      */
     private static final AppClient SOUND_CLIENT = AppClient.ANDROID;
     private static final String SOUND_FIELDS = "streamingData.adaptiveFormats(mimeType,audioChannels)";
+    /** The only one that tells when a video was published, though it doesn't get the video itself. */
+    private static final AppClient DATE_CLIENT = AppClient.WEB;
+    private static final String DATE_FIELDS = "microformat.playerMicroformatRenderer.publishDate";
     /** The version of YouTube's player: only what this client doesn't get depends on it. The core has the same for such cases. */
     private static final int ANY_TIMESTAMP = 20522;
     /** All that's read of the answer: half of what it'd be otherwise. */
@@ -82,6 +85,12 @@ final class QuickRequests {
     /** Of the same only what kinds of sound there are. */
     static JSONObject sounds(String videoId, String visitor) throws IOException {
         return player(SOUND_CLIENT, videoId, visitor, SOUND_FIELDS);
+    }
+
+    /** Like "2014-11-10T06:05:55-08:00", null if it isn't told. */
+    static String published(String videoId, String visitor) throws IOException {
+        JSONObject date = at(player(DATE_CLIENT, videoId, visitor, DATE_FIELDS), "microformat", "playerMicroformatRenderer");
+        return date != null && date.has("publishDate") ? date.optString("publishDate") : null;
     }
 
     private static JSONObject player(AppClient client, String videoId, String visitor, String fields) throws IOException {

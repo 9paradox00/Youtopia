@@ -4,6 +4,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import io.github.youtopia.data.Video
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -21,10 +22,13 @@ import kotlinx.coroutines.launch
 class WatchTracker(
     private val player: Player,
     private val scope: CoroutineScope,
-    private val keep: (videoId: String, positionMs: Long, durationMs: Long) -> Unit,
+    private val keep: (video: Video, positionMs: Long, durationMs: Long) -> Unit,
     private val tell: (videoId: String, positionMs: Long) -> Unit,
 ) : Player.Listener {
-    private class Watched(val id: String, val isShorts: Boolean, val isLive: Boolean) {
+    /** @property video its title may only be learned later */
+    private class Watched(var video: Video, val isLive: Boolean) {
+        val id get() = video.id
+        val isShorts get() = video.isShorts
         var durationMs = 0L
         var ticks = 0
     }
@@ -75,7 +79,8 @@ class WatchTracker(
         // Until then it isn't known how long it is, nor where it is.
         if (player.playbackState != Player.STATE_READY && player.playbackState != Player.STATE_ENDED) return null
         val video = watched?.takeIf { it.id == item.mediaId }
-            ?: Watched(item.mediaId, VideoItems.video(item).isShorts, player.isCurrentMediaItemLive).also { watched = it }
+            ?: Watched(VideoItems.video(item), player.isCurrentMediaItemLive).also { watched = it }
+        video.video = VideoItems.video(item)
         video.durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
         return video
     }
@@ -83,7 +88,7 @@ class WatchTracker(
     private fun note(video: Watched, positionMs: Long, isTold: Boolean) {
         // One that was opened and closed at once hasn't been watched.
         if (video.ticks == 0) return
-        if (video.durationMs > 0 && !video.isLive && !video.isShorts) keep(video.id, positionMs, video.durationMs)
+        if (video.durationMs > 0 && !video.isLive && !video.isShorts) keep(video.video, positionMs, video.durationMs)
         if (isTold) tell(video.id, positionMs)
     }
 

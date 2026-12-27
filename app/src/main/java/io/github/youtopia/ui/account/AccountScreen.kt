@@ -80,6 +80,7 @@ fun AccountScreen(
     onAddAccount: () -> Unit,
     onPlaylistClick: (Playlist) -> Unit,
     onPlaylistsClick: () -> Unit,
+    onBlacklistClick: () -> Unit,
     viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -171,6 +172,15 @@ fun AccountScreen(
                         onChange = viewModel::setKeepHistory,
                     )
                 }
+            }
+            GlassSurface(Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.blacklist)) },
+                    modifier = Modifier.clickable(onClick = onBlacklistClick.felt()),
+                    supportingContent = { Text(stringResource(R.string.blacklist_hint)) },
+                    leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_not_interested), contentDescription = null) },
+                    colors = onGlass(),
+                )
             }
             SectionTitle(stringResource(R.string.playback))
             GlassSurface(Modifier.fillMaxWidth()) {

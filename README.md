@@ -191,8 +191,22 @@ fades over the last 10 seconds, and the message after that offers 15 minutes mor
 
 A video longer than six minutes goes on from where you stopped: the app remembers the last 500, separately for each account.
 With an account YouTube is told what has been watched too, so its recommendations get better, and what was started on another
-device can be finished here. The last watched videos stand in a row in “Subscriptions”, and a tap on “History” opens all of
-it. History can be turned off in “Account and settings”, and then there's no row either.
+device can be finished here. The last watched videos stand in a row in “Subscriptions”, and the arrow opens all of
+them. History can be turned off in “Account and settings”, and then it isn't there either.
+
+## Recommendations
+
+The app arranges what YouTube recommends by rules of its own, on the home screen and in the list below the player:
+
+- What has been watched to the end (no more than 10% left) doesn't come again. What you've liked may come back a year after it
+  was published. The app learns what was watched earlier and on other devices from the account's history: the first time that
+  takes a few minutes in the background. With Data Saver on, the old history isn't loaded.
+- The last video of the history stands first on the home screen if more than 10% of it is left.
+- Videos that have been on the screen but weren't opened go after the new ones for a day when the home screen is refreshed.
+- “Not interested” and “Don't recommend this channel” in a video's menu hide the video or the channel for good.
+
+What's hidden is in “Account and settings” → “Blacklist”, and the cross there lets it be recommended again. Search,
+subscriptions, channels' pages, history and playlists aren't affected by these rules.
 
 ## Without an account
 
@@ -229,8 +243,9 @@ too.
 A long press on a video in any list opens a menu: “Watch later”, “Save to a playlist”, “Download”, “Go to channel”, “Share”,
 and in your own playlist “Remove from this playlist” as well.
 
-With an account, home and Shorts also have “Not interested”: the video disappears at once, and YouTube starts recommending
-fewer like it. For a few seconds it can be brought back; after that YouTube doesn't let it be undone.
+Recommended videos also have “Not interested” and “Don't recommend this channel”: the video or the whole channel disappears
+at once, and YouTube starts recommending fewer like it. For a few seconds it can be undone. Later it can be taken off the
+“Blacklist” in the app, but YouTube itself doesn't let it be undone any more.
 
 ## Links to YouTube
 

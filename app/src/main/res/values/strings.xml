@@ -219,6 +219,15 @@
 
     <string name="not_interested">Not interested</string>
     <string name="dismissed">Hidden, there will be fewer like it</string>
+    <string name="hide_channel">Don\'t recommend this channel</string>
+    <string name="channel_dismissed">“%s” won\'t be recommended any more</string>
+    <string name="blacklist">Blacklist</string>
+    <string name="blacklist_hint">Channels and videos you\'ve asked not to recommend</string>
+    <string name="channels">Channels</string>
+    <string name="blacklist_empty">Nothing here yet. Hold a finger on a recommended video and choose “Not interested” or “Don\'t recommend this channel”</string>
+    <string name="recommend_again">Recommend again</string>
+    <string name="watched_whole">Watched to the end</string>
+    <string name="watched_whole_hint">They aren\'t recommended again. The ones you\'ve liked may come back a year after they were published</string>
     <string name="liked_videos">Liked</string>
     <string name="show_liked">Show all liked videos</string>
     <string name="download_started">Downloading, it will be in Downloads</string>

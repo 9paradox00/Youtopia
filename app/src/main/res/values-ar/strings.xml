@@ -217,6 +217,15 @@
 
     <string name="not_interested">لا يهمّني</string>
     <string name="dismissed">تم الإخفاء، وستقل الفيديوهات المشابهة</string>
+    <string name="hide_channel">عدم اقتراح هذه القناة</string>
+    <string name="channel_dismissed">لن تظهر \"%s\" في الاقتراحات بعد الآن</string>
+    <string name="blacklist">القائمة السوداء</string>
+    <string name="blacklist_hint">القنوات والفيديوهات التي طلبت عدم اقتراحها</string>
+    <string name="channels">القنوات</string>
+    <string name="blacklist_empty">لا يوجد شيء هنا بعد. اضغط مطوّلاً على فيديو مقترح واختر \"لا يهمّني\" أو \"عدم اقتراح هذه القناة\"</string>
+    <string name="recommend_again">اقتراحها مجددًا</string>
+    <string name="watched_whole">تمت مشاهدتها حتى النهاية</string>
+    <string name="watched_whole_hint">لا يتم اقتراحها مجددًا. الفيديوهات التي أعجبتك قد تعود بعد عام من نشرها</string>
     <string name="liked_videos">أعجبتني</string>
     <string name="show_liked">عرض كل الفيديوهات التي أعجبتني</string>
     <string name="download_started">جارٍ التنزيل، ستجده في \"التنزيلات\"</string>

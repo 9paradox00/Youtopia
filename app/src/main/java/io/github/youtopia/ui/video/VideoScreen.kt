@@ -142,6 +142,7 @@ fun VideoScreen(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
+    val related by viewModel.related.collectAsStateWithLifecycle()
     val storyboard by viewModel.storyboard.collectAsStateWithLifecycle()
     val isMinimized by viewModel.isMinimized.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
@@ -311,7 +312,7 @@ fun VideoScreen(
                     if (!isOnlyWindow) CompositionLocalProvider(LocalTextLinks provides links) {
                         key(video.id) {
                             VideoInfo(
-                                details, comments, { areCommentsOpen = true }, onVideoClick, infoState,
+                                details, related, comments, { areCommentsOpen = true }, onVideoClick, infoState,
                                 heading = heading,
                                 playlist = playlist?.let { list -> { modifier -> PlaylistCard(list, video, isNext = status.queued.isEmpty(), { isPlaylistOpen = true }, modifier) } },
                                 queue = status.queued.takeIf { it.isNotEmpty() }?.let { queued ->
@@ -402,7 +403,7 @@ fun VideoScreen(
                         onFullscreen = fullscreen.set,
                         onMinimize = { viewModel.setMinimized(true) },
                         onRelated = {
-                            if (!details?.related.isNullOrEmpty()) {
+                            if (related.isNotEmpty()) {
                                 areControlsVisible = false
                                 areRelatedOpen = true
                             }
@@ -535,7 +536,7 @@ fun VideoScreen(
             )
             RelatedVideosSheet(
                 visible = areRelatedOpen && !isInPictureInPicture,
-                videos = details?.related.orEmpty(),
+                videos = related,
                 onVideoClick = {
                     areRelatedOpen = false
                     onVideoClick(it)

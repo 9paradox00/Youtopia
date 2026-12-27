@@ -217,6 +217,15 @@
 
     <string name="not_interested">İlgilenmiyorum</string>
     <string name="dismissed">Gizlendi, benzerleri daha az çıkacak</string>
+    <string name="hide_channel">Bu kanalı önerme</string>
+    <string name="channel_dismissed">“%s” artık önerilmeyecek</string>
+    <string name="blacklist">Kara liste</string>
+    <string name="blacklist_hint">Önerilmemesini istediğiniz kanallar ve videolar</string>
+    <string name="channels">Kanallar</string>
+    <string name="blacklist_empty">Burada henüz bir şey yok. Önerilen bir videoya basılı tutun ve “İlgilenmiyorum” veya “Bu kanalı önerme” seçeneğini belirleyin</string>
+    <string name="recommend_again">Yeniden öner</string>
+    <string name="watched_whole">Sonuna kadar izlenenler</string>
+    <string name="watched_whole_hint">Artık önerilmezler. Beğendikleriniz, yayınlandıktan bir yıl sonra geri gelebilir</string>
     <string name="liked_videos">Beğenilenler</string>
     <string name="show_liked">Tüm beğenilenleri göster</string>
     <string name="download_started">İndiriliyor, İndirilenler’de olacak</string>

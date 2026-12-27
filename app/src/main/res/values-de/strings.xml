@@ -217,6 +217,15 @@
 
     <string name="not_interested">Kein Interesse</string>
     <string name="dismissed">Ausgeblendet, es kommen weniger davon</string>
+    <string name="hide_channel">Diesen Kanal nicht empfehlen</string>
+    <string name="channel_dismissed">„%s“ wird nicht mehr empfohlen</string>
+    <string name="blacklist">Sperrliste</string>
+    <string name="blacklist_hint">Kanäle und Videos, die dir nicht mehr empfohlen werden sollen</string>
+    <string name="channels">Kanäle</string>
+    <string name="blacklist_empty">Noch nichts hier. Halte den Finger auf ein empfohlenes Video und wähle „Kein Interesse“ oder „Diesen Kanal nicht empfehlen“</string>
+    <string name="recommend_again">Wieder empfehlen</string>
+    <string name="watched_whole">Bis zum Ende angesehen</string>
+    <string name="watched_whole_hint">Sie werden nicht mehr empfohlen. Videos, die dir gefallen haben, können ein Jahr nach der Veröffentlichung wiederkommen</string>
     <string name="liked_videos">Mag ich</string>
     <string name="show_liked">Alle anzeigen, die ich mag</string>
     <string name="download_started">Wird heruntergeladen, dann unter „Downloads“</string>

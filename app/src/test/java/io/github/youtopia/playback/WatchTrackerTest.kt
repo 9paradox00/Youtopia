@@ -40,9 +40,9 @@ class WatchTrackerTest {
         block(
             WatchTracker(
                 player, backgroundScope,
-                keep = { id, position, duration ->
+                keep = { video, position, duration ->
                     assertEquals(1_200_000L, duration)
-                    kept[id] = position
+                    kept[video.id] = position
                 },
                 tell = { id, position -> told += id to position },
             ),

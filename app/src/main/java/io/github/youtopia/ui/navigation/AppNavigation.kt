@@ -29,6 +29,7 @@ import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.YouTubeLink
 import io.github.youtopia.ui.account.AccountScreen
+import io.github.youtopia.ui.account.BlacklistScreen
 import io.github.youtopia.ui.account.SignInScreen
 import io.github.youtopia.ui.channel.ChannelScreen
 import io.github.youtopia.ui.common.NoticesHost
@@ -69,6 +70,9 @@ data object SignInKey : NavKey
 data object HistoryKey : NavKey
 
 @Serializable
+data object BlacklistKey : NavKey
+
+@Serializable
 data object PlaylistsKey : NavKey
 
 @Serializable
@@ -88,7 +92,7 @@ data class LinkKey(val link: YouTubeLink) : NavKey
 @Composable
 fun AppNavigation(link: YouTubeLink?, onLinkTaken: () -> Unit) {
     val backStack = rememberNavBackStack(HomeKey)
-    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.endlessShorts, app.quickStreams, app.streams, app.downloads, app.accounts, app.isOnline, app.notices, saved) }
+    val videos = appViewModel { app, saved -> VideoViewModel(app.context, app.youTube, app.settings, app.marks, app.endlessShorts, app.quickStreams, app.streams, app.downloads, app.accounts, app.blacklist, app.recommendations, app.isOnline, app.notices, saved) }
     val openedVideo by videos.video.collectAsStateWithLifecycle()
     val isMinimized by videos.isMinimized.collectAsStateWithLifecycle()
     var isCovered by remember { mutableStateOf(false) }
@@ -234,8 +238,10 @@ private fun Screens(
                     onAddAccount = { backStack.open(SignInKey) },
                     onPlaylistClick = { backStack.open(PlaylistKey(it)) },
                     onPlaylistsClick = { backStack.open(PlaylistsKey) },
+                    onBlacklistClick = { backStack.open(BlacklistKey) },
                 )
             }
+            entry<BlacklistKey> { BlacklistScreen(onBack = { backStack.close(BlacklistKey) }) }
             entry<HistoryKey> {
                 HistoryScreen(onBack = { backStack.close(HistoryKey) }, onVideoClick = openVideo, onSignIn = signIn)
             }

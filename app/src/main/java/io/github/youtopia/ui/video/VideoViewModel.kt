@@ -23,6 +23,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.data.AccountRepository
+import io.github.youtopia.data.Blacklist
+import io.github.youtopia.data.Recommendations
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.Comment
 import io.github.youtopia.data.EndlessShorts
@@ -108,6 +110,8 @@ class VideoViewModel(
     private val streams: StreamRepository,
     private val downloads: DownloadRepository,
     private val accounts: AccountRepository,
+    private val blacklist: Blacklist,
+    recommendations: Recommendations,
     private val isOnline: Flow<Boolean>,
     private val notices: Notices,
     private val saved: SavedStateHandle,
@@ -185,6 +189,11 @@ class VideoViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private var detailsAccount: Int? = null
+
+    /** Those of the [details] that may be recommended. */
+    val related: StateFlow<List<Video>> = combine(details, recommendations.unwanted) { details, unwanted ->
+        recommendations.wanted(details?.related.orEmpty(), unwanted)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */
     val comments: StateFlow<CommentsPager?> = details
@@ -492,10 +501,11 @@ class VideoViewModel(
 
     private suspend fun follow(feed: FeedPager) {
         var lastId: String? = null
-        combine(feed.state, _video, ::Pair).collect { (state, video) ->
-            val shorts = state.shorts()
-            val index = shorts.indexOfFirst { it.id == video?.id }
+        combine(feed.state, _video, blacklist.settled, ::Triple).collect { (state, video, hidden) ->
+            val all = state.shorts()
+            val index = all.indexOfFirst { it.id == video?.id }
             if (index < 0) return@collect
+            val shorts = all.filterIndexed { i, short -> i <= index || short !in hidden }
             shorts[index].id.let {
                 endlessShorts.onSeen(it)
                 if (feed === shortsMix.pager) shortsMix.onSeen(it)

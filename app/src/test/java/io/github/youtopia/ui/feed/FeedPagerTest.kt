@@ -179,4 +179,15 @@ class FeedPagerTest {
         pager.load { flowOf(listOf(group(null, "b"))) }
         assertEquals(listOf("b"), sections)
     }
+
+    @Test
+    fun `one that's to come first does, wherever it was`() {
+        fun videos(vararg ids: String, isShorts: Boolean = false) = FeedSection(ids.map { Video(it, it, isShorts = isShorts) })
+        fun FeedState.ids() = sections.map { section -> section.videos.map { it.id } }
+        val state = FeedState(listOf(videos("s", isShorts = true), videos("a", "b"), videos("c")))
+        assertEquals(listOf(listOf("x", "a", "b"), listOf("s"), listOf("c")), state.startingWith(Video("x", "x")).ids())
+        assertEquals(listOf(listOf("c", "a", "b"), listOf("s")), state.startingWith(Video("c", "c")).ids())
+        assertEquals(state, state.startingWith(null))
+        assertEquals("not on its own", FeedState(), FeedState().startingWith(Video("x", "x")))
+    }
 }

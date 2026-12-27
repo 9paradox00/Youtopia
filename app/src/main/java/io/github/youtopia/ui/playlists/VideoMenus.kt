@@ -57,7 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
-import io.github.youtopia.data.DismissedVideos
+import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.downloads.DownloadState
@@ -124,7 +124,7 @@ fun rememberVideoMenu(video: Video): (() -> Unit)? {
  * The content of a [io.github.youtopia.ui.glass.GlassScreen] whose videos have a menu, and the menu over it.
  *
  * @param playlist the one whose videos these are
- * @param onDismissed told when a video isn't interesting
+ * @param onDismissed told when a video, or all of its channel, isn't interesting
  * @param extras what else the menu has, at the top
  * @param snackbar the screen's own if it has one: then it also tells of the problems, see [MarkMessages]
  */
@@ -137,7 +137,7 @@ fun BoxScope.VideoMenus(
     onDismissed: (Video) -> Unit = {},
     extras: (@Composable ColumnScope.() -> Unit)? = null,
     viewModel: VideoMenuViewModel = appViewModel { app, _ ->
-        VideoMenuViewModel(app.youTube, app.marks, app.downloads, app.dismissed, app.settings)
+        VideoMenuViewModel(app.youTube, app.marks, app.downloads, app.blacklist, app.settings)
     },
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -155,7 +155,7 @@ fun BoxScope.VideoMenus(
     CompositionLocalProvider(LocalVideoMenu provides state) { content() }
 
     val messages = snackbar ?: remember { SnackbarHostState() }
-    ChangeMessages(messages, viewModel.messages, viewModel::undoDismissal)
+    ChangeMessages(messages, viewModel.messages, viewModel::undo)
     if (snackbar == null) {
         MarkMessages(messages, viewModel.problems, isEnabled = LocalIsInFront.current, onSignIn)
         SnackbarHost(
@@ -256,11 +256,15 @@ private fun Actions(
                 context.share(video)
                 state.close()
             }
-            if (video.dismissal != null) {
-                ActionRow(ImageVector.vectorResource(R.drawable.ic_not_interested), stringResource(R.string.not_interested)) {
-                    viewModel.dismiss(video)
+            if (video.isRecommended) {
+                fun dismiss(isChannel: Boolean) {
+                    viewModel.dismiss(video, isChannel)
                     onDismissed(video)
                     state.close()
+                }
+                ActionRow(ImageVector.vectorResource(R.drawable.ic_not_interested), stringResource(R.string.not_interested)) { dismiss(isChannel = false) }
+                if (video.channelName != null) {
+                    ActionRow(ImageVector.vectorResource(R.drawable.ic_person_off), stringResource(R.string.hide_channel)) { dismiss(isChannel = true) }
                 }
             }
             // Only if it's the user's own: others can't be changed.
@@ -358,7 +362,7 @@ private fun PlaylistRow(title: String, hasVideo: Boolean, onChange: (Boolean) ->
 private fun ChangeMessages(
     snackbar: SnackbarHostState,
     messages: Flow<VideoMenuViewModel.Message>,
-    onUndoDismissal: (videoId: String) -> Unit,
+    onUndoDismissal: (VideoMenuViewModel.Message.Dismissed) -> Unit,
 ) {
     val resources = LocalResources.current
     LaunchedEffect(messages) {
@@ -379,14 +383,14 @@ private fun ChangeMessages(
                 VideoMenuViewModel.Message.DownloadStarted -> snackbar.showSnackbar(resources.getString(R.string.download_started))
                 is VideoMenuViewModel.Message.Dismissed -> {
                     // Gone as soon as it's too late.
-                    val result = withTimeoutOrNull(DismissedVideos.UNDO_MS) {
+                    val result = withTimeoutOrNull(Blacklist.UNDO_MS) {
                         snackbar.showSnackbar(
-                            message = resources.getString(R.string.dismissed),
+                            message = if (it.isChannel) resources.getString(R.string.channel_dismissed, it.video.channelName) else resources.getString(R.string.dismissed),
                             actionLabel = resources.getString(R.string.undo),
                             duration = SnackbarDuration.Indefinite,
                         )
                     }
-                    if (result == SnackbarResult.ActionPerformed) onUndoDismissal(it.videoId)
+                    if (result == SnackbarResult.ActionPerformed) onUndoDismissal(it)
                 }
             }
         }

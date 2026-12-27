@@ -217,6 +217,15 @@
 
     <string name="not_interested">दिलचस्पी नहीं है</string>
     <string name="dismissed">छिपा दिया गया, ऐसे वीडियो कम दिखेंगे</string>
+    <string name="hide_channel">इस चैनल का सुझाव न दें</string>
+    <string name="channel_dismissed">“%s” का सुझाव अब नहीं दिया जाएगा</string>
+    <string name="blacklist">ब्लैकलिस्ट</string>
+    <string name="blacklist_hint">वे चैनल और वीडियो जिनका सुझाव न देने को आपने कहा है</string>
+    <string name="channels">चैनल</string>
+    <string name="blacklist_empty">यहां अभी कुछ नहीं है. सुझाए गए वीडियो पर उंगली दबाए रखें और “दिलचस्पी नहीं है” या “इस चैनल का सुझाव न दें” चुनें</string>
+    <string name="recommend_again">फिर से सुझाव दें</string>
+    <string name="watched_whole">आखिर तक देखे गए</string>
+    <string name="watched_whole_hint">इनका सुझाव दोबारा नहीं दिया जाता. आपके पसंद किए गए वीडियो पब्लिश होने के एक साल बाद फिर दिख सकते हैं</string>
     <string name="liked_videos">पसंद किए गए</string>
     <string name="show_liked">पसंद किए गए सभी वीडियो दिखाएं</string>
     <string name="download_started">डाउनलोड हो रहा है, “डाउनलोड” में मिलेगा</string>

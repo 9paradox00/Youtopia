@@ -366,6 +366,7 @@ fun Context.share(video: Video) {
 @Composable
 fun VideoInfo(
     details: VideoDetails?,
+    related: List<Video>,
     comments: CommentsPager?,
     onComments: () -> Unit,
     onVideoClick: (Video) -> Unit,
@@ -377,7 +378,7 @@ fun VideoInfo(
     chat: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val fullWidth: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
-    LookUpVisible(details?.related.orEmpty(), gridState)
+    LookUpVisible(related, gridState)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val hasColumns = maxWidth >= MinCardWidth * 2 + 12.dp
         // Cards beside each other are as far apart as those one under another.
@@ -407,7 +408,7 @@ fun VideoInfo(
                     CommentsCard(comments, details?.comments, onComments, Modifier.padding(horizontal = 12.dp - side, vertical = 6.dp))
                 }
             }
-            items(details.related, key = ::videoKey, contentType = { "video" }) {
+            items(related, key = ::videoKey, contentType = { "video" }) {
                 VideoCard(it, onClick = { onVideoClick(it) }, isInRow = hasColumns)
             }
         }

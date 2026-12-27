@@ -25,9 +25,9 @@ class PlaylistViewModel(private val playlist: Playlist, youTube: YouTubeReposito
             val removed = HashSet<String>()
             combine(marks.marks, pager.state) { changed, _ -> changed }.collect { changed ->
                 fun isIn(id: String) = changed[Mark.InPlaylist(playlist.id, id)]
-                feed.value.videos().filter { isIn(it.id) == false }.forEach {
-                    removed += it.id
-                    pager.remove(it.id)
+                feed.value.videos().filter { isIn(it.id) == false }.forEach { gone ->
+                    removed += gone.id
+                    pager.remove { it.id == gone.id }
                 }
                 // It turned out not to be saved, or the user has changed their mind.
                 if (removed.removeAll { isIn(it) == true }) pager.refresh()

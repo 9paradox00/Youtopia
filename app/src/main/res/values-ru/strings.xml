@@ -217,6 +217,15 @@
 
     <string name="not_interested">Не интересует</string>
     <string name="dismissed">Видео скрыто, похожих станет меньше</string>
+    <string name="hide_channel">Не рекомендовать видео с этого канала</string>
+    <string name="channel_dismissed">«%s» больше не появится в рекомендациях</string>
+    <string name="blacklist">Чёрный список</string>
+    <string name="blacklist_hint">Каналы и видео, которые вы попросили не рекомендовать</string>
+    <string name="channels">Каналы</string>
+    <string name="blacklist_empty">Здесь пока пусто. Удерживайте палец на видео из рекомендаций и выберите «Не интересует» или «Не рекомендовать видео с этого канала»</string>
+    <string name="recommend_again">Снова рекомендовать</string>
+    <string name="watched_whole">Просмотрено до конца</string>
+    <string name="watched_whole_hint">Эти видео больше не рекомендуются. Понравившиеся могут вернуться через год после публикации</string>
     <string name="liked_videos">Понравившиеся</string>
     <string name="show_liked">Показать все понравившиеся</string>
     <string name="download_started">Скачивается, появится в «Загрузках»</string>

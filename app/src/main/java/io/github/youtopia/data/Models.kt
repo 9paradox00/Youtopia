@@ -22,7 +22,23 @@ data class Video(
     val watched: WatchPosition? = null,
     /** Null if it isn't recommended, or if YouTube doesn't let it be dismissed. Only a feed needs it. */
     @Transient val dismissal: Dismissal? = null,
-)
+    /** Whether it's been chosen for the user rather than by them: then it may be hidden, see [Blacklist]. */
+    @Transient val isRecommended: Boolean = false,
+) {
+    /**
+     * Whose a recommended one is, null if it isn't told. The [subtitle] begins with it, while the core has something else for
+     * the [author] of these, like "4K". It's the other way round with Shorts.
+     */
+    val channelName: String?
+        get() = (if (isShorts) author else subtitle?.substringBefore(SUBTITLE_GAP))?.filterNot(Char::isDirectionMark)?.trim()?.ifEmpty { null }
+
+    companion object {
+        /** Between the parts of a [subtitle]. */
+        const val SUBTITLE_GAP = " • "
+    }
+}
+
+private fun Char.isDirectionMark() = this in '\u200E'..'\u200F' || this in '\u202A'..'\u202E' || this in '\u2066'..'\u2069'
 
 /**
  * What to tell YouTube with that a recommended video isn't interesting.

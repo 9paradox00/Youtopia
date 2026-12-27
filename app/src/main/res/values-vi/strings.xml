@@ -217,6 +217,15 @@
 
     <string name="not_interested">Không quan tâm</string>
     <string name="dismissed">Đã ẩn, sẽ có ít video tương tự hơn</string>
+    <string name="hide_channel">Không đề xuất kênh này</string>
+    <string name="channel_dismissed">“%s” sẽ không được đề xuất nữa</string>
+    <string name="blacklist">Danh sách đen</string>
+    <string name="blacklist_hint">Các kênh và video bạn đã yêu cầu không đề xuất</string>
+    <string name="channels">Kênh</string>
+    <string name="blacklist_empty">Chưa có gì ở đây. Hãy giữ ngón tay trên một video được đề xuất rồi chọn “Không quan tâm” hoặc “Không đề xuất kênh này”</string>
+    <string name="recommend_again">Đề xuất lại</string>
+    <string name="watched_whole">Đã xem hết</string>
+    <string name="watched_whole_hint">Những video này không được đề xuất nữa. Video bạn đã thích có thể quay lại sau một năm kể từ khi đăng</string>
     <string name="liked_videos">Đã thích</string>
     <string name="show_liked">Hiện tất cả video đã thích</string>
     <string name="download_started">Đang tải xuống, sẽ có trong Nội dung tải xuống</string>

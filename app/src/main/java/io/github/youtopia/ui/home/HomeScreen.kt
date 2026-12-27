@@ -52,6 +52,7 @@ import io.github.youtopia.ui.feed.FeedPager
 import io.github.youtopia.ui.feed.FeedState
 import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.RefreshStringBox
+import io.github.youtopia.ui.feed.videoIdOf
 import io.github.youtopia.ui.feed.videos
 import io.github.youtopia.ui.glass.GlassBarHeight
 import io.github.youtopia.ui.glass.GlassButtonSurface
@@ -76,6 +77,8 @@ import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -205,9 +208,9 @@ fun HomeScreen(
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {
-                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, dismissed = app.dismissed, getReady = app::getReady, kept = app.keptHome::groups, source = app::home) }
+                            Tab.Home -> appViewModel("home") { app, _ -> AccountFeedViewModel(app.accounts, blacklist = app.blacklist, recommendations = app.recommendations, getReady = app::getReady, kept = app::keptBeginning, source = app::home) }
                             else -> appViewModel("shorts") { app, _ ->
-                                AccountFeedViewModel(app.accounts, isForShorts = true, app.dismissed, app::getReady, source = app::shorts)
+                                AccountFeedViewModel(app.accounts, isForShorts = true, app.blacklist, getReady = app::getReady, source = app::shorts)
                             }
                         },
                         gridState = grids.getValue(tab),
@@ -280,6 +283,7 @@ private fun AccountFeed(
     val feed by viewModel.feed.collectAsStateWithLifecycle()
 
     KeepPlaceOfReturned(feed, gridState)
+    if (!isForShorts) TellShown(gridState)
     val loaded by rememberUpdatedState(onLoaded)
     val isLoaded = feed.sections.isNotEmpty() && feed.status != FeedStatus.Loading
     LaunchedEffect(isLoaded, feed.generation) { if (isLoaded) loaded() }
@@ -329,9 +333,32 @@ private fun KeepPlaceOfReturned(feed: FeedState, gridState: LazyGridState) {
     SideEffect {
         val (generation, old) = previous.value
         // Next pages only go to the end.
-        val isReturned = generation == feed.generation && ids.size > old.size && ids.subList(0, old.size) != old
-        if (isReturned) gridState.requestScrollToItem(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
+        val isReturned = ids.size > old.size && ids.subList(0, old.size) != old
+        // What's first has moved down, for another one to be first.
+        val isAnotherFirst = gridState.firstVisibleItemIndex == 0 && ids.firstOrNull() != old.firstOrNull()
+        if (generation == feed.generation && (isReturned || isAnotherFirst)) gridState.requestScrollToItem(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
         previous.value = feed.generation to ids
+    }
+}
+
+/** Those that have been looked at make way for others the next time, see [io.github.youtopia.data.ShownVideos]. */
+@Composable
+private fun TellShown(gridState: LazyGridState) {
+    val shown = LocalContext.current.appContainer.shown
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val layout = gridState.layoutInfo
+            val top = layout.viewportStartOffset + layout.beforeContentPadding
+            val bottom = layout.viewportEndOffset - layout.afterContentPadding
+            if (gridState.isScrollInProgress) emptyList()
+            else layout.visibleItemsInfo.filter {
+                // A third of a card at the edge is enough to know what it is.
+                minOf(it.offset.y + it.size.height, bottom) - maxOf(it.offset.y, top) >= it.size.height / 3
+            }.mapNotNull { videoIdOf(it.key) }
+        }.distinctUntilChanged().collectLatest {
+            delay(LOOK_MS)
+            shown.onShown(it)
+        }
     }
 }
 
@@ -345,6 +372,7 @@ private suspend fun LazyGridState.awaitRest() {
 }
 
 private const val REST_MS = 100L
+private const val LOOK_MS = 700L
 
 /** How many of those just below what's in sight count as looked at: they may be there any moment. */
 private const val USED_AHEAD = 2

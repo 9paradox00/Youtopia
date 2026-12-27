@@ -217,6 +217,15 @@
 
     <string name="not_interested">No me interesa</string>
     <string name="dismissed">Oculto, habrá menos videos así</string>
+    <string name="hide_channel">No recomendar este canal</string>
+    <string name="channel_dismissed">«%s» ya no aparecerá en las recomendaciones</string>
+    <string name="blacklist">Lista negra</string>
+    <string name="blacklist_hint">Canales y videos que has pedido no recomendar</string>
+    <string name="channels">Canales</string>
+    <string name="blacklist_empty">Aquí no hay nada todavía. Mantén el dedo sobre un video recomendado y elige «No me interesa» o «No recomendar este canal»</string>
+    <string name="recommend_again">Volver a recomendar</string>
+    <string name="watched_whole">Vistos hasta el final</string>
+    <string name="watched_whole_hint">Ya no se recomiendan. Los que te gustaron pueden volver un año después de su publicación</string>
     <string name="liked_videos">Me gusta</string>
     <string name="show_liked">Mostrar todos los que me gustan</string>
     <string name="download_started">Descargando, estará en Descargas</string>
