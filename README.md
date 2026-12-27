@@ -128,6 +128,30 @@ with the table of contents. At first only some twenty seconds are loaded, and fu
 watched: leaving it early costs little. What has been loaded is kept in a cache (up to 400 MB, less on a phone with little
 free space), so going back to a video doesn't load it again.
 
+## On a TV
+
+The button with a TV in the corner of the player sends the video to a TV, from the same moment. The video on the phone is
+paused, and a remote control opens in its place. From then on the TV plays on its own: put the phone away or close the app.
+
+- **SmartTube** takes the video at once, without a code. On the TV, turn on Settings → Remote control → Show in YouTube cast
+  list (DIAL) once. The phone and the TV have to be on the same Wi-Fi.
+- **YouTube on a TV** works too, but shows its ads. The remote control skips them as soon as YouTube lets it. If the TV isn't
+  found by itself, it can be linked by a code.
+
+The app only asks for the permission to see devices at home (Android 17) when the button is tapped for the first time.
+
+The Remote tab appears when there's a TV in the network, and goes when there isn't. It shows what's playing, and has a
+touchpad, seeking, the volume and subtitles. While it's open, the phone's volume keys change the volume of the TV. "Go on here"
+takes the video back to the phone at the same second, and pauses the TV. The phone is only connected while the remote is open.
+
+The full remote is linked once by a code the TV shows, and replaces the TV's own: it turns the TV on and off, moves through
+menus, opens apps, types, and turns the TV off by a timer. It takes Android TV or Google TV; Fire TV hasn't got it. The timer
+also works with the app closed, but the phone has to be at home then.
+
+The microphone of the full remote passes your voice to the TV's assistant. When SmartTube is open on the TV, the phone's own
+speech service (which may send the sound to its servers) turns it into text, and SmartTube gets the text. The app only listens
+while the microphone's sheet is open.
+
 ## Touch feedback
 
 Presses and gestures answer with a short vibration that tells what has happened:
