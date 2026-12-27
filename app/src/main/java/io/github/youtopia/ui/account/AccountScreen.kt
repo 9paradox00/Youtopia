@@ -81,9 +81,10 @@ fun AccountScreen(
     onPlaylistClick: (Playlist) -> Unit,
     onPlaylistsClick: () -> Unit,
     onBlacklistClick: () -> Unit,
-    viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
+    viewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings, app.look) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isLight by viewModel.isLight.collectAsStateWithLifecycle()
     val reduceTransparency by viewModel.reduceTransparency.collectAsStateWithLifecycle()
     val touchFeedback by viewModel.touchFeedback.collectAsStateWithLifecycle()
     val keepHistory by viewModel.keepHistory.collectAsStateWithLifecycle()
@@ -253,6 +254,12 @@ fun AccountScreen(
                         hint = stringResource(R.string.touch_feedback_hint),
                         checked = touchFeedback,
                         onChange = viewModel::setTouchFeedback,
+                    )
+                    SwitchRow(
+                        title = stringResource(R.string.light_theme),
+                        hint = stringResource(R.string.light_theme_hint),
+                        checked = isLight,
+                        onChange = viewModel::setLight,
                     )
                     if (canHaveGlass) SwitchRow(
                         title = stringResource(R.string.reduce_transparency),

@@ -73,6 +73,8 @@
     <string name="home_cards_large">Lớn</string>
     <string name="home_cards_medium">2 video mỗi hàng</string>
     <string name="home_cards_small">3 video mỗi hàng</string>
+    <string name="light_theme">Giao diện sáng</string>
+    <string name="light_theme_hint">Thay cho giao diện tối thường dùng</string>
     <string name="reduce_transparency">Giảm độ trong suốt</string>
     <string name="reduce_transparency_hint">Bảng trơn thay cho hiệu ứng kính. Tự bật khi tiết kiệm pin</string>
 

@@ -6,6 +6,7 @@ import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.AccountState
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.UserAccount
+import io.github.youtopia.settings.Look
 import io.github.youtopia.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,9 +17,14 @@ import kotlinx.coroutines.launch
 class AccountViewModel(
     private val accounts: AccountRepository,
     private val settings: SettingsRepository,
+    private val look: Look,
 ) : ViewModel() {
     /** Null until the stored accounts are read. */
     val state: StateFlow<AccountState?> = accounts.state
+
+    val isLight: StateFlow<Boolean> = look.isLight
+
+    fun setLight(light: Boolean) = look.setLight(light)
 
     val reduceTransparency: StateFlow<Boolean> =
         settings.reduceTransparency.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

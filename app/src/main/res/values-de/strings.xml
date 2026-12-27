@@ -73,6 +73,8 @@
     <string name="home_cards_large">Groß</string>
     <string name="home_cards_medium">2 pro Reihe</string>
     <string name="home_cards_small">3 pro Reihe</string>
+    <string name="light_theme">Helles Design</string>
+    <string name="light_theme_hint">Statt des üblichen dunklen</string>
     <string name="reduce_transparency">Weniger Transparenz</string>
     <string name="reduce_transparency_hint">Schlichte Flächen statt Glas. Schaltet sich im Energiesparmodus von selbst ein</string>
 

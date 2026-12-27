@@ -73,6 +73,8 @@
     <string name="home_cards_large">Grandes</string>
     <string name="home_cards_medium">2 par ligne</string>
     <string name="home_cards_small">3 par ligne</string>
+    <string name="light_theme">Thème clair</string>
+    <string name="light_theme_hint">Au lieu du thème sombre habituel</string>
     <string name="reduce_transparency">Moins de transparence</string>
     <string name="reduce_transparency_hint">Des panneaux unis au lieu du verre. S’active tout seul en économie d’énergie</string>
 

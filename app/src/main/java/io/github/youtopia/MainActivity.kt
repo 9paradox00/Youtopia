@@ -2,15 +2,21 @@ package io.github.youtopia
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -26,6 +32,7 @@ import io.github.youtopia.updates.dismissUpdateNotice
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 
@@ -39,8 +46,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val look = appContainer.look
+        dress(look.isLight.value)
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        lifecycleScope.launch {
+            // Told on every start as well: an update of the app makes the system forget it.
+            if (look.isLight.value) haveSplash(isLight = true)
+            look.isLight.drop(1).collect { isLight ->
+                dress(isLight)
+                haveSplash(isLight)
+            }
+        }
         // A recreated activity still has the intent it was started with, but that link has been opened already.
         if (savedInstanceState == null) takeLink(intent)
         val settings = appContainer.settings
@@ -53,12 +69,32 @@ class MainActivity : ComponentActivity() {
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
             val touchFeedback by settings.touchFeedback.collectAsStateWithLifecycle(initialValue = true)
-            AppTheme(reduceTransparency) { TouchSettings(touchFeedback) {
+            val isLight by look.isLight.collectAsStateWithLifecycle()
+            AppTheme(isLight, reduceTransparency) { TouchSettings(touchFeedback) {
                 CompositionLocalProvider(LocalWatchPositions provides appContainer.history.positions.collectAsStateWithLifecycle()) {
                     Scaled(APP_SCALE) { AppNavigation(link, onLinkTaken = { link = null }) }
                 }
             } }
         }
+    }
+
+    /** The window behind the app and the icons in the system's bars, by the app's own theme and not the phone's. */
+    private fun dress(isLight: Boolean) {
+        setTheme(if (isLight) R.style.Theme_Youtopia_Light else R.style.Theme_Youtopia)
+        window.setBackgroundDrawable(TypedValue().run {
+            theme.resolveAttribute(android.R.attr.colorBackground, this, true)
+            data.toDrawable()
+        })
+        enableEdgeToEdge(
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { !isLight },
+            SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { !isLight },
+        )
+    }
+
+    /** What's seen while the app starts. The system shows that by itself and keeps what it's told. */
+    private fun haveSplash(isLight: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setSplashScreenTheme(if (isLight) R.style.Theme_Youtopia_Light else Resources.ID_NULL)
     }
 
     override fun onStart() {
@@ -109,4 +145,9 @@ class MainActivity : ComponentActivity() {
 
 /** Denser than Material has it, to show more at once. */
 private const val APP_SCALE = 0.8f
+
+/** Under the system's buttons, the same as [enableEdgeToEdge] has by itself. */
+private const val LIGHT_SCRIM = 0xE6FFFFFF.toInt()
+private const val DARK_SCRIM = 0x801B1B1B.toInt()
+
 private val LOOK_FOR_TVS_EVERY = 2.minutes

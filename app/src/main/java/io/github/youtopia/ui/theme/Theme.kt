@@ -3,7 +3,6 @@ package io.github.youtopia.ui.theme
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -24,11 +23,7 @@ import io.github.youtopia.ui.glass.GlassSettings
 fun DarkTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val system = LocalConfiguration.current
-    // The glass goes by it.
-    val dark = remember(system) {
-        Configuration(system).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or Configuration.UI_MODE_NIGHT_YES }
-    }
-    CompositionLocalProvider(LocalConfiguration provides dark) {
+    CompositionLocalProvider(LocalConfiguration provides configuration(isLight = false)) {
         MaterialExpressiveTheme(
             colorScheme = remember(context, system) { colors(context, isDark = true) },
             motionScheme = MaterialTheme.motionScheme,
@@ -39,11 +34,22 @@ fun DarkTheme(content: @Composable () -> Unit) {
 
 /** The wallpaper's colours, with springy expressive motion. */
 @Composable
-fun AppTheme(reduceTransparency: Boolean = false, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val colors = colors(context, isSystemInDarkTheme())
-    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive()) {
-        GlassSettings(reduceTransparency, content)
+fun AppTheme(isLight: Boolean = false, reduceTransparency: Boolean = false, content: @Composable () -> Unit) {
+    val colors = colors(LocalContext.current, isDark = !isLight)
+    CompositionLocalProvider(LocalConfiguration provides configuration(isLight)) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive()) {
+            GlassSettings(reduceTransparency, content)
+        }
+    }
+}
+
+/** The phone's own, but for the theme: whoever asks for that is to get the one that's shown. */
+@Composable
+private fun configuration(isLight: Boolean): Configuration {
+    val system = LocalConfiguration.current
+    val night = if (isLight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+    return remember(system, night) {
+        Configuration(system).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night }
     }
 }
 

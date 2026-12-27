@@ -73,6 +73,8 @@
     <string name="home_cards_large">크게</string>
     <string name="home_cards_medium">한 줄에 2개</string>
     <string name="home_cards_small">한 줄에 3개</string>
+    <string name="light_theme">밝은 테마</string>
+    <string name="light_theme_hint">기본 어두운 테마 대신 사용합니다</string>
     <string name="reduce_transparency">투명도 줄이기</string>
     <string name="reduce_transparency_hint">유리 효과 대신 단색 패널을 사용합니다. 절전 모드에서는 자동으로 켜집니다</string>
 

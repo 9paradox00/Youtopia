@@ -73,6 +73,8 @@
     <string name="home_cards_large">बड़े</string>
     <string name="home_cards_medium">एक लाइन में 2</string>
     <string name="home_cards_small">एक लाइन में 3</string>
+    <string name="light_theme">हल्की थीम</string>
+    <string name="light_theme_hint">सामान्य गहरी थीम की जगह</string>
     <string name="reduce_transparency">कम पारदर्शिता</string>
     <string name="reduce_transparency_hint">कांच की जगह सादे पैनल. बैटरी सेवर में अपने-आप चालू हो जाता है</string>
 

@@ -73,6 +73,8 @@
     <string name="home_cards_large">Besar</string>
     <string name="home_cards_medium">2 per baris</string>
     <string name="home_cards_small">3 per baris</string>
+    <string name="light_theme">Tema terang</string>
+    <string name="light_theme_hint">Sebagai ganti tema gelap biasa</string>
     <string name="reduce_transparency">Kurangi transparansi</string>
     <string name="reduce_transparency_hint">Panel polos, bukan kaca. Aktif sendiri dalam mode hemat baterai</string>
 

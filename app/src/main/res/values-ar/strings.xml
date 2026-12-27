@@ -73,6 +73,8 @@
     <string name="home_cards_large">كبيرة</string>
     <string name="home_cards_medium">2 في الصف</string>
     <string name="home_cards_small">3 في الصف</string>
+    <string name="light_theme">المظهر الفاتح</string>
+    <string name="light_theme_hint">بدلًا من المظهر الداكن المعتاد</string>
     <string name="reduce_transparency">شفافية أقل</string>
     <string name="reduce_transparency_hint">لوحات بسيطة بدلًا من الزجاج. يتم تفعيلها تلقائيًا في وضع توفير الطاقة</string>
 

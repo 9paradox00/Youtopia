@@ -50,6 +50,7 @@ import io.github.youtopia.data.safeDescription
 import io.github.youtopia.downloads.DownloadRepository
 import io.github.youtopia.downloads.ExportState
 import io.github.youtopia.downloads.FileExports
+import io.github.youtopia.settings.Look
 import io.github.youtopia.settings.SettingsRepository
 import io.github.youtopia.tv.FullRemote
 import io.github.youtopia.tv.HomeNetwork
@@ -218,6 +219,7 @@ class AppContainer(val context: Context) {
     }
     val accounts by lazy { AccountRepository(core.signInService, scope) }
     val settings by lazy { SettingsRepository(context) }
+    val look by lazy { Look(context) }
     val updates by lazy {
         val releases = ReleaseSource()
         val installer = UpdateInstaller(context)

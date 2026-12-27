@@ -73,6 +73,8 @@
     <string name="home_cards_large">Крупно</string>
     <string name="home_cards_medium">По 2 в ряд</string>
     <string name="home_cards_small">По 3 в ряд</string>
+    <string name="light_theme">Светлая тема</string>
+    <string name="light_theme_hint">Вместо обычной тёмной</string>
     <string name="reduce_transparency">Меньше прозрачности</string>
     <string name="reduce_transparency_hint">Спокойные панели вместо стекла. В режиме энергосбережения включается само</string>
 

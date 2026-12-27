@@ -73,6 +73,8 @@
     <string name="home_cards_large">Grandes</string>
     <string name="home_cards_medium">2 por linha</string>
     <string name="home_cards_small">3 por linha</string>
+    <string name="light_theme">Tema claro</string>
+    <string name="light_theme_hint">Em vez do escuro de sempre</string>
     <string name="reduce_transparency">Menos transparência</string>
     <string name="reduce_transparency_hint">Painéis lisos em vez de vidro. Ativa sozinho na economia de bateria</string>
 

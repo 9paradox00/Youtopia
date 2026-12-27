@@ -73,6 +73,8 @@
     <string name="home_cards_large">Grandes</string>
     <string name="home_cards_medium">2 por fila</string>
     <string name="home_cards_small">3 por fila</string>
+    <string name="light_theme">Tema claro</string>
+    <string name="light_theme_hint">En lugar del oscuro habitual</string>
     <string name="reduce_transparency">Menos transparencia</string>
     <string name="reduce_transparency_hint">Paneles lisos en lugar de cristal. Se activa solo en el modo de ahorro de batería</string>
 

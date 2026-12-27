@@ -109,7 +109,7 @@ fun HomeScreen(
     onRemoteOpened: () -> Unit,
     onRemoteShown: (Boolean) -> Unit,
     onTakeBack: (Video, positionMs: Long) -> Unit,
-    accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
+    accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings, app.look) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
     val keepsHistory by accountViewModel.keepHistory.collectAsStateWithLifecycle()
