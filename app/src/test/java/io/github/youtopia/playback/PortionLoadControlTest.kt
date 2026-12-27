@@ -19,22 +19,50 @@ class PortionLoadControlTest {
 
     private val timeline = FakeTimeline()
 
-    private fun goesOnWith(bufferedS: Int, speed: Float = 1f) = control.shouldContinueLoading(
+    private fun goesOnWith(bufferedS: Int, speed: Float = 1f, atS: Int = 0, isStuck: Boolean = false) = control.shouldContinueLoading(
         LoadControl.Parameters(
-            PlayerId.UNSET, timeline, MediaPeriodId(timeline.getUidOfPeriod(0)), 0, bufferedS * C.MICROS_PER_SECOND, speed, true, false, C.TIME_UNSET, C.TIME_UNSET,
+            PlayerId.UNSET, timeline, MediaPeriodId(timeline.getUidOfPeriod(0)), atS * C.MICROS_PER_SECOND, bufferedS * C.MICROS_PER_SECOND, speed, true, isStuck, C.TIME_UNSET, C.TIME_UNSET,
         ),
     )
 
     @Test
     fun shortIsLoadedByPortions() {
-        control.isForShort = true
+        control.onOpened(isShort = true)
         assertEquals(listOf(true, true, false, false, true, true), listOf(0, 20, 26, 14, 11, 20).map { goesOnWith(it) })
     }
 
     @Test
-    fun otherVideosAreLoadedByBiggerOnes() =
+    fun otherVideosAreLoadedByBiggerOnes() {
+        watch()
         assertEquals(listOf(true, true, true, false, false, true, true), listOf(0, 20, 65, 70, 31, 29, 60).map { goesOnWith(it) })
+    }
 
     @Test
-    fun fastVideoIsLoadedSooner() = assertEquals(listOf(true, false, false, true), listOf(50, 71, 61, 59).map { goesOnWith(it, speed = 2f) })
+    fun fastVideoIsLoadedSooner() {
+        watch()
+        assertEquals(listOf(true, false, false, true), listOf(50, 71, 61, 59).map { goesOnWith(it, speed = 2f) })
+    }
+
+    @Test
+    fun onlyLittleIsLoadedOfWhatHasJustBeenOpened() {
+        control.onOpened(isShort = false)
+        assertEquals(listOf(true, true, false, false, true), listOf(0, 19, 21, 13, 11).map { goesOnWith(it) })
+        // Leaps don't count as watching.
+        listOf(100, 200, 300).forEach { goesOnWith(21, atS = it) }
+        assertEquals(false, goesOnWith(21, atS = 301))
+        watch(from = 301)
+        assertEquals(true, goesOnWith(21, atS = 316))
+        control.onOpened(isShort = false)
+        assertEquals("it begins anew with the next one", false, goesOnWith(21))
+    }
+
+    @Test
+    fun moreIsLoadedOnceThereWasNotEnough() {
+        control.onOpened(isShort = false)
+        assertEquals(false, goesOnWith(21))
+        goesOnWith(0, isStuck = true)
+        assertEquals(true, goesOnWith(21))
+    }
+
+    private fun watch(from: Int = 0) = (from..from + 15).forEach { goesOnWith(21, atS = it) }
 }

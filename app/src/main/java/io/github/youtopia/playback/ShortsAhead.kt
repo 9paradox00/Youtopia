@@ -145,8 +145,9 @@ class ShortsAhead(
 
     /** What to play this one from, with whatever has been loaded of it. Null if it isn't a Short. */
     fun open(item: MediaItem): MediaSource? {
-        loading.isForShort = VideoItems.video(item).isShorts
-        if (!loading.isForShort) {
+        val isShort = VideoItems.video(item).isShorts
+        loading.onOpened(isShort)
+        if (!isShort) {
             clear()
             return null
         }
