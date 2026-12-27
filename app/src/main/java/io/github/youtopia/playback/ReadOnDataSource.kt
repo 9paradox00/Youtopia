@@ -18,6 +18,9 @@ import java.io.IOException
  * Only what stands at the very start of a stream is read on from. If the player then wants something else after all, the
  * rest of it is given up.
  *
+ * While what's been read on waits for the player, nothing is being loaded as far as those listening are concerned. Otherwise
+ * [SpeedMeter] would take the wait for a network that has nearly stopped.
+ *
  * @param bytesOn how much more to ask for of the stream at this address, 0 for nothing. It's only asked the first time: later the
  * player changes to another quality somewhere in the middle.
  */
@@ -34,12 +37,24 @@ class ReadOnDataSource(private val upstream: DataSource, private val bytesOn: (U
     /** Left of what the player has asked for. */
     private var left = 0L
 
-    override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
+    /** Nobody will ask for more. */
+    @Volatile
+    private var isLeft = false
+    private var isWaiting = false
+    private val transfers = Transfers()
 
+    override fun addTransferListener(transferListener: TransferListener) {
+        if (transfers.listeners.isEmpty()) upstream.addTransferListener(transfers)
+        transfers.listeners += transferListener
+    }
+
+    @Synchronized
     override fun open(dataSpec: DataSpec): Long {
         spec = dataSpec
+        isWaiting = false
         if (openUri == dataSpec.uri && openPosition == dataSpec.position && dataSpec.length != C.LENGTH_UNSET.toLong()) {
             left = dataSpec.length
+            transfers.goOn()
             return left
         }
         giveUp()
@@ -58,6 +73,7 @@ class ReadOnDataSource(private val upstream: DataSource, private val bytesOn: (U
         return left
     }
 
+    @Synchronized
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (openUri == null) return upstream.read(buffer, offset, length)
         if (length == 0) return 0
@@ -84,16 +100,65 @@ class ReadOnDataSource(private val upstream: DataSource, private val bytesOn: (U
 
     override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
+    @Synchronized
     override fun close() {
         // What has been read to its end goes on with the next.
-        if (openUri != null && left == 0L && openLeft > 0) return
+        if (openUri != null && left == 0L && openLeft > 0 && !isLeft) {
+            isWaiting = true
+            return transfers.pause()
+        }
         giveUp()
+    }
+
+    /** Closes it if it's still waiting for the next one, which won't come. May wait for what's being read, so not to be called on the player's thread. */
+    fun leave() {
+        isLeft = true
+        synchronized(this) { if (isWaiting) giveUp() }
     }
 
     @Throws(IOException::class)
     private fun giveUp() {
         openUri = null
+        isWaiting = false
         upstream.close()
+    }
+
+    /** Tells of the upstream's transfer, but for the time it only waits. */
+    private inner class Transfers : TransferListener {
+        val listeners = mutableListOf<TransferListener>()
+        private var isOn = false
+        private var source: DataSource = upstream
+        private var spec: DataSpec? = null
+        private var isNetwork = false
+
+        fun goOn() {
+            val spec = spec ?: return
+            if (isOn) return
+            isOn = true
+            listeners.forEach { it.onTransferStart(source, spec, isNetwork) }
+        }
+
+        fun pause() {
+            val spec = spec ?: return
+            if (!isOn) return
+            isOn = false
+            listeners.forEach { it.onTransferEnd(source, spec, isNetwork) }
+        }
+
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) =
+            listeners.forEach { it.onTransferInitializing(source, dataSpec, isNetwork) }
+
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+            this.source = source
+            this.spec = dataSpec
+            this.isNetwork = isNetwork
+            goOn()
+        }
+
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) =
+            listeners.forEach { it.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred) }
+
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = pause()
     }
 
     private companion object {

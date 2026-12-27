@@ -143,7 +143,9 @@ class SpeedMeter(
 
         /** Remembers the speed of each type of network for half a day. */
         fun create(context: Context): SpeedMeter {
-            val kept = context.getSharedPreferences("network_speed", Context.MODE_PRIVATE)
+            // Another name than in 1.7.0, which took the network for much slower than it is.
+            context.deleteSharedPreferences("network_speed")
+            val kept = context.getSharedPreferences("speeds", Context.MODE_PRIVATE)
             return SpeedMeter(
                 expected = { type ->
                     val isRecent = System.currentTimeMillis() - kept.getLong("at_$type", 0) in 0..REMEMBERED_FOR_MS

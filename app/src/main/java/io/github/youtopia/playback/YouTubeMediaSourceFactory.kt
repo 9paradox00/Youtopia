@@ -30,6 +30,7 @@ import io.github.youtopia.data.Video
 import io.github.youtopia.data.toAppError
 import io.github.youtopia.downloads.DownloadRepository
 import java.io.IOException
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +96,8 @@ class YouTubeMediaSourceFactory(
         private var child: MediaSource? = null
         private var error: IOException? = null
         @Volatile private var isFromStart = false
+        /** Those reading for the player now. */
+        private val reading = ConcurrentLinkedQueue<ReadOnDataSource>()
 
         override fun getMediaItem(): MediaItem = item
 
@@ -154,7 +157,9 @@ class YouTubeMediaSourceFactory(
                     voices = manifest.voices()
                     qualities = manifest.qualities()
                     val bytesOn = manifest.firstBytes()
-                    val readOn = DataSource.Factory { ReadOnDataSource(http.createDataSource()) { if (isFromStart) bytesOn[it.toString()] ?: 0 else 0 } }
+                    val readOn = DataSource.Factory {
+                        ReadOnDataSource(http.createDataSource()) { if (isFromStart) bytesOn[it.toString()] ?: 0 else 0 }.also(reading::add)
+                    }
                     DashMediaSource.Factory(kept(video, readOn)).setLoadErrorHandlingPolicy(subtitlesMayFail).createMediaSource(manifest, item)
                 }
                 is StreamSource.DashUrl -> dash.createMediaSource(item.withUri(source.url))
@@ -179,7 +184,11 @@ class YouTubeMediaSourceFactory(
             return checkNotNull(child).createPeriod(id, allocator, startPositionUs)
         }
 
-        override fun releasePeriod(mediaPeriod: MediaPeriod) = checkNotNull(child).releasePeriod(mediaPeriod)
+        override fun releasePeriod(mediaPeriod: MediaPeriod) {
+            checkNotNull(child).releasePeriod(mediaPeriod)
+            val left = generateSequence(reading::poll).toList()
+            if (left.isNotEmpty()) scope.launch(Dispatchers.IO) { left.forEach(ReadOnDataSource::leave) }
+        }
 
         override fun releaseSourceInternal() {
             isReleased = true

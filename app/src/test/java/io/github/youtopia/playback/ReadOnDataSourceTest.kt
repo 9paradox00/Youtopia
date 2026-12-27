@@ -3,9 +3,11 @@ package io.github.youtopia.playback
 import android.app.Application
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -86,6 +88,61 @@ class ReadOnDataSourceTest {
         source.piece(0, 100)
         assertPiece(100, 900, source.piece(100, 900))
         assertEquals(listOf("0+5100"), asked)
+    }
+
+    /** As the real ones tell of what they load. */
+    private inner class Telling : BaseDataSource(/* isNetwork= */ true) {
+        private val real = ByteArrayDataSource(bytes)
+        override fun open(dataSpec: DataSpec): Long {
+            transferInitializing(dataSpec)
+            return real.open(dataSpec).also { transferStarted(dataSpec) }
+        }
+        override fun read(buffer: ByteArray, offset: Int, length: Int) = real.read(buffer, offset, length).also { if (it > 0) bytesTransferred(it) }
+        override fun getUri() = real.uri
+        override fun close() {
+            if (real.uri == null) return
+            real.close()
+            closed++
+            transferEnded()
+        }
+    }
+
+    private val transfers = object : TransferListener {
+        var open = 0
+        var loaded = 0
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) { open++ }
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) { loaded += bytesTransferred }
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) { open-- }
+    }
+
+    @Test
+    fun nothingIsBeingLoadedWhileItWaits() {
+        val source = ReadOnDataSource(Telling()) { 300 }
+        source.addTransferListener(transfers)
+        source.piece(0, 100)
+        assertEquals("waits for the next one", 0, closed)
+        assertEquals(0, transfers.open)
+        source.open(DataSpec(Uri.parse("https://a"), 100, 200))
+        assertEquals(1, transfers.open)
+        source.piece(100, 200)
+        assertEquals(0, transfers.open)
+        source.piece(700, 100)
+        assertEquals(0, transfers.open)
+        assertEquals(400, transfers.loaded)
+    }
+
+    @Test
+    fun isClosedOnceNobodyWillAsk() {
+        val source = ReadOnDataSource(Telling()) { 300 }
+        source.addTransferListener(transfers)
+        source.piece(0, 100)
+        source.leave()
+        assertEquals(1, closed)
+        source.piece(500, 100)
+        source.leave()
+        assertEquals(2, closed)
+        assertEquals(0, transfers.open)
     }
 
     @Test
