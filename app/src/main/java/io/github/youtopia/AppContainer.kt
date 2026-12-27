@@ -24,6 +24,7 @@ import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
 import io.github.youtopia.data.KeptHome
 import io.github.youtopia.data.MarkRepository
+import io.github.youtopia.data.ProoflessClients
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.RememberedDns
@@ -95,7 +96,12 @@ class AppContainer(val context: Context) {
     }
     val streams by lazy {
         val check = StreamCheck { url -> httpStack.open(url).apply { setRequestProperty("User-Agent", DefaultHeaders.APP_USER_AGENT) } }
-        StreamRepository(core, check::isRefused, { runInterruptible(Dispatchers.IO) { CoreClients.withoutProof(it) } }, scope)
+        val proofless = object : ProoflessClients {
+            override suspend fun tv(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.tv(videoId) }
+            override suspend fun headset(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.headset(videoId) }
+            override fun forget() = CoreClients.forget()
+        }
+        StreamRepository(core, check::isRefused, proofless, scope, SystemClock::elapsedRealtime)
     }
     private val quickClient by lazy { QuickClient(context.getSharedPreferences("shorts", Context.MODE_PRIVATE), SurroundSound(context)::canPlay) }
     val quickStreams by lazy {

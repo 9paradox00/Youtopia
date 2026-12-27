@@ -36,6 +36,7 @@ import io.github.youtopia.data.Refused
 import io.github.youtopia.data.SkipCategory
 import io.github.youtopia.data.SkipSegment
 import io.github.youtopia.data.Storyboard
+import io.github.youtopia.data.StreamRepository
 import io.github.youtopia.data.Subtitles
 import io.github.youtopia.data.UserAccount
 import io.github.youtopia.data.Video
@@ -104,6 +105,7 @@ class VideoViewModel(
     private val markRepository: MarkRepository,
     private val endlessShorts: EndlessShorts,
     private val quickStreams: QuickStreams,
+    private val streams: StreamRepository,
     private val downloads: DownloadRepository,
     private val accounts: AccountRepository,
     private val isOnline: Flow<Boolean>,
@@ -820,7 +822,7 @@ class VideoViewModel(
     }
 
     private suspend fun loadStoryboard(videoId: String): Storyboard? = try {
-        quickStreams.storyboard(videoId) ?: youTube.storyboard(videoId)
+        quickStreams.storyboard(videoId) ?: streams.storyboard(videoId)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

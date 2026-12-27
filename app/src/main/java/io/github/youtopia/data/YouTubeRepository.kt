@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -211,8 +212,8 @@ class YouTubeRepository(
 
     /** Puts the video into the account's history, or changes how far it's been watched. */
     suspend fun tellWatched(videoId: String, positionMs: Long) {
-        // For the core zero means watched to the end.
-        mediaItems.updateHistoryPositionObserve(videoId, maxOf(positionMs, 3000) / 1000f).awaitCore()
+        // For the core zero means watched to the end. Its own way to tell would ask for the whole video anew, see CoreClients.
+        runInterruptible(Dispatchers.IO) { CoreClients.tellWatched(videoId, maxOf(positionMs, 3000) / 1000f) }
     }
 
     fun search(query: String): Flow<List<FeedGroup>> = flow {
@@ -422,14 +423,6 @@ class YouTubeRepository(
         isLiked = isLiked,
         likeKey = nestedCommentsKey,
     )
-
-    /**
-     * Null if there's none. The core takes it from what it has got to play the video, so this is quick for the one that's
-     * playing.
-     */
-    suspend fun storyboard(videoId: String): Storyboard? {
-        return mediaItems.getStoryboardObserve(videoId).awaitCore()?.toStoryboard()
-    }
 
     /** The parts to skip, in order, empty if nobody has marked any. */
     suspend fun skipSegments(videoId: String): List<SkipSegment> =

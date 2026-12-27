@@ -47,8 +47,21 @@ class FakeCore(var info: () -> MediaItemFormatInfo) {
 
     /** The addresses YouTube doesn't give away. */
     var isRefused: (url: String) -> Boolean = { false }
-    var withoutProof: () -> MediaItemFormatInfo? = { null }
-    val streams = StreamRepository(service, { isRefused(it) }, { withoutProof() }, CoroutineScope(Dispatchers.Default))
+
+    /** What's given without a proof, nothing by default. */
+    var tv: () -> MediaItemFormatInfo? = { null }
+    var headset: () -> MediaItemFormatInfo? = { null }
+    var forgotten = 0
+        private set
+    var now = 0L
+    private val proofless = object : ProoflessClients {
+        override suspend fun tv(videoId: String) = this@FakeCore.tv()
+        override suspend fun headset(videoId: String) = this@FakeCore.headset()
+        override fun forget() {
+            forgotten++
+        }
+    }
+    val streams = StreamRepository(service, { isRefused(it) }, proofless, CoroutineScope(Dispatchers.Default)) { now }
 
     companion object {
         fun file(url: String): MediaItemFormatInfo = stub(

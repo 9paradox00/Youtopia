@@ -10,37 +10,54 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** Clients that needn't prove to YouTube what they are, see [CoreClients]. Null is for no answer. */
+interface ProoflessClients {
+    suspend fun tv(videoId: String): MediaItemFormatInfo?
+
+    /** For what the TV isn't given in a way that can be played: what is on now. */
+    suspend fun headset(videoId: String): MediaItemFormatInfo?
+
+    /** The next answers are to be new ones. */
+    fun forget()
+}
 
 /**
  * Where to get a video from.
  *
- * The core asks YouTube on behalf of one of YouTube's own apps (a TV, a browser and so on), here called a client. To
- * some of them YouTube offers only SABR, a protocol of its own that Media3 can't play, so this goes through the
- * clients until one gets something else. The core goes on with the client that worked.
+ * The core asks YouTube on behalf of one of YouTube's own apps (a TV, a browser and so on), here called a client. Some
+ * of them have to prove what they are, which takes a WebView and which not every device can do. So first those are asked
+ * that needn't, and the core's usual way is only a spare, for when YouTube gives them nothing.
  *
- * Some clients have to prove what they are, and not every device can do that: then YouTube refuses all but the first
- * minute, or the core waits for long. So nothing is taken on trust: what's found is checked, and if there's nothing for
- * a while, it's looked for another way as well.
+ * To some clients YouTube offers only SABR, a protocol of its own that Media3 can't play, so the usual way goes through
+ * them until one gets something else. The core goes on with the client that worked.
+ *
+ * Nothing is taken on trust: without a proof that's believed YouTube may give the first minute and refuse the rest, so
+ * what's found is checked.
  *
  * @param isRefused whether YouTube doesn't give away what's at this address, see [StreamCheck]
- * @param withoutProof asks on behalf of a client that needs no proof, null if there's nothing
  * @param scope for what the core is still busy with when it isn't waited for any more
+ * @param now in milliseconds, only to compare
  */
 class StreamRepository(
     private val service: ServiceManager,
     private val isRefused: suspend (url: String) -> Boolean,
-    private val withoutProof: suspend (videoId: String) -> MediaItemFormatInfo?,
+    private val proofless: ProoflessClients,
     private val scope: CoroutineScope,
+    private val now: () -> Long,
 ) {
     private val hasLooked = AtomicBoolean()
 
-    /** Since the core has kept somebody waiting, and until it's done with that. */
-    @Volatile
-    private var isCoreStuck = false
+    /** Whether the last streams are from a client without a proof. */
+    @Volatile private var isProofless = false
+    /** The last video whose streams are from the core's usual way. */
+    @Volatile private var lastUsual: String? = null
+    /** When these were last asked for anew, null if never. */
+    @Volatile private var renewedAt: Long? = null
+    /** Till when the usual way goes first: YouTube has refused what was given without a proof. */
+    @Volatile private var usualFirstUntil: Long? = null
 
     /**
      * The first lookup of all takes a few times longer than the next ones: the core has to get ready for it, and to find
@@ -71,32 +88,39 @@ class StreamRepository(
     }
 
     private suspend fun find(videoId: String, toKeep: Boolean): VideoStreams {
-        if (isCoreStuck) result { findWithoutProof(videoId, toKeep) }.getOrNull()?.let { return it }
+        val isUsualFirst = usualFirstUntil?.let { now() < it } == true
+        var refusal: AppException? = null
+        if (!isUsualFirst) {
+            try {
+                findProofless(videoId, toKeep)?.let { return it }
+            } catch (e: AppException) {
+                refusal = e
+            }
+        }
         val usual = scope.async { result { findUsual(videoId, toKeep) } }
         try {
-            withTimeoutOrNull(PATIENCE_MS) { usual.await() }?.let { return it.getOrThrow() }
-            Log.w(TAG, "The core takes long")
-            val found = coroutineScope {
-                val other = async { result { findWithoutProof(videoId, toKeep) }.getOrNull() }
-                val first = select {
-                    usual.onAwait { it.getOrNull() }
-                    other.onAwait { it }
-                }
-                if (first != null) other.cancel()
-                first ?: other.await()
+            val found = withTimeoutOrNull(PATIENCE_MS) { usual.await() }
+            if (found?.isSuccess != true) {
+                if (found == null) Log.w(TAG, "The core takes long")
+                // It isn't worth a long wait: seldom another client is given what one is told isn't there.
+                if (found == null && refusal != null) throw refusal
+                if (isUsualFirst) result { findProofless(videoId, toKeep) }.getOrNull()?.let { return it }
             }
-            // If there's nothing at all, the core tells why.
-            if (found == null) return usual.await().getOrThrow()
-            // What it's busy with goes on: a proof that's only slow will do for the next ones.
-            if (!usual.isCompleted) {
-                isCoreStuck = true
-                usual.invokeOnCompletion { isCoreStuck = false }
+            return (found ?: usual.await()).getOrThrow().also {
+                isProofless = false
+                lastUsual = videoId
             }
-            return found
         } catch (e: CancellationException) {
             usual.cancel()
             throw e
         }
+    }
+
+    /** Null if there's none. It comes with the streams, so this is quick for the video that's playing. */
+    suspend fun storyboard(videoId: String): Storyboard? {
+        val board = if (videoId == lastUsual) service.mediaItemService.getStoryboardObserve(videoId).awaitCore()
+        else proofless.tv(videoId)?.createStoryboard()
+        return board?.toStoryboard()
     }
 
     private suspend fun <T> result(find: suspend () -> T): Result<T> = try {
@@ -107,12 +131,22 @@ class StreamRepository(
         Result.failure(e)
     }
 
-    private suspend fun findWithoutProof(videoId: String, toKeep: Boolean): VideoStreams? {
-        val info = withoutProof(videoId) ?: return null
-        if (info.isUnplayable || !info.containsMedia() || toKeep && info.isLive) return null
-        val source = withContext(Dispatchers.IO) { info.toSource() } ?: return null
-        Log.d(TAG, "Without a proof: ${source.javaClass.simpleName}")
-        if (source is StreamSource.Progressive || toKeep && source !is StreamSource.DashManifest || info.areRefused(source)) return null
+    /**
+     * @return null if there's nothing good
+     * @throws AppException with what YouTube says if it refuses to play it
+     */
+    private suspend fun findProofless(videoId: String, toKeep: Boolean): VideoStreams? {
+        val tv = proofless.tv(videoId) ?: return null
+        if (tv.isUnplayable) throw AppException(AppError.VideoUnavailable(tv.playabilityReason?.takeIf { it.isNotBlank() }))
+        if (toKeep && tv.isLive) throw AppException(AppError.VideoUnavailable(null))
+        val info = if (tv.isInSegments()) proofless.headset(videoId) ?: return null else tv
+        if (info.isUnplayable || !info.containsMedia()) return null
+        val source = withContext(Dispatchers.IO) { info.toSource() }
+        val isGood = source != null && source !is StreamSource.Progressive && (!toKeep || source is StreamSource.DashManifest) && !info.areRefused(source)
+        Log.d(TAG, "Without a proof: ${source?.javaClass?.simpleName ?: "nothing to play"}${if (isGood) "" else ", no good"}")
+        if (!isGood) return null
+        isProofless = true
+        if (lastUsual == videoId) lastUsual = null
         return VideoStreams(source, info.isLive, volumeFor(info.volumeLevel))
     }
 
@@ -141,7 +175,7 @@ class StreamRepository(
             }
             // They've all been asked.
             if (info.clientInfo?.let(seen::add) == false) return progressive.orElse(refused)
-            switchClient(renewOnly = false)
+            withContext(Dispatchers.IO) { service.switchNextClientNow() }
         }
         return progressive.orElse(refused)
     }
@@ -162,8 +196,13 @@ class StreamRepository(
      *
      * @param renewOnly whether they have played before: then new ones from the same client may do
      */
-    suspend fun switchClient(renewOnly: Boolean) = withContext(Dispatchers.IO) {
-        if (renewOnly) service.switchNextClient() else service.switchNextClientNow()
+    suspend fun switchClient(renewOnly: Boolean) {
+        if (!isProofless) return withContext(Dispatchers.IO) { if (renewOnly) service.switchNextClient() else service.switchNextClientNow() }
+        proofless.forget()
+        val last = renewedAt
+        renewedAt = now()
+        // New ones have already been refused, so it isn't their age.
+        if (last != null && now() - last < RENEWED_MS) usualFirstUntil = now() + USUAL_FIRST_MS
     }
 
     private fun MediaItemFormatInfo.toSource(): StreamSource? = when {
@@ -185,8 +224,11 @@ class StreamRepository(
         /** That's how many the core has. */
         const val CLIENTS = 11
 
-        /** A device that can do all takes half of that at most, even the first time. */
+        /** A device that can make the proof takes half of that at most, even the first time. */
         const val PATIENCE_MS = 6_000L
+
+        const val RENEWED_MS = 60_000L
+        const val USUAL_FIRST_MS = 30 * 60_000L
     }
 }
 

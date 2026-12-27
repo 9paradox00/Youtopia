@@ -5,6 +5,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaFormat
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -74,23 +75,68 @@ class StreamRepositoryTest {
         assertEquals(1, alone.switched)
     }
 
+    /** The core that would need a WebView. */
+    private fun spare(info: () -> MediaItemFormatInfo = { error("asked") }) = FakeCore(info).apply { tv = { of("TV_DOWNGRADED") } }
+
     @Test
-    fun anotherWayIsTakenWhenTheCoreIsStuck() = runTest {
+    fun theCoreIsNotAskedWhenThereIsNoNeedForAProof() = runTest {
+        assertEquals("TV_DOWNGRADED", spare().found())
+    }
+
+    @Test
+    fun theCoreIsAskedForWhatIsRefusedWithoutAProof() = runTest {
+        val core = spare { of("TV_SAMSUNG") }
+        core.isRefused = { it.endsWith("TV_DOWNGRADED") }
+        assertEquals("TV_SAMSUNG", core.found())
+    }
+
+    @Test
+    fun whatIsOnNowIsPlayedWithoutAProofToo() = runTest {
+        val core = spare()
+        core.tv = { info("https://a.example/v?live=1", "isLive" to { true }, "containsHlsUrl" to { false }) }
+        core.headset = { info("https://a.example/v?live=1", "isLive" to { true }) }
+        assertTrue(core.streams.streams("id").source is StreamSource.Hls)
+    }
+
+    @Test
+    // Its wait for the core is a real one.
+    fun theCoreTakesOverWhenNewStreamsAreRefusedToo() = runBlocking {
+        val core = spare { of("TV_SAMSUNG") }
+        core.found()
+        core.streams.switchClient(renewOnly = true)
+        assertEquals(1, core.forgotten)
+        assertEquals("they may have grown old", "TV_DOWNGRADED", core.found())
+        core.now += 10_000
+        core.streams.switchClient(renewOnly = true)
+        assertEquals("TV_SAMSUNG", core.found())
+        // Now it's the core's clients that are switched.
+        core.streams.switchClient(renewOnly = false)
+        assertEquals(1, core.switched)
+        core.now += 60 * 60_000
+        assertEquals("TV_DOWNGRADED", core.found())
+    }
+
+    @Test
+    fun streamsThatHaveGrownOldAreOnlyRenewed() = runTest {
+        val core = spare()
+        repeat(3) {
+            assertEquals("TV_DOWNGRADED", core.found())
+            core.streams.switchClient(renewOnly = true)
+            core.now += 6 * 60 * 60_000
+        }
+    }
+
+    @Test
+    fun aRefusalIsNotWaitedForLong() = runTest {
         val gate = CountDownLatch(1)
         val core = FakeCore {
             gate.await()
-            of("TV")
+            error("too late")
         }
-        core.withoutProof = { of("TV_DOWNGRADED") }
-        assertEquals("TV_DOWNGRADED", core.found())
-        // The core is still busy, so it isn't even asked.
-        core.info = { error("asked") }
-        assertEquals("TV_DOWNGRADED", core.found())
-        // Refused there as well, there's nothing but to wait.
-        core.info = { of("TV") }
-        core.isRefused = { it.endsWith("TV_DOWNGRADED") }
+        core.tv = { FakeCore.refusal("Private video") }
+        val e = runCatching { core.streams.streams("id") }.exceptionOrNull() as AppException
+        assertEquals(AppError.VideoUnavailable("Private video"), e.error)
         gate.countDown()
-        assertEquals("TV", core.found())
     }
 
     @Test
