@@ -217,6 +217,8 @@
 
     <string name="not_interested">Pas intéressé</string>
     <string name="dismissed">Masquée, il y en aura moins de ce genre</string>
+    <string name="liked_videos">J’aime</string>
+    <string name="show_liked">Afficher toutes les vidéos aimées</string>
     <string name="download_started">Téléchargement en cours, à retrouver dans Téléchargements</string>
     <string name="download_with_status">Téléchargement : %1$s</string>
 

@@ -217,6 +217,8 @@
 
     <string name="not_interested">Không quan tâm</string>
     <string name="dismissed">Đã ẩn, sẽ có ít video tương tự hơn</string>
+    <string name="liked_videos">Đã thích</string>
+    <string name="show_liked">Hiện tất cả video đã thích</string>
     <string name="download_started">Đang tải xuống, sẽ có trong Nội dung tải xuống</string>
     <string name="download_with_status">Tải xuống: %1$s</string>
 

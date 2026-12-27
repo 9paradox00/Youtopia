@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
 import io.github.youtopia.data.Channel
+import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.account.AccountViewModel
 import io.github.youtopia.ui.common.Avatar
@@ -64,6 +65,7 @@ import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
+import io.github.youtopia.ui.history.Past
 import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.playlists.VideoMenus
 import io.github.youtopia.ui.shorts.AnyShort
@@ -93,6 +95,7 @@ fun HomeScreen(
     onSignInClick: () -> Unit,
     onChannelClick: (Channel, videoId: String) -> Unit,
     onHistoryClick: () -> Unit,
+    onPlaylistClick: (Playlist) -> Unit,
     accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
@@ -135,6 +138,7 @@ fun HomeScreen(
     val channels =
         if (tab == Tab.Subscriptions) appViewModel { app, _ -> SubscribedChannelsViewModel(app.accounts, app.youTube) } else null
     val channelGrid = rememberLazyGridState()
+    val liked = Playlist(Playlist.LIKED, stringResource(R.string.liked_videos))
     val isChannelSelected = channels?.state?.collectAsStateWithLifecycle()?.value?.selected != null
 
     // Made anew under a Short that's come back to, it'd take the way back from it.
@@ -191,12 +195,13 @@ fun HomeScreen(
                         history = if (!keepsHistory) null else appViewModel("history") { app, _ ->
                             AccountFeedViewModel(app.accounts, source = app.youTube::history)
                         },
+                        liked = { appViewModel("liked") { app, _ -> AccountFeedViewModel(app.accounts, source = { app.youTube.playlist(liked) }) } },
                         gridState = grids.getValue(tab),
                         channelGridState = channelGrid,
                         contentPadding = padding,
                         onVideoClick = onVideoClick,
                         onChannelClick = onChannelClick,
-                        onHistoryClick = onHistoryClick,
+                        onPastClick = { if (it == Past.Liked) onPlaylistClick(liked) else onHistoryClick() },
                         onSignInClick = onGuestSignIn,
                     ) else AccountFeed(
                         viewModel = when (tab) {

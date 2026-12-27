@@ -217,6 +217,8 @@
 
     <string name="not_interested">Tidak tertarik</string>
     <string name="dismissed">Disembunyikan, yang serupa akan berkurang</string>
+    <string name="liked_videos">Disukai</string>
+    <string name="show_liked">Tampilkan semua video yang disukai</string>
     <string name="download_started">Sedang didownload, akan ada di Hasil download</string>
     <string name="download_with_status">Download: %1$s</string>
 

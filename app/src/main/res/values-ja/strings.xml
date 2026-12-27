@@ -217,6 +217,8 @@
 
     <string name="not_interested">興味なし</string>
     <string name="dismissed">非表示にしました。似た動画が減ります</string>
+    <string name="liked_videos">高く評価した動画</string>
+    <string name="show_liked">高く評価した動画をすべて表示</string>
     <string name="download_started">ダウンロード中です。「ダウンロード」に表示されます</string>
     <string name="download_with_status">ダウンロード: %1$s</string>
 

@@ -28,7 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -60,17 +63,20 @@ import io.github.youtopia.ui.feed.RefreshStringBox
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.smoothShape
-import io.github.youtopia.ui.history.HistoryRow
 import io.github.youtopia.ui.history.KeepHistoryFresh
+import io.github.youtopia.ui.history.KeepLikedFresh
+import io.github.youtopia.ui.history.Past
+import io.github.youtopia.ui.history.PastRow
 import io.github.youtopia.ui.home.AccountFeedViewModel
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 
 /**
- * Videos of the channels the account is subscribed to, under a row of these channels and one of what's been watched last.
+ * Videos of the channels the account is subscribed to, under a row of these channels and one of what's been watched or liked last.
  * A tap on a channel leaves only its videos.
  *
  * @param history null if it isn't kept
+ * @param liked not to be asked for before it's needed
  * @param channelGridState for the videos of a single channel, so that those of all of them keep their place meanwhile
  */
 @Composable
@@ -78,12 +84,13 @@ fun SubscriptionsFeed(
     viewModel: AccountFeedViewModel,
     channels: SubscribedChannelsViewModel,
     history: AccountFeedViewModel?,
+    liked: @Composable () -> AccountFeedViewModel,
     gridState: LazyGridState,
     channelGridState: LazyGridState,
     contentPadding: PaddingValues,
     onVideoClick: (Video) -> Unit,
     onChannelClick: (Channel, videoId: String) -> Unit,
-    onHistoryClick: () -> Unit,
+    onPastClick: (Past) -> Unit,
     onSignInClick: () -> Unit,
 ) {
     val state by channels.state.collectAsStateWithLifecycle()
@@ -94,11 +101,16 @@ fun SubscriptionsFeed(
     val feed = if (selected == null) all else ofChannel
     val grid = if (selected == null) gridState else channelGridState
     val row = rememberLazyListState()
-    val watched = history?.feed?.collectAsStateWithLifecycle()?.value
-    val historyRow = rememberLazyListState()
+    var chosenPast by rememberSaveable { mutableStateOf(Past.History) }
+    val pasts = if (history != null) Past.entries else listOf(Past.Liked)
+    val shownPast = chosenPast.takeIf { it in pasts } ?: Past.Liked
+    val pastViewModel = if (history != null && shownPast == Past.History) history else if (isGuest) null else liked()
+    val past = pastViewModel?.feed?.collectAsStateWithLifecycle()?.value
+    val pastRows = Past.entries.associateWith { rememberLazyListState() }
     if (history != null) KeepHistoryFresh(history)
+    if (shownPast == Past.Liked && pastViewModel != null) KeepLikedFresh(pastViewModel)
     // What's instead of the videos doesn't scroll, and would be pushed out of a low window.
-    val hasRoomForHistory = feed.sections.isNotEmpty() || !windowRoom().isLow
+    val hasRoomForPast = feed.sections.isNotEmpty() || !windowRoom().isLow
 
     val context = LocalContext.current
     val openChannel by rememberUpdatedState(onChannelClick)
@@ -114,7 +126,7 @@ fun SubscriptionsFeed(
         onRefresh = {
             if (selected == null) {
                 viewModel.refresh()
-                history?.refresh()
+                pastViewModel?.refresh()
                 channels.load()
             } else {
                 channels.pager.refresh()
@@ -151,7 +163,9 @@ fun SubscriptionsFeed(
                             canOpen = feed.sections.isNotEmpty(),
                             onShowAll = { channels.select(null) },
                             onOpen = channels::open,
-                        ) else if (watched != null && hasRoomForHistory) HistoryRow(watched, historyRow, onVideoClick, onHistoryClick)
+                        ) else if (past != null && hasRoomForPast) PastRow(
+                            shownPast, pasts, { chosenPast = it }, past, pastRows.getValue(shownPast), onVideoClick, onShowAll = { onPastClick(shownPast) },
+                        )
                     }
                 },
             ) {

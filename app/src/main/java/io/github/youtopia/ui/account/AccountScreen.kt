@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -137,6 +138,7 @@ fun AccountScreen(
             // A guest has none on YouTube.
             if (current.selected != null) {
                 val watchLater = stringResource(R.string.watch_later)
+                val liked = stringResource(R.string.liked_videos)
                 SectionTitle(stringResource(R.string.playlists))
                 GlassSurface(Modifier.fillMaxWidth()) {
                     Column {
@@ -144,6 +146,12 @@ fun AccountScreen(
                             headlineContent = { Text(watchLater) },
                             modifier = Modifier.clickable(onClick = { onPlaylistClick(Playlist(Playlist.WATCH_LATER, watchLater)) }.felt()),
                             leadingContent = { Icon(ImageVector.vectorResource(R.drawable.ic_watch_later), contentDescription = null) },
+                            colors = onGlass(),
+                        )
+                        ListItem(
+                            headlineContent = { Text(liked) },
+                            modifier = Modifier.clickable(onClick = { onPlaylistClick(Playlist(Playlist.LIKED, liked)) }.felt()),
+                            leadingContent = { Icon(Icons.Outlined.ThumbUp, contentDescription = null) },
                             colors = onGlass(),
                         )
                         ListItem(

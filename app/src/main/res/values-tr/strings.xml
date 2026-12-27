@@ -217,6 +217,8 @@
 
     <string name="not_interested">İlgilenmiyorum</string>
     <string name="dismissed">Gizlendi, benzerleri daha az çıkacak</string>
+    <string name="liked_videos">Beğenilenler</string>
+    <string name="show_liked">Tüm beğenilenleri göster</string>
     <string name="download_started">İndiriliyor, İndirilenler’de olacak</string>
     <string name="download_with_status">İndirme: %1$s</string>
 

@@ -219,6 +219,8 @@
 
     <string name="not_interested">Not interested</string>
     <string name="dismissed">Hidden, there will be fewer like it</string>
+    <string name="liked_videos">Liked</string>
+    <string name="show_liked">Show all liked videos</string>
     <string name="download_started">Downloading, it will be in Downloads</string>
     <string name="download_with_status">Download: %1$s</string>
 

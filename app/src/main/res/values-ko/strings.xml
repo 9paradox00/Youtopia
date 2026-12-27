@@ -217,6 +217,8 @@
 
     <string name="not_interested">관심 없음</string>
     <string name="dismissed">숨겼습니다. 비슷한 동영상이 줄어듭니다</string>
+    <string name="liked_videos">좋아요 표시한 동영상</string>
+    <string name="show_liked">좋아요 표시한 동영상 모두 보기</string>
     <string name="download_started">다운로드하는 중입니다. 다운로드 화면에 표시됩니다</string>
     <string name="download_with_status">다운로드: %1$s</string>
 

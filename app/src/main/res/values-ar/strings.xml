@@ -217,6 +217,8 @@
 
     <string name="not_interested">لا يهمّني</string>
     <string name="dismissed">تم الإخفاء، وستقل الفيديوهات المشابهة</string>
+    <string name="liked_videos">أعجبتني</string>
+    <string name="show_liked">عرض كل الفيديوهات التي أعجبتني</string>
     <string name="download_started">جارٍ التنزيل، ستجده في \"التنزيلات\"</string>
     <string name="download_with_status">التنزيل: %1$s</string>
 

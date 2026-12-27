@@ -66,6 +66,9 @@ data class Playlist(
     companion object {
         /** Everybody has this one, named by YouTube. */
         const val WATCH_LATER = "WL"
+
+        /** And this one, of what they've liked. */
+        const val LIKED = "LL"
     }
 }
 

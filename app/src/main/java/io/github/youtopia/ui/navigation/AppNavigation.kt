@@ -222,6 +222,7 @@ private fun Screens(
                     onSignInClick = { backStack.open(SignInKey) },
                     onChannelClick = openChannel,
                     onHistoryClick = { backStack.open(HistoryKey) },
+                    onPlaylistClick = { backStack.open(PlaylistKey(it)) },
                 )
             }
             entry<SearchKey> {

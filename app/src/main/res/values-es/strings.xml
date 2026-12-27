@@ -217,6 +217,8 @@
 
     <string name="not_interested">No me interesa</string>
     <string name="dismissed">Oculto, habrá menos videos así</string>
+    <string name="liked_videos">Me gusta</string>
+    <string name="show_liked">Mostrar todos los que me gustan</string>
     <string name="download_started">Descargando, estará en Descargas</string>
     <string name="download_with_status">Descarga: %1$s</string>
 

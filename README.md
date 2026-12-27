@@ -203,7 +203,8 @@ home screen together itself: first videos similar to those watched on this phone
 
 Above the videos from subscriptions there's a row of channels: first those with new videos (they are circled), then those
 opened last. A tap on a channel leaves only its videos in the feed, “All subscriptions” or Back returns the rest, and “Go to
-channel” opens its page. Below the channels is a row with the watch history.
+channel” opens its page. Below the channels is a row where you choose between “History” and
+“Liked”, and the arrow at its end opens the whole list.
 
 ## A channel's page
 
@@ -212,7 +213,7 @@ its videos.
 
 ## Playlists
 
-The account's playlists and “Watch later” open from “Account and settings”. Videos from a playlist play one after another,
+The account's playlists, “Watch later” and “Liked” open from “Account and settings”. Videos from a playlist play one after another,
 with the screen off as well, and below the player you can see which one is on and which is next. Playback stops after the last
 one.
 

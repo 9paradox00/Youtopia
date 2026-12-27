@@ -217,6 +217,8 @@
 
     <string name="not_interested">Kein Interesse</string>
     <string name="dismissed">Ausgeblendet, es kommen weniger davon</string>
+    <string name="liked_videos">Mag ich</string>
+    <string name="show_liked">Alle anzeigen, die ich mag</string>
     <string name="download_started">Wird heruntergeladen, dann unter „Downloads“</string>
     <string name="download_with_status">Download: %1$s</string>
 

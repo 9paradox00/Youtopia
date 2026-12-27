@@ -217,6 +217,8 @@
 
     <string name="not_interested">दिलचस्पी नहीं है</string>
     <string name="dismissed">छिपा दिया गया, ऐसे वीडियो कम दिखेंगे</string>
+    <string name="liked_videos">पसंद किए गए</string>
+    <string name="show_liked">पसंद किए गए सभी वीडियो दिखाएं</string>
     <string name="download_started">डाउनलोड हो रहा है, “डाउनलोड” में मिलेगा</string>
     <string name="download_with_status">डाउनलोड: %1$s</string>
 

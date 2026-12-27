@@ -217,6 +217,8 @@
 
     <string name="not_interested">Не интересует</string>
     <string name="dismissed">Видео скрыто, похожих станет меньше</string>
+    <string name="liked_videos">Понравившиеся</string>
+    <string name="show_liked">Показать все понравившиеся</string>
     <string name="download_started">Скачивается, появится в «Загрузках»</string>
     <string name="download_with_status">Загрузка: %1$s</string>
 
