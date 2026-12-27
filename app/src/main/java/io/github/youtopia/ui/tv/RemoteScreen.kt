@@ -84,6 +84,7 @@ import io.github.youtopia.ui.glass.GlassBarHeight
 import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.GlassSurface
+import io.github.youtopia.ui.glass.chosenColor
 import io.github.youtopia.ui.glass.isDark
 import io.github.youtopia.ui.glass.keyGlass
 import io.github.youtopia.ui.glass.outlinedGlass
@@ -398,7 +399,7 @@ private fun VolumeSlider(state: TvControl.State, control: TvControl, modifier: M
         val shown = (if (chosen == null) animateFloatAsState(volume, label = "volume").value else volume).coerceIn(0f, 1f)
         Box(
             Modifier.fillMaxWidth().fillMaxHeight(shown)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.isSilent && chosen == null) 0.12f else 0.38f)),
+                .background(chosenColor.copy(alpha = if (state.isSilent && chosen == null) 0.12f else 0.38f)),
         )
     }
 }

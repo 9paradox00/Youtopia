@@ -68,8 +68,10 @@ import io.github.youtopia.ui.glass.GlassSnackbar
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.GlassTopBar
 import io.github.youtopia.ui.glass.StatusBarBlur
+import io.github.youtopia.ui.glass.chosenColor
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
+import io.github.youtopia.ui.glass.onChosenColor
 import io.github.youtopia.ui.glass.rememberHidingBarState
 import io.github.youtopia.ui.playlists.VideoMenus
 import io.github.youtopia.ui.touch.Touch
@@ -179,7 +181,7 @@ private fun Orders(orders: List<ChannelSection>, selected: Int, onClick: (Int) -
                 Box(
                     Modifier
                         .clip(CircleShape)
-                        .background(if (isSelected) colors.onSurface.copy(alpha = 0.16f) else Color.Transparent)
+                        .background(if (isSelected) chosenColor.copy(alpha = 0.16f) else Color.Transparent)
                         .selectable(isSelected, role = Role.RadioButton, onClick = { onClick(index) }.felt(Touch.Choice))
                         .heightIn(min = 40.dp)
                         .padding(horizontal = 16.dp),
@@ -215,11 +217,11 @@ private fun Tabs(sections: List<ChannelSection>, selected: Int, state: LazyListS
                     role = Role.Tab
                     this.selected = isSelected
                 },
-                color = if (isSelected) colors.onSurface else null,
+                color = if (isSelected) chosenColor else null,
             ) {
                 Text(
                     section.title ?: stringResource(R.string.videos),
-                    color = if (isSelected) colors.surface else colors.onSurface,
+                    color = if (isSelected) onChosenColor else colors.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                 )

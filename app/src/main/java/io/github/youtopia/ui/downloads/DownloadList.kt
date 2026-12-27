@@ -46,6 +46,8 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.Thumbnail
 import io.github.youtopia.ui.glass.GlassCardSurface
 import io.github.youtopia.ui.glass.GlassPill
+import io.github.youtopia.ui.glass.chosenColor
+import io.github.youtopia.ui.glass.onChosenColor
 import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.felt
 
@@ -108,9 +110,9 @@ private fun KindTab(text: String, isSelected: Boolean, onClick: () -> Unit) {
             role = Role.Tab
             selected = isSelected
         },
-        color = if (isSelected) colors.onSurface else null,
+        color = if (isSelected) chosenColor else null,
     ) {
-        Text(text, color = if (isSelected) colors.surface else colors.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, color = if (isSelected) onChosenColor else colors.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

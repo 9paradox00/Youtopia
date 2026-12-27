@@ -82,7 +82,7 @@ import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.SheetHandle
-import io.github.youtopia.ui.glass.denseGlass
+import io.github.youtopia.ui.glass.sheetGlass
 import io.github.youtopia.ui.glass.dragDown
 import io.github.youtopia.ui.glass.rememberRise
 import io.github.youtopia.ui.glass.rememberSheetDrag
@@ -196,7 +196,7 @@ fun InfoPanel(
     ) {
         GlassSurface(
             Modifier.padding(horizontal = 8.dp).fillMaxSize().dragDown(drag, rememberRise()).semantics { paneTitle = title },
-            style = denseGlass(),
+            style = sheetGlass(),
         ) {
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))

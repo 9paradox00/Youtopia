@@ -1,7 +1,6 @@
 package io.github.youtopia.ui.video
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -39,6 +38,7 @@ import io.github.youtopia.data.VideoDetails
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.glass.GlassPill
 import io.github.youtopia.ui.glass.PillLook
+import io.github.youtopia.ui.glass.onSheet
 import io.github.youtopia.ui.glass.panelShape
 import java.util.Locale
 
@@ -83,7 +83,7 @@ fun DescriptionPanel(visible: Boolean, video: Video, details: VideoDetails?, han
 @Composable
 private fun FigureTile(figure: Figure, modifier: Modifier) = Column(
     modifier
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), panelShape(16.dp))
+        .onSheet(panelShape(16.dp), dark = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
         .padding(horizontal = 10.dp, vertical = 10.dp)
         .semantics(mergeDescendants = true) {},
     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

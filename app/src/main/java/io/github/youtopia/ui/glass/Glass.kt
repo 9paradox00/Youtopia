@@ -41,17 +41,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -96,12 +91,17 @@ object GlassStyles {
 
     internal val OutlinedOnDark: GlassStyle = Regular.then { edgeOutline(Color.White.copy(alpha = 0.22f), width = 1.dp) }
     internal val KeyOnDark: GlassStyle = OutlinedOnDark.then { tint(Color.White.copy(alpha = 0.14f)) }
-    /** White, and with a clear edge: light glass over a light background would hardly be seen. */
+    /** Hardly tinted by itself: over it comes a [Stain], which has an edge as well. */
     internal val OnLight: GlassStyle = Regular.then {
-        tint(Color.White.copy(alpha = 0.62f))
-        edgeOutline(LightEdge, width = 1.dp)
+        tint(Color.White.copy(alpha = 0.3f))
+        // It would be grey over white.
+        edgeShadow(Color.Transparent)
+        edgeOutline(Color.Transparent, width = 1.dp)
+        specularIntensity(0f)
     }
-    internal val DenseOnLight: GlassStyle = OnLight.then { tint(Color.White.copy(alpha = 0.78f)) }
+    internal val KeyOnLight: GlassStyle = OnLight.then {}
+    /** For what's full of coloured groups: it's plain white itself. */
+    internal val SheetOnLight: GlassStyle = OnLight.then {}
 }
 
 /**
@@ -113,28 +113,33 @@ private fun GlassStyleScope.noDetail() = optics { copy(refractionDetailIntensity
 /** Diffuses more, tinted with the screen's colour: for small text floating over pictures. */
 @Composable
 fun denseGlass(): GlassStyle {
-    if (!isDark) return GlassStyles.DenseOnLight
+    if (!isDark) return GlassStyles.OnLight
     val tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
     return remember(tint) { GlassStyles.Regular.then { tint(tint) } }
 }
+
+/** For a sheet full of text or of groups. */
+@Composable
+fun sheetGlass(): GlassStyle = if (isDark) denseGlass() else GlassStyles.SheetOnLight
 
 /** With a fine line around it, which sets it apart from what's beside it. */
 @Composable
 fun outlinedGlass(): GlassStyle = if (isDark) GlassStyles.OutlinedOnDark else GlassStyles.OnLight
 
-/** Lighter than the panels around: for the keys of a remote control. */
+/** Stands out from the panels around: for the keys of a remote control. */
 @Composable
-fun keyGlass(): GlassStyle = if (isDark) GlassStyles.KeyOnDark else GlassStyles.DenseOnLight
+fun keyGlass(): GlassStyle = if (isDark) GlassStyles.KeyOnDark else GlassStyles.KeyOnLight
 
 /** Whether the theme of this part of the screen is dark: it may be so in a light system, as over a video. */
 val isDark: Boolean @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-/** What's behind everything. In the light theme it's a tone darker than Material's, so that white panels stand out from it. */
-val backdropColor: Color
-    @Composable get() = MaterialTheme.colorScheme.run { if (isDark) surface else surfaceContainerHigh }
+/** For the chosen one of several pills or parts of a bar. */
+val chosenColor: Color @Composable get() = MaterialTheme.colorScheme.run { if (isDark) onSurface else primary }
+val onChosenColor: Color @Composable get() = MaterialTheme.colorScheme.run { if (isDark) surface else onPrimary }
 
-internal val groupColor: Color
-    @Composable get() = MaterialTheme.colorScheme.run { if (isDark) surfaceBright.copy(alpha = 0.35f) else surfaceContainerHigh.copy(alpha = 0.6f) }
+/** What's behind everything. The light theme has its colours on the panels instead, see [Stain]. */
+val backdropColor: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surface else Color.White
 
 /**
  * The corners of panels, of glass and not. They're plain arcs: Android draws these by itself, while those that ease into the
@@ -162,6 +167,7 @@ fun GlassSettings(reduceTransparency: Boolean, content: @Composable () -> Unit) 
         LocalPlainPanels provides (!canHaveGlass || reduceTransparency || isPowerSaving || isWeak),
         // Blurs a smaller copy of what's behind. Side by side it looks the same, but takes a quarter less of the GPU.
         LocalHazePerformanceMode provides HazePerformanceMode.Performance,
+        LocalStain provides MaterialTheme.colorScheme.let { remember(it) { Stain(it) } },
         content = content,
     )
 }
@@ -208,18 +214,21 @@ fun Modifier.glassContent(): Modifier = glassSource(LocalHazeState.current, CONT
 private fun Modifier.glassSource(state: HazeState, layer: Float) = if (canHaveGlass) hazeSource(state, layer) else this
 
 /**
- * Soft patches of the wallpaper's colours: something for the glass to show without catching the eye.
+ * Soft patches of the wallpaper's colours: something for the glass to show without catching the eye. In the light theme it's
+ * white paper.
  */
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val backdrop = backdropColor
-    // Bright patches would compete with the pictures and take away the edges of the panels.
-    val strength = if (isDark) 1f else 0.35f
+    if (!isDark) {
+        Box(modifier.fillMaxSize().background(backdrop))
+        return
+    }
     Canvas(modifier.fillMaxSize().drawnOnce()) {
         drawRect(backdrop)
         fun patch(color: Color, center: Offset, radius: Float) = drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = 0.85f * strength), color.copy(alpha = 0f)), center, radius),
+            Brush.radialGradient(listOf(color.copy(alpha = 0.85f), color.copy(alpha = 0f)), center, radius),
             radius,
             center,
         )
@@ -241,7 +250,8 @@ fun Modifier.glass(
     style: GlassStyle = GlassStyles.Regular,
     interactionSource: MutableInteractionSource? = null,
 ): Modifier {
-    if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear)
+    if (style === GlassStyles.SheetOnLight) return background(Color.White, shape).border(1.dp, LocalStain.current.rim, shape)
+    if (LocalPlainPanels.current) return plainPanel(shape, overPicture = style === GlassStyles.Clear, isKey = style === GlassStyles.KeyOnLight || shape === CircleShape)
     val state = LocalHazeState.current
     val isPressable = interactionSource != null
     val themed = if (style === GlassStyles.Regular && !isDark) GlassStyles.OnLight else style
@@ -254,17 +264,23 @@ fun Modifier.glass(
             shape(shape as? RoundedCornerShape ?: error("Glass needs a corner shape, not $shape"))
         }
     }
-    return hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
+    val glass = hazeGlass(HazeInput.Backdrop(state), shaped, interactionSource = interactionSource)
         .coverWith(LocalGlassCover.current)
+    if (isDark || style === GlassStyles.Clear) return glass
+    // What's small and round is deeper in colour. A bar of navigation isn't small.
+    val isKey = style === GlassStyles.KeyOnLight || style === GlassStyles.Regular && shape === CircleShape
+    return glass.stained(shape, LocalStain.current, isKey, alpha = 0.85f)
 }
 
 @Composable
-private fun Modifier.plainPanel(shape: Shape, overPicture: Boolean): Modifier {
+private fun Modifier.plainPanel(shape: Shape, overPicture: Boolean, isKey: Boolean = false): Modifier {
     val colors = MaterialTheme.colorScheme
     return if (overPicture) {
         background(Color.Black.copy(alpha = 0.6f), shape)
+    } else if (isDark) {
+        background(colors.surfaceContainer, shape).border(1.dp, colors.outlineVariant, shape)
     } else {
-        background(if (isDark) colors.surfaceContainer else colors.surfaceContainerLowest, shape).border(1.dp, colors.outlineVariant, shape)
+        stained(shape, LocalStain.current, isKey)
     }
 }
 
@@ -341,7 +357,7 @@ fun GlassCardSurface(
             }
             .then(
                 when {
-                    look == PillLook.Flat -> if (isDark) Modifier else Modifier.border(1.dp, LightEdge, shape)
+                    look == PillLook.Flat -> if (isDark) Modifier else Modifier.stained(shape, LocalStain.current, isKey = true)
                     look == PillLook.Outline -> Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                     isPlain -> Modifier.plainPanel(shape, overPicture = false)
                     else -> Modifier.frostedPanel(shape)
@@ -385,8 +401,7 @@ fun GlassPill(
     touch: Touch = Touch.Press,
     content: @Composable RowScope.() -> Unit,
 ) = GlassCardSurface(onClick, CircleShape, modifier, fillsWidth = true, look = look, touch = touch) {
-    val even = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else LightFrost
-    val fill = color ?: even.takeIf { look == PillLook.Flat }
+    val fill = color ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f).takeIf { look == PillLook.Flat && isDark }
     Row(
         Modifier
             .then(if (fill != null) Modifier.background(fill) else Modifier)
@@ -404,33 +419,12 @@ private fun Modifier.frostedPanel(shape: Shape): Modifier {
     return if (isDark) {
         background(DarkFrost, shape).border(1.dp, DarkRim, shape)
     } else {
-        lightPanel(shape)
+        stained(shape, LocalStain.current, isKey = shape === CircleShape)
     }
 }
 
 private val DarkFrost = Color(0x80525256)
 private val DarkRim = Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x14FFFFFF), Color(0x24FFFFFF)))
-private val LightFrost = Color(0xC7FFFFFF)
-private val LightEdge = Color(0x4D0A1E1E)
-private val LightRim = Brush.verticalGradient(listOf(Color(0x380A1E1E), Color(0x400A1E1E), Color(0x5C0A1E1E)))
-
-/** White, with a fine dark line around it and a gleam inside of the line. The line is darker below, as if it cast a shadow. */
-private fun Modifier.lightPanel(shape: Shape): Modifier = drawWithCache {
-    val line = 1.dp.toPx()
-    val radius = (shape.createOutline(size, layoutDirection, this) as? Outline.Rounded)?.roundRect?.topLeftCornerRadius ?: CornerRadius.Zero
-    onDrawBehind {
-        fun ring(brush: Brush, inset: Float) = drawRoundRect(
-            brush, Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2),
-            CornerRadius((radius.x - inset).coerceAtLeast(0f)), style = Stroke(line),
-        )
-        drawRoundRect(LightFrost, cornerRadius = radius)
-        ring(Gleam, line * 1.5f)
-        ring(LightRim, line / 2)
-    }
-}
-
-private val Gleam = SolidColor(Color.White)
-
 /** A round glass button with an icon: 48 dp, as a finger needs. */
 @Composable
 fun GlassIconButton(

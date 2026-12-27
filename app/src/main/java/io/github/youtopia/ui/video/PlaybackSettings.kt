@@ -217,7 +217,7 @@ fun <T> Choice(
                 modifier = Modifier.semantics { role = Role.RadioButton },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Color.Transparent,
+                    containerColor = if (isDark) Color.Transparent else Color.White.copy(alpha = 0.8f),
                     labelColor = MaterialTheme.colorScheme.onSurface,
                     selectedContainerColor = if (isDark) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primary,
                     selectedLabelColor = if (isDark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimary,
@@ -226,7 +226,7 @@ fun <T> Choice(
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = it == selected,
-                    borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.3f else 0.5f),
+                    borderColor = MaterialTheme.colorScheme.run { if (isDark) onSurface.copy(alpha = 0.3f) else primary.copy(alpha = 0.3f) },
                 ),
             )
         }

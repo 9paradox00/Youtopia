@@ -1,7 +1,6 @@
 package io.github.youtopia.ui.video
 
 import android.content.res.Resources
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +59,7 @@ import io.github.youtopia.data.Refused
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.glass.GlassSheet
+import io.github.youtopia.ui.glass.onSheet
 import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
@@ -82,7 +82,7 @@ fun CommentPrompt(avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = 
     ) {
         Avatar(avatarUrl, contentDescription = null, size = 32.dp)
         Box(
-            Modifier.weight(1f).background(colors.surfaceBright.copy(alpha = 0.35f), CircleShape).heightIn(min = 40.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.weight(1f).onSheet(CircleShape, dark = colors.surfaceBright.copy(alpha = 0.35f)).heightIn(min = 40.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             Alignment.CenterStart,
         ) {
             Text(
@@ -188,7 +188,7 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
                 decorator = { field ->
                     Box(
                         Modifier
-                            .background(colors.surfaceBright.copy(alpha = 0.35f), panelShape(24.dp))
+                            .onSheet(panelShape(24.dp), dark = colors.surfaceBright.copy(alpha = 0.35f))
                             .heightIn(min = 48.dp)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         Alignment.CenterStart,

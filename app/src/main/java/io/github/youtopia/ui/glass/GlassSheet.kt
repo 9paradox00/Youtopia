@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -111,7 +112,7 @@ fun BoxScope.GlassSheet(
                 .fillMaxWidth()
                 .dragDown(drag, below),
             shape = panelShape(36.dp),
-            style = denseGlass(),
+            style = sheetGlass(),
         ) {
             Column {
                 SheetHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -129,16 +130,21 @@ fun SheetHandle(modifier: Modifier = Modifier) = Box(
         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape),
 )
 
-/** Glass in a sheet's rows: a little lighter, so that groups stand out from the sheet. On a white one they are darker. */
+/** Glass in a sheet's rows: a little lighter, so that groups stand out from the sheet. On a white one they're coloured. */
 @Composable
 fun GlassGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(groupColor, panelShape(24.dp)),
+            .onSheet(panelShape(24.dp), dark = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.35f)),
         content = content,
     )
 }
+
+/** What's set apart on a sheet: by an even colour, or as coloured glass in the light theme. */
+@Composable
+fun Modifier.onSheet(shape: Shape, dark: Color): Modifier =
+    if (isDark) background(dark, shape) else stained(shape, LocalStain.current, isKey = false)
 
 /**
  * Follows the finger down, also once the sheet's content has scrolled to its top, and closes the sheet if it went far

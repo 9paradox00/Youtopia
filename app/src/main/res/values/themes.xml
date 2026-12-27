@@ -4,6 +4,8 @@
 
     <!-- The system remembers its name for the splash screen: it has to stay the same. See MainActivity. -->
     <style name="Theme.Youtopia.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">@android:color/white</item>
+        <item name="android:windowBackground">@android:color/white</item>
         <!-- On a dark phone Android can repaint the apps that have no dark theme, and goes by this. There's one here, and
              whoever has the light one has asked for it: repainted, it's unreadable. -->
         <item name="android:isLightTheme" tools:targetApi="29">false</item>

@@ -197,7 +197,7 @@ fun GlassTopBar(
 @Composable
 fun StatusBarBlur(modifier: Modifier = Modifier) {
     val height = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 16.dp
-    val tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+    val tint = backdropColor.copy(alpha = 0.55f)
     val style = remember(tint) {
         HazeBlurStyle {
             blurRadius(16.dp)
@@ -205,7 +205,7 @@ fun StatusBarBlur(modifier: Modifier = Modifier) {
             progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
         }
     }
-    val plain = Brush.verticalGradient(0.6f to MaterialTheme.colorScheme.surface, 1f to Color.Transparent)
+    val plain = Brush.verticalGradient(0.6f to backdropColor, 1f to Color.Transparent)
     Box(
         modifier.fillMaxWidth().height(height).then(
             if (LocalPlainPanels.current) {

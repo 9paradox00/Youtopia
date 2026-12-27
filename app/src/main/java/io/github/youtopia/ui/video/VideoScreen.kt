@@ -619,8 +619,11 @@ private fun FitMiniWindow(window: MiniWindow, takenBottom: TakenBottom) {
 @Composable
 private fun VideoGlow(video: Video) {
     val surface = backdropColor
-    // Dimmed, a dark picture would make a light screen a dirty grey.
-    val strength = if (isDark) 1f else 0.4f
+    // A light screen it would make a dirty grey.
+    if (!isDark) {
+        Box(Modifier.fillMaxSize().background(surface))
+        return
+    }
     val context = LocalContext.current
     // Android 11 and older can't blur: there it's made so small that nothing but the colours is left, with no soft lower edge.
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -632,7 +635,7 @@ private fun VideoGlow(video: Video) {
             model = picture,
             contentDescription = null,
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.6f).blur(72.dp, BlurredEdgeTreatment.Unbounded)
-                .graphicsLayer { alpha = 0.75f * strength },
+                .graphicsLayer { alpha = 0.75f },
             contentScale = ContentScale.Crop,
         )
         Box(

@@ -49,6 +49,7 @@ import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.LocalWatchPositions
 import io.github.youtopia.ui.feed.VideoCard
 import io.github.youtopia.ui.feed.videos
+import io.github.youtopia.ui.glass.chosenColor
 import io.github.youtopia.ui.home.AccountFeedViewModel
 import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.touch.Touch
@@ -136,7 +137,7 @@ private fun Choice(past: Past, isShown: Boolean, isAlone: Boolean, modifier: Mod
     Box(
         modifier
             .clip(CircleShape)
-            .then(if (isShown && !isAlone) Modifier.background(colors.onSurface.copy(alpha = 0.12f)) else Modifier)
+            .then(if (isShown && !isAlone) Modifier.background(chosenColor.copy(alpha = 0.12f)) else Modifier)
             .then(if (isAlone) Modifier else Modifier.selectable(isShown, role = Role.Tab, onClick = onClick.felt(Touch.Choice)))
             .heightIn(min = 40.dp)
             .padding(horizontal = 12.dp),

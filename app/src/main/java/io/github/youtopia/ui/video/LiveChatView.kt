@@ -59,6 +59,7 @@ import io.github.youtopia.data.ChatMessage
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.rememberDeviceFling
 import io.github.youtopia.ui.glass.GlassPill
+import io.github.youtopia.ui.glass.backdropColor
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.sideInsets
 import io.github.youtopia.ui.touch.felt
@@ -117,7 +118,7 @@ fun LiveChatPanel(visible: Boolean, chat: LiveChat?, handlesBack: Boolean, onDis
 /** The chat beside the picture that fills the rest of the window. */
 @Composable
 fun LiveChatBeside(chat: LiveChat, onDismiss: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(Modifier.fillMaxSize(), color = backdropColor) {
         Column(Modifier.windowInsetsPadding(sideInsets.only(WindowInsetsSides.End))) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.live_chat), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
