@@ -398,6 +398,12 @@
     <string name="tv_apps">TV’deki uygulamalar</string>
     <string name="tv_apps_hint">TV’de açtıklarınız burada görünür</string>
     <string name="tv_sleep">TV kapanma zamanlayıcısı</string>
+    <string name="tv_label_home">Ana ekran</string>
+    <string name="tv_label_keyboard">Klavye</string>
+    <string name="tv_label_voice">Ses</string>
+    <string name="tv_label_phone">Telefona</string>
+    <string name="tv_label_apps">Uygulamalar</string>
+    <string name="tv_label_sleep">Zamanlayıcı</string>
     <string name="tv_sleep_hint">O sırada telefon evde olmalı</string>
     <string name="tv_full">Tam kumanda</string>
     <string name="tv_full_hint">TV’yi açıp kapatır, her uygulamada çalışır ve metin yazar. TV’nin gösterdiği kodla bir kez bağlanır.</string>

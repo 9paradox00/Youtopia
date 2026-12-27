@@ -398,6 +398,12 @@
     <string name="tv_apps">Aplikasi di TV</string>
     <string name="tv_apps_hint">Aplikasi yang Anda buka di TV akan muncul di sini</string>
     <string name="tv_sleep">Timer mati TV</string>
+    <string name="tv_label_home">Beranda</string>
+    <string name="tv_label_keyboard">Keyboard</string>
+    <string name="tv_label_voice">Suara</string>
+    <string name="tv_label_phone">Ke ponsel</string>
+    <string name="tv_label_apps">Aplikasi</string>
+    <string name="tv_label_sleep">Timer</string>
     <string name="tv_sleep_hint">Saat itu ponsel harus berada di rumah</string>
     <string name="tv_full">Remote lengkap</string>
     <string name="tv_full_hint">Juga menyalakan dan mematikan TV, berfungsi di semua aplikasi, dan mengetik teks. Cukup ditautkan sekali dengan kode yang ditampilkan TV.</string>

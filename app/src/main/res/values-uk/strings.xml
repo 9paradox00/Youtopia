@@ -398,6 +398,12 @@
     <string name="tv_apps">Застосунки на ТБ</string>
     <string name="tv_apps_hint">Тут з’являться ті, які ви відкриваєте на ТБ</string>
     <string name="tv_sleep">Таймер вимкнення ТБ</string>
+    <string name="tv_label_home">Додому</string>
+    <string name="tv_label_keyboard">Клавіатура</string>
+    <string name="tv_label_voice">Голос</string>
+    <string name="tv_label_phone">На телефон</string>
+    <string name="tv_label_apps">Застосунки</string>
+    <string name="tv_label_sleep">Таймер</string>
     <string name="tv_sleep_hint">Телефон у цей час має бути вдома</string>
     <string name="tv_full">Повний пульт</string>
     <string name="tv_full_hint">Ще вмикає та вимикає ТБ, працює в будь-якому застосунку й друкує текст. Прив’язується один раз за кодом з екрана ТБ.</string>

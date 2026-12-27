@@ -398,6 +398,12 @@
     <string name="tv_apps">テレビのアプリ</string>
     <string name="tv_apps_hint">テレビで開いたアプリがここに表示されます</string>
     <string name="tv_sleep">テレビのオフタイマー</string>
+    <string name="tv_label_home">ホーム</string>
+    <string name="tv_label_keyboard">キーボード</string>
+    <string name="tv_label_voice">音声</string>
+    <string name="tv_label_phone">スマホで</string>
+    <string name="tv_label_apps">アプリ</string>
+    <string name="tv_label_sleep">タイマー</string>
     <string name="tv_sleep_hint">そのときスマートフォンが家にある必要があります</string>
     <string name="tv_full">フルリモコン</string>
     <string name="tv_full_hint">テレビの電源も操作でき、どのアプリでも使えて、文字も入力できます。テレビに表示されるコードで一度だけリンクします。</string>

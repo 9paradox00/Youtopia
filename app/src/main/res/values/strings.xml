@@ -401,6 +401,12 @@
     <string name="tv_apps">Apps on the TV</string>
     <string name="tv_apps_hint">Those you open on the TV appear here</string>
     <string name="tv_sleep">TV sleep timer</string>
+    <string name="tv_label_home">Home</string>
+    <string name="tv_label_keyboard">Keyboard</string>
+    <string name="tv_label_voice">Voice</string>
+    <string name="tv_label_phone">To phone</string>
+    <string name="tv_label_apps">Apps</string>
+    <string name="tv_label_sleep">Timer</string>
     <string name="tv_sleep_hint">The phone has to be at home then</string>
     <string name="tv_full">Full remote</string>
     <string name="tv_full_hint">Also turns the TV on and off, moves around in any app and types. Link it once by the code the TV shows.</string>

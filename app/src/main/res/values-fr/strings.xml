@@ -398,6 +398,12 @@
     <string name="tv_apps">Applications de la télé</string>
     <string name="tv_apps_hint">Celles que vous ouvrez sur la télé apparaîtront ici</string>
     <string name="tv_sleep">Minuteur d’arrêt de la télé</string>
+    <string name="tv_label_home">Accueil</string>
+    <string name="tv_label_keyboard">Clavier</string>
+    <string name="tv_label_voice">Voix</string>
+    <string name="tv_label_phone">Sur téléphone</string>
+    <string name="tv_label_apps">Applis</string>
+    <string name="tv_label_sleep">Minuteur</string>
     <string name="tv_sleep_hint">Le téléphone devra être à la maison à ce moment-là</string>
     <string name="tv_full">Télécommande complète</string>
     <string name="tv_full_hint">Allume et éteint aussi la télé, fonctionne dans toutes les applications et écrit du texte. S’associe une seule fois avec le code affiché par la télé.</string>

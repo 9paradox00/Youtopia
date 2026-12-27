@@ -398,6 +398,12 @@
     <string name="tv_apps">Apps auf dem Fernseher</string>
     <string name="tv_apps_hint">Hier erscheinen die Apps, die du auf dem Fernseher öffnest</string>
     <string name="tv_sleep">Abschalttimer des Fernsehers</string>
+    <string name="tv_label_home">Start</string>
+    <string name="tv_label_keyboard">Tastatur</string>
+    <string name="tv_label_voice">Sprache</string>
+    <string name="tv_label_phone">Aufs Handy</string>
+    <string name="tv_label_apps">Apps</string>
+    <string name="tv_label_sleep">Timer</string>
     <string name="tv_sleep_hint">Das Smartphone muss dann zu Hause sein</string>
     <string name="tv_full">Volle Fernbedienung</string>
     <string name="tv_full_hint">Schaltet den Fernseher auch ein und aus, funktioniert in jeder App und schreibt Text. Wird einmal mit dem Code auf dem Fernseher verbunden.</string>

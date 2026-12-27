@@ -398,6 +398,12 @@
     <string name="tv_apps">Ứng dụng trên TV</string>
     <string name="tv_apps_hint">Những ứng dụng bạn mở trên TV sẽ xuất hiện ở đây</string>
     <string name="tv_sleep">Hẹn giờ tắt TV</string>
+    <string name="tv_label_home">Trang chủ</string>
+    <string name="tv_label_keyboard">Bàn phím</string>
+    <string name="tv_label_voice">Giọng nói</string>
+    <string name="tv_label_phone">Về điện thoại</string>
+    <string name="tv_label_apps">Ứng dụng</string>
+    <string name="tv_label_sleep">Hẹn giờ</string>
     <string name="tv_sleep_hint">Khi đó điện thoại phải ở nhà</string>
     <string name="tv_full">Điều khiển đầy đủ</string>
     <string name="tv_full_hint">Còn bật và tắt TV, dùng được trong mọi ứng dụng và nhập chữ. Chỉ cần liên kết một lần bằng mã hiển thị trên TV.</string>

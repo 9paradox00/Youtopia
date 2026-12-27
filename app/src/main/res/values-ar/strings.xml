@@ -398,6 +398,12 @@
     <string name="tv_apps">التطبيقات على التلفزيون</string>
     <string name="tv_apps_hint">تظهر هنا التطبيقات التي تفتحها على التلفزيون</string>
     <string name="tv_sleep">مؤقت إطفاء التلفزيون</string>
+    <string name="tv_label_home">الرئيسية</string>
+    <string name="tv_label_keyboard">لوحة المفاتيح</string>
+    <string name="tv_label_voice">الصوت</string>
+    <string name="tv_label_phone">على الهاتف</string>
+    <string name="tv_label_apps">التطبيقات</string>
+    <string name="tv_label_sleep">المؤقت</string>
     <string name="tv_sleep_hint">يجب أن يكون الهاتف في المنزل حينها</string>
     <string name="tv_full">جهاز تحكم كامل</string>
     <string name="tv_full_hint">يشغّل التلفزيون ويطفئه أيضًا، ويعمل في أي تطبيق ويكتب النصوص. يُربط مرة واحدة بالرمز الذي يعرضه التلفزيون.</string>

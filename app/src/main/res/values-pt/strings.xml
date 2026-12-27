@@ -398,6 +398,12 @@
     <string name="tv_apps">Apps da TV</string>
     <string name="tv_apps_hint">Os que você abrir na TV aparecem aqui</string>
     <string name="tv_sleep">Timer para desligar a TV</string>
+    <string name="tv_label_home">Início</string>
+    <string name="tv_label_keyboard">Teclado</string>
+    <string name="tv_label_voice">Voz</string>
+    <string name="tv_label_phone">No celular</string>
+    <string name="tv_label_apps">Apps</string>
+    <string name="tv_label_sleep">Timer</string>
     <string name="tv_sleep_hint">O celular precisa estar em casa nessa hora</string>
     <string name="tv_full">Controle completo</string>
     <string name="tv_full_hint">Também liga e desliga a TV, funciona em qualquer app e escreve texto. É vinculado uma única vez com o código que a TV mostra.</string>

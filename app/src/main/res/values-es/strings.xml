@@ -398,6 +398,12 @@
     <string name="tv_apps">Aplicaciones del televisor</string>
     <string name="tv_apps_hint">Aquí aparecerán las que abras en el televisor</string>
     <string name="tv_sleep">Temporizador de apagado del televisor</string>
+    <string name="tv_label_home">Inicio</string>
+    <string name="tv_label_keyboard">Teclado</string>
+    <string name="tv_label_voice">Voz</string>
+    <string name="tv_label_phone">Al teléfono</string>
+    <string name="tv_label_apps">Aplicaciones</string>
+    <string name="tv_label_sleep">Temporizador</string>
     <string name="tv_sleep_hint">El teléfono tiene que estar en casa en ese momento</string>
     <string name="tv_full">Mando completo</string>
     <string name="tv_full_hint">Además enciende y apaga el televisor, funciona en cualquier aplicación y escribe texto. Se vincula una sola vez con el código que muestra el televisor.</string>

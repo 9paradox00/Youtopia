@@ -78,6 +78,7 @@ import io.github.youtopia.ui.tv.RemoteBar
 import io.github.youtopia.ui.tv.RemoteScreen
 import io.github.youtopia.ui.tv.RemoteSheet
 import io.github.youtopia.ui.tv.RemoteSheets
+import io.github.youtopia.ui.tv.isRemoteSideways
 import io.github.youtopia.ui.updates.UpdateSheet
 import io.github.youtopia.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -252,8 +253,12 @@ fun HomeScreen(
                     )
                 }
             }
-            StatusBarBlur(Modifier.align(Alignment.TopCenter))
-            if (tab == Tab.Remote) RemoteBar(onSheet = { remoteSheet = it }, Modifier.align(Alignment.TopCenter)) else GlassTopBar(
+            // Nothing scrolls under the clock there, and the blur would hide the top of the remote control.
+            val isRemoteUpHere = tab == Tab.Remote && isRemoteSideways()
+            if (!isRemoteUpHere) StatusBarBlur(Modifier.align(Alignment.TopCenter))
+            if (tab == Tab.Remote) {
+                if (!isRemoteUpHere) RemoteBar(onSheet = { remoteSheet = it }, Modifier.align(Alignment.TopCenter))
+            } else GlassTopBar(
                 title = stringResource(tab.title),
                 modifier = Modifier.align(Alignment.TopCenter),
                 state = topBar,

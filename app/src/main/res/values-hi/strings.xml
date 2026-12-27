@@ -398,6 +398,12 @@
     <string name="tv_apps">टीवी के ऐप्लिकेशन</string>
     <string name="tv_apps_hint">जिन्हें आप टीवी पर खोलेंगे, वे यहां दिखेंगे</string>
     <string name="tv_sleep">टीवी बंद करने का टाइमर</string>
+    <string name="tv_label_home">होम</string>
+    <string name="tv_label_keyboard">कीबोर्ड</string>
+    <string name="tv_label_voice">आवाज़</string>
+    <string name="tv_label_phone">फ़ोन पर</string>
+    <string name="tv_label_apps">ऐप्लिकेशन</string>
+    <string name="tv_label_sleep">टाइमर</string>
     <string name="tv_sleep_hint">उस समय फ़ोन घर पर होना चाहिए</string>
     <string name="tv_full">पूरा रिमोट</string>
     <string name="tv_full_hint">टीवी को चालू और बंद भी करता है, हर ऐप्लिकेशन में चलता है और टेक्स्ट लिखता है। टीवी पर दिखे कोड से एक बार जोड़ें।</string>

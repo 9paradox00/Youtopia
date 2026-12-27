@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -27,12 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -133,21 +129,10 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     LaunchedEffect(current) { current.problems.collect { app.notices.tell(R.string.tv_not_sent) } }
 
     val takeBack: () -> Unit = { current.takeBack()?.let { (video, positionMs) -> onTakeBack(video, positionMs) } }
+    if (isRemoteSideways()) return SidewaysRemote(state, current, contentPadding, takeBack, onSheet)
     Box(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp, vertical = 4.dp), Alignment.TopCenter) {
-        val room = windowRoom()
-        val sizes = if (room.height < LowHeight) KeySizes.Small else KeySizes.Usual
-        if (room.width > room.height && room.isWide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(16.dp)) {
-            // All of it fits into a phone turned sideways like this.
-            Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(sizes.gap)) {
-                Pad(state, current, onSheet, Modifier.weight(1f).fillMaxWidth())
-                Volume(state, current)
-            }
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.spacedBy(sizes.gap, Alignment.CenterVertically)) {
-                NowOnTv(state, current)
-                Extras(state, sizes, takeBack, onSheet)
-                Keys(state, current, sizes, onSheet)
-            }
-        } else Column(Modifier.widthIn(max = 560.dp).fillMaxSize(), Arrangement.spacedBy(sizes.gap)) {
+        val sizes = if (windowRoom().height < LowHeight) KeySizes.Small else KeySizes.Usual
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize(), Arrangement.spacedBy(sizes.gap)) {
             NowOnTv(state, current)
             Extras(state, sizes, takeBack, onSheet)
             Pad(state, current, onSheet, Modifier.weight(1f).fillMaxWidth())
@@ -164,29 +149,35 @@ fun RemoteBar(onSheet: (RemoteSheet) -> Unit, modifier: Modifier = Modifier) {
     val control by tvs.control.collectAsStateWithLifecycle()
     val state = control?.state?.collectAsStateWithLifecycle()?.value
     GlassBar(modifier) {
-        Column(
-            Modifier.weight(1f).clip(panelShape(16.dp))
-                .clickable(role = Role.Button, onClick = { onSheet(RemoteSheet.Tvs) }.felt(Touch.Press))
-                .heightIn(min = GlassBarHeight).padding(horizontal = 8.dp),
-            Arrangement.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    state?.tv?.name ?: stringResource(R.string.remote), Modifier.weight(1f, fill = false),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
-                )
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state?.connection == TvControl.Connection.Coming) SmallCassette(Modifier.padding(start = 8.dp))
-            }
-            if (state != null) Text(state.tv.appName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (state != null) GlassIconButton(
-            ImageVector.vectorResource(R.drawable.ic_power), stringResource(R.string.tv_power),
-            { if (state.full != null) control?.press(TvKey.Power) else onSheet(RemoteSheet.Full) },
-            Modifier.padding(end = 4.dp), style = keyGlass(), tint = if (isDark) PowerOnDark else PowerOnLight, touch = Touch.Key,
-        )
+        TvName(state, onSheet, Modifier.weight(1f))
+        if (state != null) PowerKey(state, { control?.press(TvKey.Power) }, onSheet, Modifier.padding(end = 4.dp))
     }
 }
+
+@Composable
+internal fun TvName(state: TvControl.State?, onSheet: (RemoteSheet) -> Unit, modifier: Modifier, sidePadding: Dp = 8.dp) = Column(
+    modifier.clip(panelShape(16.dp))
+        .clickable(role = Role.Button, onClick = { onSheet(RemoteSheet.Tvs) }.felt(Touch.Press))
+        .heightIn(min = GlassBarHeight).padding(horizontal = sidePadding),
+    Arrangement.Center,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            state?.tv?.name ?: stringResource(R.string.remote), Modifier.weight(1f, fill = false),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
+        )
+        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state?.connection == TvControl.Connection.Coming) SmallCassette(Modifier.padding(start = 8.dp))
+    }
+    if (state != null) Text(state.tv.appName, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+internal fun PowerKey(state: TvControl.State, onPower: () -> Unit, onSheet: (RemoteSheet) -> Unit, modifier: Modifier = Modifier) = GlassIconButton(
+    ImageVector.vectorResource(R.drawable.ic_power), stringResource(R.string.tv_power),
+    { if (state.full != null) onPower() else onSheet(RemoteSheet.Full) },
+    modifier, style = keyGlass(), tint = if (isDark) PowerOnDark else PowerOnLight, touch = Touch.Key,
+)
 
 val KnownTv.appName: String get() = if (isSmartTube) SMART_TUBE else "YouTube"
 
@@ -194,7 +185,7 @@ val KnownTv.appName: String get() = if (isSmartTube) SMART_TUBE else "YouTube"
 private fun TvControl.State.orFull(sheet: RemoteSheet) = if (full != null) sheet else RemoteSheet.Full
 
 @Composable
-private fun NowOnTv(state: TvControl.State, control: TvControl) {
+internal fun NowOnTv(state: TvControl.State, control: TvControl) {
     val colors = MaterialTheme.colorScheme
     val playing = state.playing?.takeIf { state.isOn }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -243,15 +234,47 @@ private fun Extras(state: TvControl.State, sizes: KeySizes, onTakeBack: () -> Un
                 )
             }
         }
-        @Composable
-        fun Extra(icon: Int, text: Int, sheet: RemoteSheet, isEnabled: Boolean = true) = GlassIconButton(
-            ImageVector.vectorResource(icon), stringResource(text), { onSheet(sheet) }, size = sizes.extra, style = keyGlass(), enabled = isEnabled,
-        )
-        Extra(R.drawable.ic_subtitles, R.string.subtitles, RemoteSheet.Subtitles, isPlaying)
-        Extra(R.drawable.ic_apps, R.string.tv_apps, state.orFull(RemoteSheet.Apps))
-        Extra(R.drawable.ic_moon, R.string.tv_sleep, state.orFull(RemoteSheet.Sleep))
+        extraKeys(state, onSheet).forEach {
+            GlassIconButton(ImageVector.vectorResource(it.icon), stringResource(it.text), it.onClick, size = sizes.extra, style = keyGlass(), enabled = it.isEnabled)
+        }
     }
 }
+
+/** @param label a short [text], for under the icon */
+internal class RemoteKey(val icon: Int, val text: Int, val label: Int = text, val isEnabled: Boolean = true, val onClick: () -> Unit)
+
+internal fun extraKeys(state: TvControl.State, onSheet: (RemoteSheet) -> Unit) = listOf(
+    RemoteKey(R.drawable.ic_subtitles, R.string.subtitles, isEnabled = state.playing != null && state.isOn) { onSheet(RemoteSheet.Subtitles) },
+    RemoteKey(R.drawable.ic_apps, R.string.tv_apps, R.string.tv_label_apps) { onSheet(state.orFull(RemoteSheet.Apps)) },
+    RemoteKey(R.drawable.ic_moon, R.string.tv_sleep, R.string.tv_label_sleep) { onSheet(state.orFull(RemoteSheet.Sleep)) },
+)
+
+internal fun tvKeys(state: TvControl.State, control: TvControl, onSheet: (RemoteSheet) -> Unit) = buildList {
+    val isFull = state.full != null
+    add(RemoteKey(R.drawable.ic_undo, R.string.back, isEnabled = state.takesArrows || !isFull) {
+        if (state.takesArrows) control.press(TvKey.Back) else onSheet(RemoteSheet.Full)
+    })
+    add(RemoteKey(R.drawable.ic_home_outline, R.string.tv_home, R.string.tv_label_home) { if (isFull) control.press(TvKey.Home) else onSheet(RemoteSheet.Full) })
+    add(RemoteKey(R.drawable.ic_keyboard, R.string.tv_keyboard, R.string.tv_label_keyboard) { onSheet(state.orFull(RemoteSheet.Keyboard)) })
+    // Not every TV has someone to listen.
+    if (state.full?.takesVoice != false) add(RemoteKey(R.drawable.ic_mic, R.string.tv_voice, R.string.tv_label_voice) { onSheet(state.orFull(RemoteSheet.Voice)) })
+}
+
+/** On both sides of the one that plays and pauses. */
+internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<RemoteKey>, List<RemoteKey>> {
+    val isThere = state.connection == TvControl.Connection.There
+    val isPlaying = state.playing != null
+    return listOf(
+        RemoteKey(Media3R.drawable.media3_icon_previous, R.string.previous_video, isEnabled = isThere && state.hasPrevious, onClick = control::previous),
+        RemoteKey(Media3R.drawable.media3_icon_skip_back_10, R.string.tv_back_10, isEnabled = isPlaying) { control.seekBy(-SEEK_MS) },
+    ) to listOf(
+        RemoteKey(Media3R.drawable.media3_icon_skip_forward_10, R.string.tv_forward_10, isEnabled = isPlaying) { control.seekBy(SEEK_MS) },
+        RemoteKey(Media3R.drawable.media3_icon_next, R.string.next_video, isEnabled = isThere && state.hasNext, onClick = control::next),
+    )
+}
+
+internal val TvControl.State.showsPause get() = playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
+internal val TvControl.State.canPlay get() = playing != null || full != null
 
 /** Goes on by itself: the TV only tells of changes. */
 @Composable
@@ -289,9 +312,9 @@ private fun TvTime(playing: TvControl.Playing, control: TvControl, note: String?
     }
 }
 
-/** Where it can be set from 0 to 1 by a finger. */
+/** Where it can be set from 0 to 1 by a finger, from left to right or up. */
 @Composable
-private fun Modifier.setting(value: Float, description: String, told: String, onDone: () -> Unit, onChange: (Float) -> Unit): Modifier {
+private fun Modifier.setting(value: Float, description: String, told: String, isUpright: Boolean = false, onDone: () -> Unit, onChange: (Float) -> Unit): Modifier {
     val change by rememberUpdatedState(onChange)
     val done by rememberUpdatedState(onDone)
     return semantics {
@@ -299,13 +322,13 @@ private fun Modifier.setting(value: Float, description: String, told: String, on
         stateDescription = told
         progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0f, 1f), 0f..1f)
         setProgress { change(it.coerceIn(0f, 1f)); done(); true }
-    }.pointerInput(Unit) {
+    }.pointerInput(isUpright) {
         awaitEachGesture {
             val down = awaitFirstDown()
             var last = down
             do {
                 last.consume()
-                change((last.position.x / size.width).coerceIn(0f, 1f))
+                change((if (isUpright) 1f - last.position.y / size.height else last.position.x / size.width).coerceIn(0f, 1f))
                 last = awaitPointerEvent().changes.find { it.id == down.id }?.takeIf { it.pressed } ?: break
             } while (true)
             done()
@@ -335,7 +358,7 @@ private fun Line(value: Float, description: String, told: String, modifier: Modi
 }
 
 @Composable
-private fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteSheet) -> Unit, modifier: Modifier) {
+internal fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteSheet) -> Unit, modifier: Modifier) {
     val moves = state.takesArrows
     val names = if (moves) listOf(R.string.tv_up, R.string.tv_down, R.string.tv_left, R.string.tv_right)
     else listOf(R.string.tv_louder, R.string.tv_quieter, R.string.tv_back_10, R.string.tv_forward_10)
@@ -371,34 +394,22 @@ private fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteShee
 }
 
 @Composable
-private fun ColumnScope.Keys(state: TvControl.State, control: TvControl, sizes: KeySizes, onSheet: (RemoteSheet) -> Unit) {
-    val isFull = state.full != null
-    val isThere = state.connection == TvControl.Connection.There
-
+private fun Keys(state: TvControl.State, control: TvControl, sizes: KeySizes, onSheet: (RemoteSheet) -> Unit) {
     // Smaller where five of them don't fit side by side.
     @Composable
-    fun RowScope.Key(icon: ImageVector, text: Int, isEnabled: Boolean = true, onClick: () -> Unit) = GlassIconButton(
-        icon, stringResource(text), onClick, Modifier.weight(1f, fill = false).widthIn(max = sizes.key).aspectRatio(1f),
-        size = sizes.key, iconSize = 26.dp, style = keyGlass(), enabled = isEnabled, touch = Touch.Key,
+    fun RowScope.Key(key: RemoteKey) = GlassIconButton(
+        ImageVector.vectorResource(key.icon), stringResource(key.text), key.onClick,
+        Modifier.weight(1f, fill = false).widthIn(max = sizes.key).aspectRatio(1f),
+        size = sizes.key, iconSize = 26.dp, style = keyGlass(), enabled = key.isEnabled, touch = Touch.Key,
     )
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        Key(ImageVector.vectorResource(R.drawable.ic_undo), R.string.back, isEnabled = state.takesArrows || !isFull) {
-            if (state.takesArrows) control.press(TvKey.Back) else onSheet(RemoteSheet.Full)
-        }
-        Key(ImageVector.vectorResource(R.drawable.ic_home_outline), R.string.tv_home) { if (isFull) control.press(TvKey.Home) else onSheet(RemoteSheet.Full) }
-        Key(ImageVector.vectorResource(R.drawable.ic_keyboard), R.string.tv_keyboard) { onSheet(state.orFull(RemoteSheet.Keyboard)) }
-        // Not every TV has someone to listen.
-        if (state.full?.takesVoice != false) Key(ImageVector.vectorResource(R.drawable.ic_mic), R.string.tv_voice) { onSheet(state.orFull(RemoteSheet.Voice)) }
-    }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { tvKeys(state, control, onSheet).forEach { Key(it) } }
     // Which way time goes doesn't depend on the language.
     LeftToRight {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Key(ImageVector.vectorResource(Media3R.drawable.media3_icon_previous), R.string.previous_video, isEnabled = isThere && state.hasPrevious, onClick = control::previous)
-            Key(ImageVector.vectorResource(Media3R.drawable.media3_icon_skip_back_10), R.string.tv_back_10, isEnabled = state.playing != null) { control.seekBy(-SEEK_MS) }
-            val isPlaying = state.playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
-            PlayKey(isPlaying, isEnabled = state.playing != null || isFull, sizes.play, control::playPause)
-            Key(ImageVector.vectorResource(Media3R.drawable.media3_icon_skip_forward_10), R.string.tv_forward_10, isEnabled = state.playing != null) { control.seekBy(SEEK_MS) }
-            Key(ImageVector.vectorResource(Media3R.drawable.media3_icon_next), R.string.next_video, isEnabled = isThere && state.hasNext, onClick = control::next)
+            val (before, after) = playerKeys(state, control)
+            before.forEach { Key(it) }
+            PlayKey(state.showsPause, state.canPlay, sizes.play, control::playPause)
+            after.forEach { Key(it) }
         }
     }
 }
@@ -421,28 +432,54 @@ private fun PlayKey(isPlaying: Boolean, isEnabled: Boolean, size: Dp, onClick: (
 
 @Composable
 private fun Volume(state: TvControl.State, control: TvControl) = LeftToRight {
-    val colors = MaterialTheme.colorScheme
-    val isSilent = state.isMuted || state.volume == 0f
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        VolumeIcon(Media3R.drawable.media3_icon_volume_off, if (isSilent) R.string.tv_unmute else R.string.tv_mute, if (isSilent) colors.primary else colors.onSurface, control::toggleMute)
-        var chosen by remember { mutableStateOf<Float?>(null) }
-        // The TV may not have told it yet.
-        val volume = chosen ?: state.volume ?: 0f
-        val told = (chosen ?: state.volume)?.let { "${(it * 100).roundToInt()}%" }.orEmpty()
-        GlassSurface(
-            Modifier.weight(1f).height(36.dp).setting(volume, stringResource(R.string.tv_volume), told, onDone = {
-                chosen?.let(control::setVolume)
-                chosen = null
-            }) { chosen = it },
-            shape = CircleShape,
-            style = outlinedGlass(),
-        ) {
-            val shown = if (chosen == null) animateFloatAsState(volume, label = "volume").value else volume
-            Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceIn(0f, 1f)).background(colors.onSurface.copy(alpha = if (isSilent && chosen == null) 0.12f else 0.38f)))
-        }
-        VolumeIcon(Media3R.drawable.media3_icon_volume_up, R.string.tv_louder, colors.onSurface) { control.stepVolume(isUp = true) }
+        MuteIcon(state, control)
+        VolumeSlider(state, control, isUpright = false, Modifier.weight(1f).height(36.dp))
+        LouderIcon(control)
     }
 }
+
+@Composable
+internal fun UprightVolume(state: TvControl.State, control: TvControl, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        LouderIcon(control)
+        VolumeSlider(state, control, isUpright = true, Modifier.weight(1f).width(40.dp))
+        MuteIcon(state, control)
+    }
+
+private val TvControl.State.isSilent get() = isMuted || volume == 0f
+
+@Composable
+private fun VolumeSlider(state: TvControl.State, control: TvControl, isUpright: Boolean, modifier: Modifier) {
+    var chosen by remember { mutableStateOf<Float?>(null) }
+    // The TV may not have told it yet.
+    val volume = chosen ?: state.volume ?: 0f
+    val told = (chosen ?: state.volume)?.let { "${(it * 100).roundToInt()}%" }.orEmpty()
+    GlassSurface(
+        modifier.setting(volume, stringResource(R.string.tv_volume), told, isUpright, onDone = {
+            chosen?.let(control::setVolume)
+            chosen = null
+        }) { chosen = it },
+        shape = CircleShape,
+        style = outlinedGlass(),
+        contentAlignment = if (isUpright) Alignment.BottomStart else Alignment.TopStart,
+    ) {
+        val shown = (if (chosen == null) animateFloatAsState(volume, label = "volume").value else volume).coerceIn(0f, 1f)
+        Box(
+            (if (isUpright) Modifier.fillMaxWidth().fillMaxHeight(shown) else Modifier.fillMaxHeight().fillMaxWidth(shown))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.isSilent && chosen == null) 0.12f else 0.38f)),
+        )
+    }
+}
+
+@Composable
+private fun MuteIcon(state: TvControl.State, control: TvControl) = MaterialTheme.colorScheme.run {
+    VolumeIcon(Media3R.drawable.media3_icon_volume_off, if (state.isSilent) R.string.tv_unmute else R.string.tv_mute, if (state.isSilent) primary else onSurface, control::toggleMute)
+}
+
+@Composable
+private fun LouderIcon(control: TvControl) =
+    VolumeIcon(Media3R.drawable.media3_icon_volume_up, R.string.tv_louder, MaterialTheme.colorScheme.onSurface) { control.stepVolume(isUp = true) }
 
 @Composable
 private fun VolumeIcon(icon: Int, text: Int, tint: Color, onClick: () -> Unit) = Box(
@@ -455,9 +492,9 @@ private enum class KeySizes(val key: Dp, val play: Dp, val extra: Dp, val gap: D
     Small(key = 50.dp, play = 60.dp, extra = 44.dp, gap = 10.dp),
 }
 
-private val LowHeight = 700.dp
+internal val LowHeight = 700.dp
 private val TimeHeight = 22.dp
-private const val DISABLED = 0.35f
+internal const val DISABLED = 0.35f
 private const val SEEK_MS = 10_000L
 private val PowerOnDark = Color(0xFFFFB4AB)
 private val PowerOnLight = Color(0xFFBA1A1A)

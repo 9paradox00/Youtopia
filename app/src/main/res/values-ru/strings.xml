@@ -398,6 +398,12 @@
     <string name="tv_apps">Приложения на ТВ</string>
     <string name="tv_apps_hint">Здесь появятся те, что вы открываете на ТВ</string>
     <string name="tv_sleep">Таймер выключения ТВ</string>
+    <string name="tv_label_home">Домой</string>
+    <string name="tv_label_keyboard">Клавиатура</string>
+    <string name="tv_label_voice">Голос</string>
+    <string name="tv_label_phone">На телефон</string>
+    <string name="tv_label_apps">Приложения</string>
+    <string name="tv_label_sleep">Таймер</string>
     <string name="tv_sleep_hint">Телефон в это время должен быть дома</string>
     <string name="tv_full">Полный пульт</string>
     <string name="tv_full_hint">Ещё включает и выключает ТВ, работает в любом приложении и печатает текст. Привязывается один раз по коду с экрана ТВ.</string>
