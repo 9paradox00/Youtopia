@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.ui.glass.GlassSurface
+import io.github.youtopia.ui.glass.outlinedGlass
 import io.github.youtopia.ui.glass.panelShape
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.play
@@ -112,7 +113,8 @@ fun TouchPad(
                     }
                 }
             },
-        shape = panelShape(32.dp),
+        shape = panelShape(36.dp),
+        style = outlinedGlass(),
     ) {
         Box(
             Modifier.matchParentSize().drawBehind {

@@ -87,6 +87,10 @@ object GlassStyles {
         tint(Color.Black.copy(alpha = 0.4f))
         noDetail()
     }
+
+    internal val OutlinedOnDark: GlassStyle = Regular.then { edgeOutline(Color.White.copy(alpha = 0.22f), width = 1.dp) }
+    internal val KeyOnDark: GlassStyle = OutlinedOnDark.then { tint(Color.White.copy(alpha = 0.14f)) }
+    internal val KeyOnLight: GlassStyle = Regular.then { tint(Color.White.copy(alpha = 0.55f)) }
 }
 
 /**
@@ -101,6 +105,16 @@ fun denseGlass(): GlassStyle {
     val tint = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
     return remember(tint) { GlassStyles.Regular.then { tint(tint) } }
 }
+
+/** With a fine line around it, which sets it apart from what's beside it. */
+@Composable
+fun outlinedGlass(): GlassStyle = if (isDark) GlassStyles.OutlinedOnDark else GlassStyles.Regular
+
+/** Lighter than the panels around: for the keys of a remote control. */
+@Composable
+fun keyGlass(): GlassStyle = if (isDark) GlassStyles.KeyOnDark else GlassStyles.KeyOnLight
+
+private val isDark: Boolean @Composable get() = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
 /**
  * The corners of panels, of glass and not. They're plain arcs: Android draws these by itself, while those that ease into the
@@ -362,7 +376,6 @@ fun GlassPill(
 /** The colours that [GlassStyles.Regular] has over the background, with light on its rim. */
 @Composable
 private fun Modifier.frostedPanel(shape: Shape): Modifier {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return if (isDark) {
         background(DarkFrost, shape).border(1.dp, DarkRim, shape)
     } else {

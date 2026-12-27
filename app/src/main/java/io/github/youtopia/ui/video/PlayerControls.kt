@@ -245,6 +245,7 @@ private fun BoxScope.UsualControls(
     ) {
         // Large text makes it higher than the buttons, which stay where they are.
         Box(Modifier.weight(1f).heightIn(min = sizes.corner), Alignment.CenterStart) { if (heading != null) Heading(heading) }
+        if (onTv != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_tv_send), R.string.send_to_tv, sizes, onTv)
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null
             CornerButton(
@@ -255,7 +256,6 @@ private fun BoxScope.UsualControls(
             )
         }
         if (onChat != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_comment), R.string.live_chat, sizes, onChat)
-        if (onTv != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_tv_send), R.string.send_to_tv, sizes, onTv)
         CornerButton(Icons.Default.Settings, R.string.playback_settings, sizes, onSettings)
     }
     // The bar below has as much room around it.
