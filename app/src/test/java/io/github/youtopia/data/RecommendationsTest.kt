@@ -37,6 +37,8 @@ class RecommendationsTest {
     private var uploads: Flow<List<Video>> = flowOf(emptyList())
     private var ages: Flow<Map<String, Duration?>> = flowOf(emptyMap())
     private val published = ArrayList<Video>()
+    private var videosOf: (String) -> Flow<List<Video>> = { flowOf(emptyList()) }
+    private var watchedAt = emptyMap<String, Long>()
     private var latest: suspend (String) -> List<Video>? = { null }
     private var history: suspend (String?) -> HistoryPage? = { null }
 
@@ -48,7 +50,8 @@ class RecommendationsTest {
         val shown = ShownVideos(folder.root.resolve("shown.json"), accounts, scope, { opened }, { now })
         val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { published += it }, { now })
         val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { latest(it) }, { true })
-        val all = Recommendations(blacklist, watched, shown, subscribed, favourites, scope, Random(1)) { opened }
+        val nextParts = NextParts(folder.root.resolve("series.json"), accounts, scope, { videosOf(it) }, { subscribed.all() }, { watchedAt[it] }, { now })
+        val all = Recommendations(blacklist, watched, shown, subscribed, favourites, nextParts, scope, Random(1)) { opened }
 
         suspend fun show(vararg ids: String) {
             shown.onShown(ids.toList())
@@ -259,6 +262,55 @@ class RecommendationsTest {
         rules.subscribed.onShown(listOf("m0", "m1", "r0"))
         while (queue().last() != "m1") delay(20)
         assertEquals("those in sight wait for the others", listOf("m2", "f0", "m3", "f1", "m4", "m5", "m0", "r0", "m1"), queue())
+    }
+
+    @Test
+    fun `the next part of what was watched is among the first twenty for three days`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        fun part(number: Int) = Video("p$number", "Story #$number", subtitle = "teller • 1 view", channelId = "UC1")
+        fun watched(number: Int, share: Long) = part(number).copy(watched = WatchPosition(share, 100, 1))
+        val asked = ArrayList<String>()
+        videosOf = { asked += it; flowOf(listOf(part(6), part(5)), listOf(part(4), watched(3, 90)), listOf(part(4).copy(id = "older"))) }
+        suspend fun next() = rules.nextParts.known().map { it.id }
+        suspend fun await(vararg ids: String) { while (next() != ids.toList()) delay(20) }
+
+        rules.nextParts.learn(listOf(watched(3, 90)))
+        delay(300)
+        assertEquals("it isn't known when that was", emptyList<String>(), next())
+        rules.nextParts.learn(listOf(Video("other", "Other", subtitle = "x • 1 view", watched = WatchPosition(90, 100, 1)), watched(4, 20), watched(3, 90)))
+        delay(300)
+        assertEquals("nor has the fourth been watched yet", emptyList<String>(), next())
+        rules.nextParts.learn(listOf(watched(4, 60), watched(3, 90)))
+        await("p5")
+        assertEquals(listOf("UC1"), asked)
+        val feed = rules.all.arranged(flowOf(listOf(FeedGroup(null, List(30) { Video("r$it", "") }, null)))).toList().flatten().flatMap { it.videos }
+        assertEquals(1, feed.take(20).count { it.id == "p5" })
+        assertEquals(31, feed.size)
+        opened = setOf("p5")
+        assertEquals("not once it's been opened", 30, rules.all.arranged(flowOf(listOf(FeedGroup(null, List(30) { Video("r$it", "") }, null)))).toList().flatten().sumOf { it.videos.size })
+
+        rules.nextParts.onWatched(part(5), 40, 100)
+        rules.nextParts.onWatched(part(5).copy(channelId = null), 60, 100)
+        while ("p5" in next()) delay(20)
+        rules.nextParts.learn(listOf(watched(5, 60), watched(4, 60)))
+        delay(300)
+        now += 3 * 60 * 60_000L
+        rules.nextParts.learn(listOf(watched(5, 70), watched(4, 60)))
+        await("p6")
+        now += 4 * 24 * 60 * 60_000L
+        assertEquals("it's been too long", emptyList<String>(), next())
+    }
+
+    @Test
+    fun `what was watched here is known from the first time on`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        watchedAt = mapOf("a" to now - 1.days.inWholeMilliseconds, "b" to now - 5.days.inWholeMilliseconds)
+        uploads = flowOf(listOf(upload("a2", "x").copy(title = "Guess the thing #2 | Others")))
+        ages = flowOf(mapOf("a2" to 1.days))
+        rules.update()
+        val watched = WatchPosition(90, 100, 1)
+        rules.nextParts.learn(listOf(Video("a", "GUESS THE THING | Some", subtitle = "x • 1", watched = watched), Video("b", "Lesson 1", subtitle = "y • 1", watched = watched)))
+        while (rules.nextParts.known().map { it.id } != listOf("a2")) delay(20)
     }
 
     @Test

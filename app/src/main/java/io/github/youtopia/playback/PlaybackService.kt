@@ -118,6 +118,7 @@ class PlaybackService : MediaSessionService() {
             keep = { video, positionMs, durationMs ->
                 app.history.keep(video.id, positionMs, durationMs)
                 app.watched.onWatched(video, positionMs, durationMs)
+                app.nextParts.onWatched(video, positionMs, durationMs)
             },
             tell = app.history::tellYouTube,
         ).also(player::addListener)

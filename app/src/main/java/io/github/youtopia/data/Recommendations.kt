@@ -30,6 +30,7 @@ class Recommendations(
     private val shown: ShownVideos,
     private val subscribed: SubscribedVideos,
     private val favourites: FavouriteChannels,
+    private val nextParts: NextParts,
     scope: CoroutineScope,
     private val random: Random = Random.Default,
     private val opened: suspend () -> Set<String>,
@@ -45,8 +46,8 @@ class Recommendations(
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
-     * A feed without what isn't wanted. Among its first [FRAME] videos there are up to [OWN] recent ones of the favourite
-     * channels, each time in other places. What has been in sight already goes after all that comes at first. From then on it's
+     * A feed without what isn't wanted. Among its first [FRAME] videos there are up to [OWN] of the user's own: the next
+     * parts of what was watched lately, and recent ones of the favourite channels, each time in other places. What has been in sight already goes after all that comes at first. From then on it's
      * only the last on its page.
      */
     fun arranged(feed: Flow<List<FeedGroup>>): Flow<List<FeedGroup>> = flow {
@@ -79,7 +80,7 @@ class Recommendations(
 
     private suspend fun queue(known: Unwanted): List<Video> {
         val begun = opened()
-        val videos = subscribed.queue(favourites.known().intersect(subscribed.known())).filter { it.id !in begun }
+        val videos = (nextParts.known() + subscribed.queue(favourites.known().intersect(subscribed.known()))).filter { it.id !in begun }.distinctBy { it.id }
         return FeedGroup(title = null, videos, next = null).wanted(known).take(OWN)
     }
 

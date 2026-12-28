@@ -240,6 +240,8 @@ The app arranges what YouTube recommends by rules of its own, on the home screen
   their videos that are less than 15 days old and that you haven't opened are among the first 20 on the home screen, in other
   places after each refresh. The channels take turns, and videos that have been on the screen wait until the others have been,
   too. Videos of your other subscriptions come only when YouTube recommends them.
+- If you've watched a part of a series, the next one is among the same 20 for three days, until you open it. The app looks for it
+  on the same channel by the title: “#4” after “#3”, “Part 2” after “Part 1”.
 - Below the player favourite channels are the first, and the first video of that list is what plays next.
 - All the Shorts of the home screen are in one row after the third video. It goes on sideways.
 - Videos that have been on the screen but weren't opened go after the new ones for a day when the home screen is refreshed.

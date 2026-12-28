@@ -72,6 +72,9 @@ class SubscribedVideos(
     /** The same as [names], but waits until they're read. */
     suspend fun known(): Set<String> = store.read().names
 
+    /** All that's kept of them, the newest first. */
+    suspend fun all(): List<Video> = store.read().uploads.map { it.video }
+
     /**
      * Those of the [favourites] that are recent enough, in the order they're to be shown in: first the ones that haven't been in
      * sight, the newest first, and then those that haven't been for longest. Of both there's one of every channel, then a second

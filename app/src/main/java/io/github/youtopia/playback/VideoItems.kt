@@ -20,6 +20,7 @@ object VideoItems {
     private const val SOUND_ONLY = "sound only"
     private const val LIVE = "live"
     private const val WATCHED = "watched"
+    private const val CHANNEL = "channel"
 
     fun create(video: Video): MediaItem = forId(
         video.id,
@@ -37,6 +38,7 @@ object VideoItems {
                     SOUND_ONLY to video.isSoundOnly,
                     LIVE to video.isLive,
                     WATCHED to video.watched?.let { longArrayOf(it.positionMs, it.durationMs, it.atMs) },
+                    CHANNEL to video.channelId,
                 ),
             )
             .build(),
@@ -53,6 +55,7 @@ object VideoItems {
         isShorts = item.mediaMetadata.extras?.getBoolean(SHORTS) == true,
         isSoundOnly = item.mediaMetadata.extras?.getBoolean(SOUND_ONLY) == true,
         watched = item.mediaMetadata.extras?.getLongArray(WATCHED)?.let { (position, duration, at) -> WatchPosition(position, duration, at) },
+        channelId = item.mediaMetadata.extras?.getString(CHANNEL),
     )
 
     /** Whether they play the same: a video and its sound alone don't. */

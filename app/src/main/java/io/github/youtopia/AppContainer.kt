@@ -30,6 +30,7 @@ import io.github.youtopia.data.KeptFeed
 import io.github.youtopia.data.KeptHome
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkRepository
+import io.github.youtopia.data.NextParts
 import io.github.youtopia.data.ProoflessClients
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.QuickStreams
@@ -138,7 +139,10 @@ class AppContainer(val context: Context) {
             mayGoThrough = { !context.isDataSaved },
             isLiked = { checkNotNull(youTube.marks(it)) { "No marks" }.isLiked },
             publishedMs = quickClient::publishedMs,
-            learned = { favourites.learn(it) },
+            learned = {
+                favourites.learn(it)
+                nextParts.learn(it)
+            },
         ).also { watched ->
             scope.launch(Dispatchers.Main.immediate) {
                 var known = emptyMap<Mark, Boolean>()
@@ -173,9 +177,15 @@ class AppContainer(val context: Context) {
             }
         }
     }
+    val nextParts by lazy {
+        NextParts(
+            context.filesDir.resolve("series.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            videos = youTube::videosOf, uploads = { subscribed.all() }, watchedAt = { history.positions.first()[it]?.atMs },
+        )
+    }
     val recommendations by lazy {
         Recommendations(
-            blacklist, watched, shown, subscribed, favourites, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            blacklist, watched, shown, subscribed, favourites, nextParts, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             opened = { history.lastWatched().toSet() },
         )
     }
