@@ -27,12 +27,17 @@ import io.github.youtopia.ui.home.AccountFeedViewModel
 import io.github.youtopia.ui.playlists.VideoMenus
 
 /** What the account has watched, on any device. */
+/** A page has two or three videos, often the same ones again or none at all. */
+const val HISTORY_EMPTY_PAGES = 30
+
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
     onVideoClick: (Video) -> Unit,
     onSignIn: (hasAccounts: Boolean) -> Unit,
-    viewModel: AccountFeedViewModel = appViewModel { app, _ -> AccountFeedViewModel(app.accounts, source = app.youTube::history) },
+    viewModel: AccountFeedViewModel = appViewModel { app, _ ->
+        AccountFeedViewModel(app.accounts, maxEmptyPages = HISTORY_EMPTY_PAGES, source = app.youTube::history)
+    },
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val grid = rememberLazyGridState()

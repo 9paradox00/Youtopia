@@ -100,8 +100,13 @@ fun FeedState.startingWith(video: Video?): FeedState {
  * To be used on the main thread, [scope] included.
  *
  * @param continuesShorts whether to go on with groups of Shorts as well, rather than leave them as they come
+ * @param maxEmptyPages after how many pages without anything new it passes for the end
  */
-class FeedPager(private val scope: CoroutineScope, private val continuesShorts: Boolean = false) {
+class FeedPager(
+    private val scope: CoroutineScope,
+    private val continuesShorts: Boolean = false,
+    private val maxEmptyPages: Int = MAX_EMPTY_PAGES,
+) {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
 
@@ -116,7 +121,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     private var lastSectionIsOpen = false
 
     /** One that goes on from where this one has got to, on its own. */
-    fun copy(scope: CoroutineScope): FeedPager = FeedPager(scope, continuesShorts).also {
+    fun copy(scope: CoroutineScope): FeedPager = FeedPager(scope, continuesShorts, maxEmptyPages).also {
         it.source = source
         it.continuations += continuations
         it.seen += seen
@@ -239,7 +244,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
                 continuations.removeFirst()
                 val next = page?.next
                 // After its end a feed may start over, that is, return what has been shown already.
-                if (next != null && emptyPages < MAX_EMPTY_PAGES) {
+                if (next != null && emptyPages < maxEmptyPages) {
                     continuations.addFirst(next)
                 } else {
                     lastSectionIsOpen = false

@@ -66,6 +66,7 @@ import io.github.youtopia.ui.glass.StatusBarBlur
 import io.github.youtopia.ui.glass.glassBarsPadding
 import io.github.youtopia.ui.glass.glassContent
 import io.github.youtopia.ui.glass.rememberHidingBarState
+import io.github.youtopia.ui.history.HISTORY_EMPTY_PAGES
 import io.github.youtopia.ui.history.Past
 import io.github.youtopia.ui.playlists.LocalIsInFront
 import io.github.youtopia.ui.playlists.VideoMenus
@@ -220,7 +221,7 @@ fun HomeScreen(
                         },
                         channels = channels,
                         history = if (!keepsHistory) null else appViewModel("history") { app, _ ->
-                            AccountFeedViewModel(app.accounts, source = app.youTube::history)
+                            AccountFeedViewModel(app.accounts, maxEmptyPages = HISTORY_EMPTY_PAGES, source = app.youTube::history)
                         },
                         liked = { appViewModel("liked") { app, _ -> AccountFeedViewModel(app.accounts, source = { app.youTube.playlist(liked) }) } },
                         gridState = grids.getValue(tab),

@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
  * @param recommendations for the one that all the rules are for: they know of the [blacklist] as well
  * @param getReady told of the first video once it's there
  * @param kept see [FeedPager.load]
+ * @param maxEmptyPages see [FeedPager]. The history has many of them.
  */
 class AccountFeedViewModel(
     accounts: AccountRepository,
@@ -45,9 +46,10 @@ class AccountFeedViewModel(
     recommendations: Recommendations? = null,
     getReady: suspend (first: Video) -> Unit = {},
     kept: suspend () -> KeptFeed = { KeptFeed() },
+    maxEmptyPages: Int = 3,
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
-    val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
+    val pager = FeedPager(viewModelScope, continuesShorts = isForShorts, maxEmptyPages)
     val feed: StateFlow<FeedState> =
         when {
             recommendations != null -> combine(pager.state, recommendations.unwanted, recommendations.first) { state, unwanted, first ->
