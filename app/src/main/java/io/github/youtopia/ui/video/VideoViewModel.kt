@@ -146,6 +146,11 @@ class VideoViewModel(
     private val _status = MutableStateFlow(PlaybackStatus())
     val status: StateFlow<PlaybackStatus> = _status.asStateFlow()
 
+    /** Offered to a guest where YouTube asks for it: whether there are accounts to choose from. Null if it isn't to be offered. */
+    val signInOffer: StateFlow<Boolean?> = combine(_status, accounts.state) { status, state ->
+        state?.accounts?.isNotEmpty()?.takeIf { state.selected == null && status.needsAccount }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val _skipped = MutableSharedFlow<SkipSegment>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Segments as they're skipped. */
@@ -320,6 +325,12 @@ class VideoViewModel(
         viewModelScope.launch { settings.map { it.shortsGoOn }.distinctUntilChanged().collect { _player.value?.repeatMode = repeatMode } }
         // Another account has others.
         viewModelScope.launch { accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().drop(1).collect { shortsMix.forget() } }
+        // What has been asked for is done.
+        viewModelScope.launch {
+            accounts.state.filterNotNull().map { it.selected?.id }.distinctUntilChanged().drop(1).collect { id ->
+                if (id != null && _status.value.needsAccount) retry()
+            }
+        }
         viewModelScope.launch { keepAnyShortReady() }
         val restored = _video.value
         if (restored != null) {

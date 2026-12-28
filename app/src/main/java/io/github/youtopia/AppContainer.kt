@@ -147,6 +147,7 @@ class AppContainer(val context: Context) {
         val check = StreamCheck(::openStream)
         val proofless = object : ProoflessClients {
             override suspend fun tv(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.tv(videoId) }
+            override fun needsAccount() = CoreClients.needsAccount()
             override suspend fun headset(videoId: String) = runInterruptible(Dispatchers.IO) { CoreClients.headset(videoId) }
             override fun forget() = CoreClients.forget()
         }

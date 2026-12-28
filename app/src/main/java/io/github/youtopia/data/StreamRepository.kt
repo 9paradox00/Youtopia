@@ -17,6 +17,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 interface ProoflessClients {
     suspend fun tv(videoId: String): MediaItemFormatInfo?
 
+    /** Whether the last answer to [tv] was that one has to sign in. */
+    fun needsAccount(): Boolean
+
     /** For what the TV isn't given in a way that can be played: what is on now. */
     suspend fun headset(videoId: String): MediaItemFormatInfo?
 
@@ -104,9 +107,11 @@ class StreamRepository(
                 if (found == null) Log.w(TAG, "The core takes long")
                 // It isn't worth a long wait: seldom another client is given what one is told isn't there.
                 if (found == null && refusal != null) throw refusal
-                if (isUsualFirst) result { findProofless(videoId, toKeep) }.getOrNull()?.let { return it }
+                if (isUsualFirst) {
+                    result { findProofless(videoId, toKeep) }.onFailure { refusal = it as? AppException }.getOrNull()?.let { return it }
+                }
             }
-            return (found ?: usual.await()).getOrThrow().also {
+            return (found ?: usual.await()).getOrElse { throw it.orRequestToSignIn(refusal) }.also {
                 isProofless = false
                 lastUsual = videoId
             }
@@ -114,6 +119,13 @@ class StreamRepository(
             usual.cancel()
             throw e
         }
+    }
+
+    /** The core's own refusal doesn't tell whether an account would help, [first] does. */
+    private fun Throwable.orRequestToSignIn(first: AppException?): Throwable {
+        val asked = (first?.error as? AppError.VideoUnavailable)?.takeIf { it.needsAccount } ?: return this
+        val last = generateSequence(this) { it.cause }.filterIsInstance<AppException>().firstOrNull()?.error as? AppError.VideoUnavailable ?: return this
+        return AppException(last.copy(reason = last.reason ?: asked.reason, needsAccount = true), this)
     }
 
     /** Null if there's none. It comes with the streams, so this is quick for the video that's playing. */
@@ -137,7 +149,7 @@ class StreamRepository(
      */
     private suspend fun findProofless(videoId: String, toKeep: Boolean): VideoStreams? {
         val tv = proofless.tv(videoId) ?: return null
-        if (tv.isUnplayable) throw AppException(AppError.VideoUnavailable(tv.playabilityReason?.takeIf { it.isNotBlank() }))
+        if (tv.isUnplayable) throw AppException(AppError.VideoUnavailable(tv.playabilityReason?.takeIf { it.isNotBlank() }, proofless.needsAccount()))
         if (toKeep && tv.isLive) throw AppException(AppError.VideoUnavailable(null))
         val info = if (tv.isInSegments()) proofless.headset(videoId) ?: return null else tv
         if (info.isUnplayable || !info.containsMedia()) return null

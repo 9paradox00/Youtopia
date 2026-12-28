@@ -30,6 +30,7 @@ class PlaybackStatusTest {
             PlaybackStatus(AppError.Network, segments = segments),
             PlaybackStatus(AppError.VideoUnavailable("Private video")),
             PlaybackStatus(AppError.VideoUnavailable(null)),
+            PlaybackStatus(AppError.VideoUnavailable("Sign in", needsAccount = true)),
             PlaybackStatus(AppError.Unknown, "DECODING_FAILED"),
             PlaybackStatus(next = Video("a", "A", author = "B", badge = "3:07", watched = WatchPosition(1, 2, 3)), nextAtMs = 5_000),
             PlaybackStatus(sleep = Sleep.After(15, 900_123)),

@@ -134,6 +134,7 @@ fun ShortsScreen(
 ) = DarkTheme {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val signInOffer by viewModel.signInOffer.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val loadedId by viewModel.loaded.collectAsStateWithLifecycle()
     val openDetails by viewModel.details.collectAsStateWithLifecycle()
@@ -294,6 +295,7 @@ fun ShortsScreen(
                     onShowAll = { isClear = false },
                     onSeeking = { isSeeking = it },
                     onRetry = viewModel::retry,
+                    onSignIn = signInOffer?.let { hasAccounts -> { onSignIn(hasAccounts) } },
                     onAttached = { openId.attached(short.id) },
                     onBounds = {
                         pictureBounds = it

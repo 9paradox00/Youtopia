@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,7 +30,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -120,6 +124,7 @@ import io.github.youtopia.ui.navigation.close
 import io.github.youtopia.ui.navigation.open
 import io.github.youtopia.ui.playlists.VideoMenuState
 import io.github.youtopia.ui.playlists.VideoMenus
+import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.tv.TvSheet
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -146,6 +151,7 @@ fun VideoScreen(
 ) {
     val player by viewModel.player.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val signInOffer by viewModel.signInOffer.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
     val related by viewModel.related.collectAsStateWithLifecycle()
@@ -421,6 +427,7 @@ fun VideoScreen(
                             }
                         },
                         onRetry = viewModel::retry,
+                        onSignIn = signInOffer?.let { hasAccounts -> { onSignIn(hasAccounts) } },
                         onPicture = {
                             viewModel.setSoundOnly(false)
                             if (video.isSoundOnly) viewModel.open(video.copy(isSoundOnly = false))
@@ -649,7 +656,7 @@ private fun VideoGlow(video: Video) {
 }
 
 @Composable
-fun PlayerError(error: AppError, report: String?, onRetry: () -> Unit) {
+fun PlayerError(error: AppError, report: String?, onRetry: () -> Unit, onSignIn: (() -> Unit)?) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -662,7 +669,14 @@ fun PlayerError(error: AppError, report: String?, onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 5,
         )
-        RetryButton(onRetry)
+        if (onSignIn == null) RetryButton(onRetry)
+        // One below the other with large letters.
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            OutlinedButton(onRetry.felt(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                Text(stringResource(R.string.retry))
+            }
+            Button(onSignIn.felt()) { Text(stringResource(R.string.sign_in_action)) }
+        }
         if (report != null) Text(
             text = report,
             color = Color.White.copy(alpha = 0.6f),

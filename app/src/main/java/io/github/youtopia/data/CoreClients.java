@@ -25,6 +25,8 @@ import java.util.Objects;
 public final class CoreClients {
     /** The last one asked for, with the account it was asked for. */
     @Nullable private static MediaItemFormatInfo kept;
+    /** Whether that was a request to sign in. The core tells it apart, but doesn't pass it on. */
+    private static boolean keptNeedsAccount;
     /** The one YouTube has last been told of. */
     @Nullable private static MediaItemFormatInfo watched;
     @Nullable private static Account account;
@@ -36,14 +38,23 @@ public final class CoreClients {
     @Nullable
     public static synchronized MediaItemFormatInfo tv(String videoId) {
         checkAccount();
-        if (kept == null || !videoId.equals(kept.getVideoId()) || !kept.isCacheActual()) kept = ask(AppClient.TV_DOWNGRADED, videoId);
+        if (kept == null || !videoId.equals(kept.getVideoId()) || !kept.isCacheActual()) {
+            VideoInfo info = ask(AppClient.TV_DOWNGRADED, videoId);
+            keptNeedsAccount = info != null && info.isAgeRestricted();
+            kept = formats(info);
+        }
         return kept;
+    }
+
+    /** Whether the last answer to {@link #tv} was that one has to sign in. */
+    public static synchronized boolean needsAccount() {
+        return kept != null && keptNeedsAccount;
     }
 
     /** The one that gives what is on now as HLS. */
     @Nullable
     public static synchronized MediaItemFormatInfo headset(String videoId) {
-        return ask(AppClient.VISIONOS, videoId);
+        return formats(ask(AppClient.VISIONOS, videoId));
     }
 
     /** So that the next answer is a new one. */
@@ -59,8 +70,7 @@ public final class CoreClients {
                 watched = kept;
             } else {
                 AppService.instance().resetClientPlaybackNonce();
-                VideoInfo info = VideoInfoService.instance().getAuthVideoInfo(videoId, null);
-                watched = info != null ? YouTubeMediaItemFormatInfo.from(info) : null;
+                watched = formats(VideoInfoService.instance().getAuthVideoInfo(videoId, null));
             }
         }
         if (watched == null || Helpers.anyNull(watched.getEventId(), watched.getVisitorMonitoringData(), watched.getOfParam())) {
@@ -72,10 +82,14 @@ public final class CoreClients {
     }
 
     @Nullable
-    private static MediaItemFormatInfo ask(AppClient client, String videoId) {
+    private static VideoInfo ask(AppClient client, String videoId) {
         // It's one for each answer, and what's watched is told with it.
         AppService.instance().resetClientPlaybackNonce();
-        VideoInfo info = VideoInfoService.instance().getVideoInfo(client, videoId, null);
+        return VideoInfoService.instance().getVideoInfo(client, videoId, null);
+    }
+
+    @Nullable
+    private static MediaItemFormatInfo formats(@Nullable VideoInfo info) {
         return info != null ? YouTubeMediaItemFormatInfo.from(info) : null;
     }
 

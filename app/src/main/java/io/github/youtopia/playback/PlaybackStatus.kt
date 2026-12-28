@@ -32,6 +32,8 @@ data class PlaybackStatus(
     val nextAtMs: Long? = null,
     val queued: List<Video> = emptyList(),
 ) {
+    val needsAccount: Boolean get() = (error as? AppError.VideoUnavailable)?.needsAccount == true
+
     fun toBundle(): Bundle = bundleOf(
         ERROR to when (error) {
             null -> null
@@ -40,6 +42,7 @@ data class PlaybackStatus(
             AppError.Unknown -> UNKNOWN
         },
         REASON to (error as? AppError.VideoUnavailable)?.reason,
+        NEEDS_ACCOUNT to needsAccount,
         REPORT to report,
         SEGMENT_STARTS to segments.map { it.startMs }.toLongArray(),
         SEGMENT_ENDS to segments.map { it.endMs }.toLongArray(),
@@ -55,6 +58,7 @@ data class PlaybackStatus(
     companion object {
         private const val ERROR = "error"
         private const val REASON = "reason"
+        private const val NEEDS_ACCOUNT = "needs_account"
         private const val REPORT = "report"
         private const val NETWORK = "network"
         private const val UNAVAILABLE = "unavailable"
@@ -76,7 +80,7 @@ data class PlaybackStatus(
             return PlaybackStatus(
                 error = when (bundle.getString(ERROR)) {
                     NETWORK -> AppError.Network
-                    UNAVAILABLE -> AppError.VideoUnavailable(bundle.getString(REASON))
+                    UNAVAILABLE -> AppError.VideoUnavailable(bundle.getString(REASON), bundle.getBoolean(NEEDS_ACCOUNT))
                     UNKNOWN -> AppError.Unknown
                     else -> null
                 },

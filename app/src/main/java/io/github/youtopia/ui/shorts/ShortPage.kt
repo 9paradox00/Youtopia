@@ -149,6 +149,7 @@ fun ShortPage(
     onShowAll: () -> Unit,
     onSeeking: (Boolean) -> Unit,
     onRetry: () -> Unit,
+    onSignIn: (() -> Unit)?,
     onAttached: () -> Unit,
     onBounds: (Rect) -> Unit,
 ) {
@@ -191,7 +192,7 @@ fun ShortPage(
             area.fillMaxWidth().onGloballyPositioned { if (isOpen) onBounds(it.boundsInWindow()) },
         )
         Box(area.width(width), Alignment.Center) {
-            if (isOpen && error != null) PlayerError(error, report, onRetry)
+            if (isOpen && error != null) PlayerError(error, report, onRetry, onSignIn)
             else Paused(isShown = isOpen && isLoaded && state != null && !state.isPlaying && !state.isBuffering && !isSeeking)
         }
         if (look.isAlone) return@BoxWithConstraints

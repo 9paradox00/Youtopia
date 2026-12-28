@@ -7,8 +7,11 @@ sealed interface AppError {
     /** No connection to YouTube. */
     data object Network : AppError
 
-    /** @property reason YouTube's explanation in the user's language, if it gave one */
-    data class VideoUnavailable(val reason: String?) : AppError
+    /**
+     * @property reason YouTube's explanation in the user's language, if it gave one
+     * @property needsAccount whether YouTube asks to sign in: for the age, or since it takes the guest for a robot
+     */
+    data class VideoUnavailable(val reason: String?, val needsAccount: Boolean = false) : AppError
 
     data object Unknown : AppError
 }

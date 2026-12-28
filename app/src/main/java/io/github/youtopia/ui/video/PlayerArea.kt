@@ -253,6 +253,7 @@ fun PlayerOverlay(
     onMinimize: () -> Unit,
     onRelated: () -> Unit,
     onRetry: () -> Unit,
+    onSignIn: (() -> Unit)?,
     onPicture: (() -> Unit)?,
     codes: List<QrCode>,
     onCodes: () -> Unit,
@@ -387,7 +388,7 @@ fun PlayerOverlay(
                 )
             }
         }
-        error?.let { PlayerError(it, report, onRetry) }
+        error?.let { PlayerError(it, report, onRetry, onSignIn) }
         Hints(hints)
         AnimatedVisibility(
             // With nothing playing it's the only way back.

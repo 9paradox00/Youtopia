@@ -51,11 +51,13 @@ class FakeCore(var info: () -> MediaItemFormatInfo) {
     /** What's given without a proof, nothing by default. */
     var tv: () -> MediaItemFormatInfo? = { null }
     var headset: () -> MediaItemFormatInfo? = { null }
+    var needsAccount = false
     var forgotten = 0
         private set
     var now = 0L
     private val proofless = object : ProoflessClients {
         override suspend fun tv(videoId: String) = this@FakeCore.tv()
+        override fun needsAccount() = this@FakeCore.needsAccount
         override suspend fun headset(videoId: String) = this@FakeCore.headset()
         override fun forget() {
             forgotten++

@@ -148,6 +148,22 @@ class StreamRepositoryTest {
     }
 
     @Test
+    // Its wait for the core is a real one.
+    fun aRequestToSignInIsToldWhicheverWayComesFirst() = runBlocking {
+        val core = spare { FakeCore.refusal("Sign in") }
+        core.found()
+        core.tv = { FakeCore.refusal("Sign in") }
+        core.needsAccount = true
+        suspend fun error() = (runCatching { core.streams.streams("id") }.exceptionOrNull() as AppException).error
+        assertEquals(AppError.VideoUnavailable("Sign in", needsAccount = true), error())
+        // From now on the core's own way comes first.
+        repeat(2) { core.streams.switchClient(renewOnly = true) }
+        assertEquals(AppError.VideoUnavailable("Sign in", needsAccount = true), error())
+        core.needsAccount = false
+        assertEquals(AppError.VideoUnavailable("Sign in"), error())
+    }
+
+    @Test
     fun streamThatIsOnCannotBeKept() {
         assertThrows(AppException::class.java) { runTest { source(info("https://a.example/v?live=1", "isLive" to { true }), toKeep = true) } }
     }
