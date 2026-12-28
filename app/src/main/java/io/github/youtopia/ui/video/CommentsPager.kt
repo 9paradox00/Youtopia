@@ -16,15 +16,19 @@ import kotlinx.coroutines.launch
 
 data class CommentsState(val comments: List<Comment> = emptyList(), val status: FeedStatus = FeedStatus.Idle)
 
-/** Comments page by page, none of them twice. To be used on the main thread, [scope] included. */
+/**
+ * Comments page by page, none of them twice. To be used on the main thread, [scope] included.
+ *
+ * @param firstKey null if there are none to load
+ */
 class CommentsPager(
     private val scope: CoroutineScope,
-    firstKey: String,
+    firstKey: String?,
     private val load: suspend (key: String) -> CommentPage,
 ) {
     private var nextKey: String? = firstKey
     private val removed = HashSet<String>()
-    private val _state = MutableStateFlow(CommentsState())
+    private val _state = MutableStateFlow(CommentsState(status = if (firstKey == null) FeedStatus.End else FeedStatus.Idle))
     val state: StateFlow<CommentsState> = _state.asStateFlow()
 
     /** Puts the user's own one before the others, as YouTube does. */

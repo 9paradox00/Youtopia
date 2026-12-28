@@ -413,6 +413,11 @@ class YouTubeRepository(
     /** Throws [Refused] if YouTube doesn't take it. */
     suspend fun sendComment(videoId: String, text: String): Comment = withContext(Dispatchers.IO) { CommentRequests.create(videoId, text) }
 
+    /** @param parent the comment itself, also if it's to another reply. Throws [Refused] if YouTube doesn't take it. */
+    suspend fun sendReply(videoId: String, parent: Comment, text: String): Comment = withContext(Dispatchers.IO) {
+        CommentRequests.reply(videoId, parent.id, text)
+    }
+
     /** Only the user's own one. Throws [Refused] if YouTube doesn't take it. */
     suspend fun changeComment(videoId: String, comment: Comment, text: String): Comment = withContext(Dispatchers.IO) {
         val changed = CommentRequests.update(videoId, comment.id, text)

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -131,6 +132,8 @@ fun CommentsCard(pager: CommentsPager, count: String?, onClick: () -> Unit, modi
  * @param listState of the comments themselves, which stays while the replies are open
  * @param handlesBack whether Back goes back in here
  * @param account the one that may write a comment, null for none
+ * @param onWrite opens the field for a new comment
+ * @param onReply opens the one for a reply
  * @param onOwn opens what can be done with a comment of the account's own
  */
 @Composable
@@ -144,6 +147,7 @@ fun CommentsPanel(
     handlesBack: Boolean,
     account: UserAccount?,
     onWrite: () -> Unit,
+    onReply: (Writing.Reply) -> Unit,
     onOwn: (Comment) -> Unit,
     onReplies: (Comment?) -> Unit,
     onLike: (Comment, Boolean) -> Unit,
@@ -159,11 +163,11 @@ fun CommentsPanel(
     ) {
         when {
             thread != null -> CommentsList(
-                thread.replies, rememberLazyListState(), marks, account, onLike, onOwn, onReplies = {}, parent = thread.comment,
+                thread.replies, rememberLazyListState(), marks, account, onLike, onReply, onOwn, onReplies = {}, parent = thread.comment,
             )
             comments != null -> {
-                CommentPrompt(account?.avatarUrl, onWrite, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
-                CommentsList(comments, listState, marks, account, onLike, onOwn, onReplies)
+                CommentPrompt(stringResource(R.string.add_comment), account?.avatarUrl, onWrite, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+                CommentsList(comments, listState, marks, account, onLike, onReply, onOwn, onReplies)
             }
         }
     }
@@ -227,12 +231,15 @@ private fun CommentsList(
     marks: Map<Mark, Boolean>,
     account: UserAccount?,
     onLike: (Comment, Boolean) -> Unit,
+    onReply: (Writing.Reply) -> Unit,
     onOwn: (Comment) -> Unit,
     onReplies: (Comment) -> Unit,
     parent: Comment? = null,
 ) {
     val state by pager.state.collectAsStateWithLifecycle()
     fun onMore(comment: Comment): (() -> Unit)? = if (account?.hasWritten(comment) == true) ({ onOwn(comment) }) else null
+    fun onReplyTo(comment: Comment): (() -> Unit)? = if (comment.isKnown) ({ onReply(Writing.Reply(parent ?: comment, comment)) }) else null
+    if (parent != null) ShowNewReply(state.comments.firstOrNull()?.id, listState)
     LaunchedEffect(pager) { if (state.status == FeedStatus.Idle) pager.loadMore() }
     // The status changes with every page, so a page too short to scroll is followed by the next one.
     LaunchedEffect(pager, listState, state.status) {
@@ -250,14 +257,18 @@ private fun CommentsList(
         flingBehavior = rememberDeviceFling(),
     ) {
         if (parent != null) item(key = "parent") {
-            CommentRow(parent, marks.isLiked(parent), onLike, onReplies = null, onMore(parent))
+            CommentRow(parent, marks.isLiked(parent), onLike, onReplyTo(parent), onReplies = null, onMore(parent))
             HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            onReplyTo(parent)?.let {
+                CommentPrompt(stringResource(R.string.add_reply), account?.avatarUrl, it, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
         }
         itemsIndexed(state.comments, key = { _, it -> it.id }, contentType = { _, _ -> "comment" }) { index, comment ->
             CommentRow(
                 comment,
                 marks.isLiked(comment),
                 onLike,
+                onReplyTo(comment),
                 onReplies = { onReplies(comment) }.takeIf { comment.repliesKey != null },
                 onMore(comment),
                 Modifier.padding(start = if (parent != null) 28.dp else 0.dp).then(if (index > 0) Modifier.fadingLine() else Modifier),
@@ -276,7 +287,7 @@ private fun CommentsList(
                         Text(status.error.message(), textAlign = TextAlign.Center)
                         RetryButton(status.error, pager::loadMore)
                     }
-                    FeedStatus.End -> if (state.comments.isEmpty()) Text(stringResource(R.string.no_comments))
+                    FeedStatus.End -> if (state.comments.isEmpty() && parent == null) Text(stringResource(R.string.no_comments))
                     else -> Cassette()
                 }
             }
@@ -284,12 +295,23 @@ private fun CommentsList(
     }
 }
 
-/** @param onReplies null if there are none to open @param onMore null for someone else's */
+/** The user's own one comes before the others: up there, wherever in the list it was written from. */
+@Composable
+private fun ShowNewReply(firstId: String?, listState: LazyListState) {
+    var knownId by remember { mutableStateOf(firstId) }
+    LaunchedEffect(firstId) {
+        if (knownId != null && firstId != null && firstId != knownId) listState.requestScrollToItem(0)
+        knownId = firstId
+    }
+}
+
+/** @param onReply null if it can't be replied to @param onReplies null if there are none to open @param onMore null for someone else's */
 @Composable
 private fun CommentRow(
     comment: Comment,
     isLiked: Boolean,
     onLike: (Comment, Boolean) -> Unit,
+    onReply: (() -> Unit)?,
     onReplies: (() -> Unit)?,
     onMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -324,8 +346,9 @@ private fun CommentRow(
                 )
                 if (isLong || isExpanded) MoreLabel(isExpanded, Modifier.padding(top = 4.dp))
             }
-            if (comment.likes != null || comment.likeKey != null || onReplies != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (comment.likes != null || comment.likeKey != null || onReply != null || onReplies != null) {
+                // With large letters it may take two lines.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     val count = countWithMark(comment.likes, comment.isLiked, isLiked)
                     val description = count?.let { stringResource(R.string.likes, it) } ?: stringResource(R.string.like)
                     val haptic = LocalHapticFeedback.current
@@ -353,12 +376,8 @@ private fun CommentRow(
                             if (count != null) Text(count, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    if (onReplies != null) Text(
-                        comment.replies ?: stringResource(R.string.replies),
-                        Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onReplies.felt()).padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    if (onReply != null) TextAction(stringResource(R.string.reply), secondary, onReply)
+                    if (onReplies != null) TextAction(comment.replies ?: stringResource(R.string.replies), MaterialTheme.colorScheme.primary, onReplies)
                 }
             }
         }
@@ -368,6 +387,14 @@ private fun CommentRow(
         }
     }
 }
+
+@Composable
+private fun TextAction(text: String, color: Color, onClick: () -> Unit) = Text(
+    text,
+    Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 10.dp, vertical = 8.dp),
+    color = color,
+    style = MaterialTheme.typography.labelLarge,
+)
 
 private fun Map<Mark, Boolean>.isLiked(comment: Comment) = this[Mark.CommentLike(comment.id)] ?: comment.isLiked
 

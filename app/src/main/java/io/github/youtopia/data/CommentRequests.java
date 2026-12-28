@@ -19,9 +19,9 @@ import okio.BufferedSink;
 import okio.ByteString;
 
 /**
- * Writes comments under videos, changes and deletes them, which the core can't do yet. How to ask for it is from
- * https://github.com/yuliskov/MediaServiceCore/pull/40 and https://github.com/owenconnorz/StreamCloud. To reply isn't
- * here yet, nor is to change a reply: that's asked for in another way.
+ * Writes comments under videos and replies to them, changes and deletes them, which the core can't do yet. How to ask for
+ * it is from https://github.com/yuliskov/MediaServiceCore/pull/40 and https://github.com/owenconnorz/StreamCloud. To change
+ * a reply isn't here yet: that's asked for in another way.
  */
 final class CommentRequests {
     private static final String URL = "https://www.youtube.com/youtubei/v1/comment/";
@@ -36,6 +36,20 @@ final class CommentRequests {
      */
     static Comment create(String videoId, String text) throws IOException {
         return comment(post("create_comment", createBody(videoId, text)), text);
+    }
+
+    /**
+     * @param parentId of the comment itself, also if it's to another reply
+     * @return the reply as YouTube shows it
+     * @throws Refused if YouTube doesn't take it
+     */
+    static Comment reply(String videoId, String parentId, String text) throws IOException {
+        return replyTo(parentId, comment(post("create_comment_reply", replyBody(videoId, parentId, text)), text));
+    }
+
+    /** Should the answer tell of the comment as well, the reply mustn't be taken for it: it may be deleted by its id. */
+    static Comment replyTo(String parentId, Comment reply) {
+        return reply.getId().startsWith(parentId + ".") ? reply : reply.withId(newId());
     }
 
     /**
@@ -61,6 +75,13 @@ final class CommentRequests {
         // An empty message is the 5th field.
         String params = params(new Buffer().write(field(2, videoId)).write(ByteString.of((byte) 0x2A, (byte) 0)).write(field(10, 7)));
         return PostDataHelper.createQueryTV("\"createCommentParams\":\"" + params + "\",\"commentText\":" + JSONObject.quote(text));
+    }
+
+    static String replyBody(String videoId, String parentId, String text) {
+        // The 5th field is a message with a zero in it.
+        String params = params(new Buffer().write(field(2, videoId)).write(field(4, parentId))
+                .write(ByteString.of((byte) 0x2A, (byte) 2, (byte) 8, (byte) 0)).write(field(10, 7)));
+        return PostDataHelper.createQueryTV("\"createReplyParams\":\"" + params + "\",\"commentText\":" + JSONObject.quote(text));
     }
 
     static String updateBody(String videoId, String commentId, String text) {
@@ -123,13 +144,18 @@ final class CommentRequests {
         String photoUrl = picture != null ? picture.optString("url") : "";
         String id = comment.optString("commentId");
         return new Comment(
-                id.isEmpty() ? "new " + System.nanoTime() : id,
+                id.isEmpty() ? newId() : id,
                 text,
                 text(comment.optJSONObject("authorText")),
                 photoUrl.isEmpty() ? null : photoUrl,
                 text(comment.optJSONObject("publishedTimeText")),
                 null, null, null, false, null
         );
+    }
+
+    /** See {@link Comment#isKnown}. */
+    private static String newId() {
+        return "new " + System.nanoTime();
     }
 
     /** What YouTube writes as one string or in parts, null if there's nothing. */

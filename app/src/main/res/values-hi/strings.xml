@@ -103,6 +103,9 @@
     <string name="replies">जवाब</string>
     <string name="no_comments">अभी तक कोई टिप्पणी नहीं</string>
     <string name="add_comment">टिप्पणी जोड़ें…</string>
+    <string name="reply">जवाब दें</string>
+    <string name="add_reply">जवाब जोड़ें…</string>
+    <string name="reply_to">%s को जवाब</string>
     <string name="send">भेजें</string>
     <string name="comment_refused">YouTube ने टिप्पणी स्वीकार नहीं की.</string>
     <string name="comment_unknown">YouTube से जवाब नहीं मिला. दोबारा भेजने से पहले देख लें कि टिप्पणी पहले से तो नहीं आ गई.</string>

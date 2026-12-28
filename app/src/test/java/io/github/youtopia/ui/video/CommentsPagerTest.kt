@@ -62,6 +62,15 @@ class CommentsPagerTest {
     }
 
     @Test
+    fun withNothingToLoadThereIsStillRoomForANewOne() {
+        val pager = CommentsPager(CoroutineScope(Dispatchers.Unconfined), null) { error("Asked for $it") }
+        assertEquals(FeedStatus.End, pager.state.value.status)
+        pager.add(Comment("n", "text", null, null, null, null, null, null))
+        pager.loadMore()
+        assertEquals("n", pager.ids())
+    }
+
+    @Test
     fun aDeletedOneDoesntComeBackAndAChangedOneStaysInPlace() {
         val pages = mapOf("1" to page("abc", "2"), "2" to page("bd", null))
         val pager = CommentsPager(CoroutineScope(Dispatchers.Unconfined), "1") { pages.getValue(it) }

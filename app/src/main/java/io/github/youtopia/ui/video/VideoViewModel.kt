@@ -205,8 +205,12 @@ class VideoViewModel(
     /** The one that comments are written from, null without one. */
     val account: StateFlow<UserAccount?> = accounts.state.map { it?.selected }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val commentSender = CommentSender(viewModelScope) { videoId, changed, text ->
-        if (changed == null) youTube.sendComment(videoId, text) else youTube.changeComment(videoId, changed, text)
+    private val commentSender = CommentSender(viewModelScope) { videoId, writing, text ->
+        when (writing) {
+            Writing.New -> youTube.sendComment(videoId, text)
+            is Writing.Change -> youTube.changeComment(videoId, writing.comment, text)
+            is Writing.Reply -> youTube.sendReply(videoId, writing.parent, text)
+        }
     }
     val sending: StateFlow<Sending?> = commentSender.state
 
@@ -602,21 +606,26 @@ class VideoViewModel(
     fun setLiked(comment: Comment, isLiked: Boolean) = markRepository.setLiked(comment, isLiked)
 
     /** To the open video. */
-    fun sendComment(text: String) {
+    fun sendComment(writing: Writing, text: String) {
         // Another video may be open by the time it's sent.
         val pager = comments.value
-        commentSender.send(_video.value?.id ?: return, text) { pager?.add(it) }
-    }
-
-    /** One of the user's own. */
-    fun changeComment(comment: Comment, text: String) {
-        val pager = comments.value
-        commentSender.send(_video.value?.id ?: return, text, comment) { changed ->
-            pager?.replace(changed)
-            _thread.value?.let { thread ->
-                if (thread.comment.id == changed.id) _thread.value = CommentThread(changed, thread.replies)
+        commentSender.send(_video.value?.id ?: return, text, writing) { comment ->
+            when (writing) {
+                Writing.New -> pager?.add(comment)
+                is Writing.Change -> pager.replaceEverywhere(comment)
+                is Writing.Reply -> {
+                    val parent = writing.parent
+                    // From now on there's something to open.
+                    if (parent.repliesKey == null) pager.replaceEverywhere(parent.copy(repliesKey = parent.threadKey))
+                    _thread.value?.takeIf { it.comment.id == parent.id }?.replies?.add(comment)
+                }
             }
         }
+    }
+
+    private fun CommentsPager?.replaceEverywhere(comment: Comment) {
+        this?.replace(comment)
+        _thread.value?.let { if (it.comment.id == comment.id) _thread.value = CommentThread(comment, it.replies) }
     }
 
     /** One of the user's own, for good. */
@@ -665,10 +674,17 @@ class VideoViewModel(
 
     /** @param comment null to go back to the comments */
     fun openReplies(comment: Comment?) {
-        _thread.value = comment?.repliesKey?.let { CommentThread(comment, commentsPager(it)) }
+        _thread.value = comment?.let { CommentThread(it, commentsPager(it.threadKey)) }
     }
 
-    private fun commentsPager(key: String) = CommentsPager(viewModelScope, key, youTube::comments)
+    /** Among the others, unless they're being read already. */
+    fun showReply(parent: Comment, reply: Comment) {
+        if (_thread.value?.comment?.id == parent.id) return
+        openReplies(parent)
+        _thread.value?.replies?.add(reply)
+    }
+
+    private fun commentsPager(key: String?) = CommentsPager(viewModelScope, key, youTube::comments)
 
     fun retry() {
         // There's no video among them if they haven't been loaded.

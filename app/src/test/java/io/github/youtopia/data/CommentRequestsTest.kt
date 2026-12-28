@@ -43,6 +43,22 @@ class CommentRequestsTest {
         assertEquals("the length takes two bytes", "08061002" + "1ac801" + "61", bytes(long).take(16))
     }
 
+    @Test
+    fun replyNamesTheVideoAndTheCommentItBelongsTo() {
+        val reply = JSONObject(CommentRequests.replyBody("Gp3BRbNSLEA", "Ugx", "@me \"hi\""))
+        assertEquals("@me \"hi\"", reply.getString("commentText"))
+        assertEquals("120b" + VIDEO + "2203556778" + "2a020800" + "5007", bytes(reply.getString("createReplyParams")))
+    }
+
+    @Test
+    fun replyIsntTakenForTheCommentItBelongsTo() {
+        fun told(id: String) = CommentRequests.replyTo("Ugx", Comment(id, "Hi", "@me", null, null, null, null, null))
+        assertEquals("Ugx.9y", told("Ugx.9y").id)
+        assertEquals("Hi", told("Ugx").text)
+        assertEquals(false, told("Ugx").isKnown)
+        assertEquals(false, told("Ugxy.9y").isKnown)
+    }
+
     private fun bytes(params: String) = URLDecoder.decode(params, "UTF-8").decodeBase64()!!.hex()
 
     @Test

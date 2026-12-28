@@ -103,6 +103,9 @@
     <string name="replies">返信</string>
     <string name="no_comments">コメントはまだありません</string>
     <string name="add_comment">コメントを追加…</string>
+    <string name="reply">返信する</string>
+    <string name="add_reply">返信を追加…</string>
+    <string name="reply_to">%s への返信</string>
     <string name="send">送信</string>
     <string name="comment_refused">YouTube でコメントが受け付けられませんでした。</string>
     <string name="comment_unknown">YouTube から応答がありません。もう一度送信する前に、コメントがすでに表示されていないか確認してください。</string>

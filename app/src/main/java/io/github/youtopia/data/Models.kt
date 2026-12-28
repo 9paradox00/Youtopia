@@ -171,6 +171,14 @@ data class Comment(
      * beginning of: the end of a long link would be lost.
      */
     val isChangeable: Boolean get() = '.' !in id && !CUT_LINK.containsMatchIn(text)
+
+    /** YouTube tells the id of a new one, but might not. Without it, it can't be replied to. */
+    val isKnown: Boolean get() = ' ' !in id
+
+    /** For [repliesKey] where there are none yet: what a comment is liked with leads to its replies as well. */
+    val threadKey: String? get() = repliesKey ?: likeKey
+
+    fun withId(id: String) = copy(id = id)
 }
 
 private val CUT_LINK = Regex("""https?://\S*(\.\.\.|…)""")

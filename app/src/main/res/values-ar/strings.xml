@@ -103,6 +103,9 @@
     <string name="replies">الردود</string>
     <string name="no_comments">لا توجد تعليقات بعد</string>
     <string name="add_comment">أضف تعليقًا…</string>
+    <string name="reply">ردّ</string>
+    <string name="add_reply">أضف ردًا…</string>
+    <string name="reply_to">ردّ على %s</string>
     <string name="send">إرسال</string>
     <string name="comment_refused">لم يقبل YouTube التعليق.</string>
     <string name="comment_unknown">لم يردّ YouTube. قبل الإرسال مرة أخرى، تحقّق ممّا إذا كان التعليق قد ظهر بالفعل.</string>

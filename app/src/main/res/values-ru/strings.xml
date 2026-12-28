@@ -103,6 +103,9 @@
     <string name="replies">Ответы</string>
     <string name="no_comments">Комментариев пока нет</string>
     <string name="add_comment">Добавьте комментарий…</string>
+    <string name="reply">Ответить</string>
+    <string name="add_reply">Ответьте…</string>
+    <string name="reply_to">Ответ для %s</string>
     <string name="send">Отправить</string>
     <string name="comment_refused">YouTube не принял комментарий.</string>
     <string name="comment_unknown">YouTube не ответил. Прежде чем отправлять снова, проверьте, не появился ли комментарий.</string>

@@ -103,6 +103,9 @@
     <string name="replies">Balasan</string>
     <string name="no_comments">Belum ada komentar</string>
     <string name="add_comment">Tambahkan komentar…</string>
+    <string name="reply">Balas</string>
+    <string name="add_reply">Tambahkan balasan…</string>
+    <string name="reply_to">Balasan untuk %s</string>
     <string name="send">Kirim</string>
     <string name="comment_refused">YouTube tidak menerima komentar ini.</string>
     <string name="comment_unknown">YouTube tidak menjawab. Sebelum mengirim lagi, periksa apakah komentar sudah muncul.</string>

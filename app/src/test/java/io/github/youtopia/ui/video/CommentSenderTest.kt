@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,8 +20,8 @@ class CommentSenderTest {
     private var answer = CompletableDeferred<Comment>()
     private val asked = mutableListOf<String>()
     private val taken = mutableListOf<String>()
-    private val sender = CommentSender(CoroutineScope(Dispatchers.Unconfined)) { videoId, changed, text ->
-        asked += listOfNotNull(videoId, changed?.id, text).joinToString(" ")
+    private val sender = CommentSender(CoroutineScope(Dispatchers.Unconfined)) { videoId, writing, text ->
+        asked += listOfNotNull(videoId, (writing as? Writing.Change)?.comment?.id, text).joinToString(" ")
         answer.await()
     }
 
@@ -44,11 +45,25 @@ class CommentSenderTest {
     @Test
     fun aChangeIsToldApartFromANewOne() {
         val old = Comment("1", "a", null, null, null, null, null, null)
-        sender.send("v", "b", old) { taken += it.text }
+        sender.send("v", "b", Writing.Change(old)) { taken += it.text }
         assertEquals(listOf("v 1 b"), asked)
         answer.complete(old.copy(text = "b"))
         assertEquals(listOf("b"), taken)
-        assertEquals("1", sender.state.value?.changed?.id)
+        val sent = sender.state.value as Sending.Sent
+        assertEquals("b", sent.comment.text)
+        assertTrue(Writing.Change(old.copy(likes = "1")).isAs(sent.writing))
+        assertFalse(Writing.New.isAs(sent.writing))
+        assertFalse(Writing.Reply(old, old).isAs(sent.writing))
+    }
+
+    @Test
+    fun replyToAnotherReplyBeginsWithTheName() {
+        fun comment(id: String, author: String?) = Comment(id, "a", author, null, null, null, null, null)
+        val parent = comment("1", "@one")
+        assertEquals("", Writing.Reply(parent, parent).start)
+        assertEquals("@two ", Writing.Reply(parent, comment("1.2", "@two")).start)
+        assertEquals("not a name YouTube would link", "", Writing.Reply(parent, comment("1.2", "Two")).start)
+        assertEquals("", Writing.Reply(parent, comment("1.2", null)).start)
     }
 
     @Test

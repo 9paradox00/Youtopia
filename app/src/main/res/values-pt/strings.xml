@@ -103,6 +103,9 @@
     <string name="replies">Respostas</string>
     <string name="no_comments">Nenhum comentário ainda</string>
     <string name="add_comment">Adicione um comentário…</string>
+    <string name="reply">Responder</string>
+    <string name="add_reply">Adicione uma resposta…</string>
+    <string name="reply_to">Resposta para %s</string>
     <string name="send">Enviar</string>
     <string name="comment_refused">O YouTube não aceitou o comentário.</string>
     <string name="comment_unknown">O YouTube não respondeu. Antes de enviar de novo, veja se o comentário já apareceu.</string>

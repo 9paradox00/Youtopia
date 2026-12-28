@@ -18,9 +18,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -69,7 +69,7 @@ import java.net.UnknownHostException
 
 /** Looks like a field, over the comments: a tap opens the sheet with the real one. */
 @Composable
-fun CommentPrompt(avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CommentPrompt(hint: String, avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier
@@ -86,7 +86,7 @@ fun CommentPrompt(avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = 
             Alignment.CenterStart,
         ) {
             Text(
-                stringResource(R.string.add_comment),
+                hint,
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
@@ -99,24 +99,26 @@ fun CommentPrompt(avatarUrl: String?, onClick: () -> Unit, modifier: Modifier = 
 /**
  * A field for a comment, over the keyboard. What's written stays while the sheet is closed, as long as the video is open.
  *
+ * @param writing null while there's nothing to write
  * @param onOpen comes if the comment hasn't been sent and the sheet is closed already
  * @param onSent comes before the sheet is closed
- * @param changed the comment to put another text in place of, null for a new one
  */
 @Composable
 fun BoxScope.WriteCommentSheet(
     visible: Boolean,
     videoId: String,
     viewModel: VideoViewModel,
+    writing: Writing?,
     onOpen: () -> Unit,
-    onSent: () -> Unit,
+    onSent: (Comment) -> Unit,
     onDismiss: () -> Unit,
-    changed: Comment? = null,
 ) {
-    val text = key(videoId, changed) { rememberTextFieldState(changed?.text.orEmpty()) }
+    val start = writing?.start.orEmpty()
+    // The comment replied to may get more likes meanwhile, but it's still the same.
+    val text = key(videoId, (writing as? Writing.Reply)?.to?.id ?: writing) { rememberTextFieldState(start) }
     val account by viewModel.account.collectAsStateWithLifecycle()
     val lastSending by viewModel.sending.collectAsStateWithLifecycle()
-    val sending = lastSending?.takeIf { it.videoId == videoId && it.changed?.id == changed?.id }
+    val sending = lastSending?.takeIf { it.videoId == videoId && writing?.isAs(it.writing) == true }
     val haptic = LocalHapticFeedback.current
     val open by rememberUpdatedState(onOpen)
     val sent by rememberUpdatedState(onSent)
@@ -125,8 +127,8 @@ fun BoxScope.WriteCommentSheet(
         when (sending) {
             is Sending.Sent -> {
                 haptic.play(Touch.Done)
-                if (changed == null) text.clearText()
-                sent()
+                if (writing !is Writing.Change) text.setTextAndPlaceCursorAtEnd(start)
+                sent(sending.comment)
                 dismiss()
                 viewModel.forgetSending()
             }
@@ -149,22 +151,27 @@ fun BoxScope.WriteCommentSheet(
             text = text,
             avatarUrl = account?.avatarUrl,
             isGoing = sending is Sending.Going,
-            problem = (sending as? Sending.Failed)?.cause?.sendingProblem(LocalResources.current, isNew = changed == null),
-            before = changed?.text,
-            onSend = {
-                val written = text.text.toString().trim()
-                if (changed == null) viewModel.sendComment(written) else viewModel.changeComment(changed, written)
-            },
+            problem = (sending as? Sending.Failed)?.cause?.sendingProblem(LocalResources.current, isNew = writing !is Writing.Change),
+            writing = writing,
+            onSend = { if (writing != null) viewModel.sendComment(writing, text.text.toString().trim()) },
         )
     }
 }
 
-/** @param before what the comment says, null for a new one */
+/** What's in the field at first. Nobody else has to be told of that. */
+private val Writing.start: String
+    get() = when (this) {
+        Writing.New -> ""
+        is Writing.Change -> comment.text
+        is Writing.Reply -> start
+    }
+
 @Composable
-private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Boolean, problem: String?, before: String?, onSend: () -> Unit) {
+private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Boolean, problem: String?, writing: Writing?, onSend: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
-    val hint = stringResource(R.string.add_comment)
+    val hint = stringResource(if (writing is Writing.Reply) R.string.add_reply else R.string.add_comment)
+    val before = writing?.start.orEmpty().trim()
     val focus = remember { FocusRequester() }
     val isSent by rememberUpdatedState(isGoing)
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -172,6 +179,15 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
         Modifier.padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        val name = (writing as? Writing.Reply)?.to?.author
+        if (name != null) Text(
+            stringResource(R.string.reply_to, name),
+            Modifier.padding(horizontal = 4.dp),
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
             Avatar(avatarUrl, contentDescription = null, Modifier.padding(bottom = 8.dp), size = 32.dp)
             BasicTextField(
@@ -201,7 +217,7 @@ private fun WriteComment(text: TextFieldState, avatarUrl: String?, isGoing: Bool
             FilledIconButton(onSend.felt(), Modifier.size(48.dp), enabled = text.text.isNotBlank() && text.text.trim() != before && !isGoing) {
                 if (isGoing) {
                     SmallCassette()
-                } else if (before != null) {
+                } else if (writing is Writing.Change) {
                     Icon(Icons.Default.Check, stringResource(R.string.save))
                 } else {
                     Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), Modifier.size(20.dp))

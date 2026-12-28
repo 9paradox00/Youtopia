@@ -89,19 +89,20 @@ import io.github.youtopia.ui.touch.play
 import io.github.youtopia.ui.video.AskForNotifications
 import io.github.youtopia.ui.video.AutoPictureInPicture
 import io.github.youtopia.ui.video.Choice
+import io.github.youtopia.ui.video.CommentSheets
+import io.github.youtopia.ui.video.CommentSheetsState
 import io.github.youtopia.ui.video.CommentsPanel
 import io.github.youtopia.ui.video.DownloadSheets
 import io.github.youtopia.ui.video.HideVideoWhenUnseen
 import io.github.youtopia.ui.video.KeepUpright
 import io.github.youtopia.ui.video.LocalTextLinks
-import io.github.youtopia.ui.video.OwnCommentSheets
-import io.github.youtopia.ui.video.OwnCommentState
 import io.github.youtopia.ui.video.QrSheet
 import io.github.youtopia.ui.video.SkipMessages
 import io.github.youtopia.ui.video.SleepMessages
 import io.github.youtopia.ui.video.StillPicture
 import io.github.youtopia.ui.video.VideoViewModel
 import io.github.youtopia.ui.video.WriteCommentSheet
+import io.github.youtopia.ui.video.Writing
 import io.github.youtopia.ui.video.rememberIsInPictureInPicture
 import io.github.youtopia.ui.video.rememberPlayerUiState
 import io.github.youtopia.ui.video.rememberQrCodes
@@ -147,7 +148,7 @@ fun ShortsScreen(
     val menu = remember { VideoMenuState() }
     var areCommentsOpen by rememberSaveable(video.id) { mutableStateOf(false) }
     var isWriting by rememberSaveable(video.id) { mutableStateOf(false) }
-    val ownComment = remember(video.id) { OwnCommentState() }
+    val commentSheets = remember(video.id) { CommentSheetsState() }
     var isDownloadOpen by remember(video.id) { mutableStateOf(false) }
     var areCodesOpen by remember(video.id) { mutableStateOf(false) }
     val still = remember { StillPicture() }
@@ -187,7 +188,7 @@ fun ShortsScreen(
         if (isInPictureInPicture) {
             isDownloadOpen = false
             isWriting = false
-            ownComment.close()
+            commentSheets.close()
             areCodesOpen = false
             menu.close()
         }
@@ -196,7 +197,7 @@ fun ShortsScreen(
     BackHandler(enabled = !isDownloadOpen && !areCodesOpen && !areCommentsOpen && !menu.isOpen, onBack = viewModel::close)
 
     // What's being looked at isn't taken away.
-    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || areCodesOpen || isWriting || ownComment.isOpen || isSeeking
+    val isBusy = areCommentsOpen || menu.isOpen || isDownloadOpen || areCodesOpen || isWriting || commentSheets.isOpen || isSeeking
     LaunchedEffect(isBusy) { viewModel.setShortHeld(isBusy) }
     if (settings.shortsGoOn && !isBusy && playerState?.isPlaying == true) player?.let { GoOn(it, pager, video.id) }
 
@@ -323,7 +324,8 @@ fun ShortsScreen(
                             handlesBack = true,
                             account = account,
                             onWrite = { if (viewModel.checkAccount()) isWriting = true },
-                            onOwn = { ownComment.open(it) },
+                            onReply = { if (viewModel.checkAccount()) commentSheets.open(it) },
+                            onOwn = { commentSheets.open(it) },
                             onReplies = viewModel::openReplies,
                             onLike = viewModel::setLiked,
                             onDismiss = {
@@ -343,11 +345,12 @@ fun ShortsScreen(
             visible = isWriting && !isInPictureInPicture,
             videoId = video.id,
             viewModel = viewModel,
+            writing = Writing.New,
             onOpen = { isWriting = true },
             onSent = { commentsState.requestScrollToItem(0) },
             onDismiss = { isWriting = false },
         )
-        OwnCommentSheets(ownComment, video.id, viewModel)
+        CommentSheets(commentSheets, video.id, viewModel)
         DownloadSheets(viewModel, isDownloadOpen, onDismiss = { isDownloadOpen = false })
         QrSheet(areCodesOpen, codes, links.open, onDismiss = { areCodesOpen = false })
     }

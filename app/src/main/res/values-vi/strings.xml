@@ -103,6 +103,9 @@
     <string name="replies">Phản hồi</string>
     <string name="no_comments">Chưa có bình luận</string>
     <string name="add_comment">Thêm bình luận…</string>
+    <string name="reply">Trả lời</string>
+    <string name="add_reply">Thêm câu trả lời…</string>
+    <string name="reply_to">Trả lời %s</string>
     <string name="send">Gửi</string>
     <string name="comment_refused">YouTube không nhận bình luận này.</string>
     <string name="comment_unknown">YouTube không trả lời. Trước khi gửi lại, hãy xem bình luận đã xuất hiện chưa.</string>

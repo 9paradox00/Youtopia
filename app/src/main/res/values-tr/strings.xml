@@ -103,6 +103,9 @@
     <string name="replies">Yanıtlar</string>
     <string name="no_comments">Henüz yorum yok</string>
     <string name="add_comment">Yorum ekleyin…</string>
+    <string name="reply">Yanıtla</string>
+    <string name="add_reply">Yanıt ekleyin…</string>
+    <string name="reply_to">Yanıtlanan: %s</string>
     <string name="send">Gönder</string>
     <string name="comment_refused">YouTube yorumu kabul etmedi.</string>
     <string name="comment_unknown">YouTube yanıt vermedi. Tekrar göndermeden önce yorumun zaten görünüp görünmediğine bakın.</string>
