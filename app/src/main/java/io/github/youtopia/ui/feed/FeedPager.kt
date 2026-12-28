@@ -67,6 +67,17 @@ internal fun List<FeedSection>.inFullRows(columns: Int): List<FeedSection> {
     }
 }
 
+/** All the Shorts in a single row, where the first of them are. */
+internal fun List<FeedSection>.withOneShelf(): List<FeedSection> {
+    val shelf = FeedSection(flatMap { it.videos }.filter { it.isShorts })
+    val place = indexOfFirst { section -> section.videos.any { it.isShorts } }
+    if (place < 0) return this
+    return flatMapIndexed { index, section ->
+        val others = FeedSection(section.videos.filter { !it.isShorts })
+        listOfNotNull(others.takeIf { it.videos.isNotEmpty() }, shelf.takeIf { index == place })
+    }
+}
+
 /** As many of them as there are [count] items in: a video, or a row of Shorts. */
 private fun List<FeedSection>.firstItems(count: Int): List<FeedSection> {
     var left = count
@@ -100,12 +111,14 @@ fun FeedState.startingWith(video: Video?): FeedState {
  * To be used on the main thread, [scope] included.
  *
  * @param continuesShorts whether to go on with groups of Shorts as well, rather than leave them as they come
+ * @param hasOneShelf whether all the Shorts go into a single row, see [withOneShelf]
  * @param maxEmptyPages after how many pages without anything new it passes for the end
  */
 class FeedPager(
     private val scope: CoroutineScope,
     private val continuesShorts: Boolean = false,
     private val maxEmptyPages: Int = MAX_EMPTY_PAGES,
+    private val hasOneShelf: Boolean = false,
 ) {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
@@ -121,7 +134,7 @@ class FeedPager(
     private var lastSectionIsOpen = false
 
     /** One that goes on from where this one has got to, on its own. */
-    fun copy(scope: CoroutineScope): FeedPager = FeedPager(scope, continuesShorts, maxEmptyPages).also {
+    fun copy(scope: CoroutineScope): FeedPager = FeedPager(scope, continuesShorts, maxEmptyPages, hasOneShelf).also {
         it.source = source
         it.continuations += continuations
         it.seen += seen
@@ -145,8 +158,8 @@ class FeedPager(
             val ids = HashSet<String>()
             val feed = kept()
             val all = feed.groups.map { group -> FeedSection(group.videos.filter { ids.add(it.id) }) }
-            onUsed(all.take(feed.staying).sumOf { it.items })
-            val sections = all.filter { it.videos.isNotEmpty() }
+            onUsed(all.take(feed.staying).arranged().sumOf { it.items })
+            val sections = all.filter { it.videos.isNotEmpty() }.arranged()
             if (sections.isNotEmpty()) _state.update { it.copy(sections = sections, isKept = true) }
             loadAnew()
         }
@@ -220,7 +233,7 @@ class FeedPager(
                 isAdded = true
                 sections.forEach { section -> section.videos.forEach { seen += it.id } }
             }
-            sections = sections + groups.mapNotNull(::addGroup)
+            sections = (sections + groups.mapNotNull(::addGroup)).arranged()
             if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation, isAdded = isAdded)
         }
         begin()
@@ -238,7 +251,9 @@ class FeedPager(
             while (continuations.isNotEmpty()) {
                 val page = continuations.first()()
                 val videos = page?.videos.orEmpty().filter { seen.add(it.id) }
-                emptyPages = if (videos.isEmpty()) emptyPages + 1 else 0
+                // Those that go into the shelf add nothing at the end.
+                val isLonger = videos.any { !hasOneShelf || !it.isShorts }
+                emptyPages = if (isLonger) 0 else emptyPages + 1
                 if (videos.isNotEmpty()) append(videos)
 
                 continuations.removeFirst()
@@ -251,7 +266,7 @@ class FeedPager(
                     emptyPages = 0
                 }
 
-                if (videos.isNotEmpty()) break
+                if (isLonger) break
             }
         }
     }
@@ -272,16 +287,17 @@ class FeedPager(
         return section.takeIf { it.videos.isNotEmpty() }
     }
 
+    private fun List<FeedSection>.arranged() = if (hasOneShelf) withOneShelf() else this
+
     private fun append(videos: List<Video>) {
         _state.update {
             val last = it.sections.lastOrNull()
-            it.copy(
-                sections = if (lastSectionIsOpen && last != null) {
-                    it.sections.dropLast(1) + last.copy(videos = last.videos + videos)
-                } else {
-                    it.sections + FeedSection(videos)
-                }
-            )
+            val sections = if (lastSectionIsOpen && last != null && !(hasOneShelf && last.isShorts)) {
+                it.sections.dropLast(1) + last.copy(videos = last.videos + videos)
+            } else {
+                it.sections + FeedSection(videos)
+            }
+            it.copy(sections = sections.arranged())
         }
         lastSectionIsOpen = true
     }

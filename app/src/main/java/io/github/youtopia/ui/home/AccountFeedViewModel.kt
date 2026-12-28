@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  *
  * @param isForShorts whether there's nothing else in it
  * @param blacklist what isn't to be in it
- * @param recommendations for the one that all the rules are for: they know of the [blacklist] as well
+ * @param recommendations for the one that all the rules are for: they know of the [blacklist] as well. All its Shorts are in one row.
  * @param getReady told of the first video once it's there
  * @param kept see [FeedPager.load]
  * @param maxEmptyPages see [FeedPager]. The history has many of them.
@@ -49,7 +49,7 @@ class AccountFeedViewModel(
     maxEmptyPages: Int = 3,
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
-    val pager = FeedPager(viewModelScope, continuesShorts = isForShorts, maxEmptyPages)
+    val pager = FeedPager(viewModelScope, continuesShorts = isForShorts, maxEmptyPages, hasOneShelf = recommendations != null)
     val feed: StateFlow<FeedState> =
         when {
             recommendations != null -> combine(pager.state, recommendations.unwanted, recommendations.first) { state, unwanted, first ->
