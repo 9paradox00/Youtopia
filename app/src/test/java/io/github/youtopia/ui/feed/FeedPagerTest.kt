@@ -195,6 +195,31 @@ class FeedPagerTest {
     }
 
     @Test
+    fun othersComeToTheTopWhenNothingNewDoes() {
+        var error: Exception? = null
+        val feed = listOf(group(null, "a", "b"), FeedGroup(null, videos("s", shorts = true), null), group(null, "c", "d") { group(null, "e") })
+        pager.load(rearranged = { all -> all.sortedBy { it.id in setOf("a", "b") } }) { flow { emit(error?.let { throw it } ?: feed) } }
+        val generation = pager.state.value.generation
+        error = AppException(AppError.NoVideos)
+        pager.refresh()
+        assertEquals(listOf("cd", "s", "ab"), sections)
+        assertEquals("the grid goes to the top", generation + 1, pager.state.value.generation)
+        assertEquals("it goes on from where it was", FeedStatus.HasMore, status)
+        pager.loadMore()
+        assertEquals(listOf("cd", "s", "ab", "e"), sections.take(4))
+        pager.refresh()
+        assertEquals("the next one has come up as well", listOf("cd", "s", "ea", "b"), sections)
+        pager.refresh()
+        assertEquals("nothing else to show", FeedStatus.Failed(AppError.NoVideos, isMore = false), status)
+        error = null
+        pager.refresh()
+        error = IOException()
+        pager.refresh()
+        assertEquals(listOf("cd", "s", "ab"), sections)
+        assertEquals("the user is told why", FeedStatus.Failed(AppError.Network, isMore = false), status)
+    }
+
+    @Test
     fun sameVideoIsNeverThereTwice() {
         val feed = MutableSharedFlow<List<FeedGroup>>()
         pager.load(kept = { KeptFeed(listOf(group(null, "a", "b"), group(null, "b", "c"), group(null, "a"))) }) { feed }

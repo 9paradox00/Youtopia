@@ -81,7 +81,7 @@ class AccountFeedViewModel(
             accounts.state.filterNotNull()
                 .map { it.selected?.id }
                 .distinctUntilChanged()
-                .collect { pager.load(kept, source) }
+                .collect { pager.load(kept, rearranged = { recommendations?.rearranged(it) ?: it }, source) }
         }
     }
 

@@ -106,6 +106,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     val state: StateFlow<FeedState> = _state.asStateFlow()
 
     private var source: () -> Flow<List<FeedGroup>> = { error("load() hasn't been called") }
+    private var rearranged: suspend (List<Video>) -> List<Video> = { it }
     private var job: Job? = null
     private val continuations = ArrayDeque<suspend () -> FeedGroup?>()
     /** See [onUsed]. */
@@ -128,9 +129,11 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
      * Drops what's there and loads another feed.
      *
      * @param kept what to show until it comes, from the last time
+     * @param rearranged the same videos with others first, for when a [refresh] brings none
      */
-    fun load(kept: suspend () -> KeptFeed = { KeptFeed() }, source: () -> Flow<List<FeedGroup>>) {
+    fun load(kept: suspend () -> KeptFeed = { KeptFeed() }, rearranged: suspend (List<Video>) -> List<Video> = { it }, source: () -> Flow<List<FeedGroup>>) {
         this.source = source
+        this.rearranged = rearranged
         usedItems = 0
         _state.update { FeedState(generation = it.generation + 1) }
         launch(FeedStatus.Loading, isMore = false) {
@@ -154,20 +157,57 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
         usedItems = maxOf(usedItems, items)
     }
 
-    /** Loads the feed anew. What's there stays until the first page arrives. */
+    /**
+     * Loads the feed anew. What's there stays until the first page arrives. If none does, videos from further down come to the
+     * top.
+     */
     fun refresh() {
         usedItems = 0
         _state.update { it.copy(isKept = false, isAdded = false) }
-        launch(FeedStatus.Loading, isMore = false) { loadAnew() }
+        val old = _state.value.generation
+        launch(FeedStatus.Loading, isMore = false) {
+            try {
+                loadAnew()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val isRaised = _state.value.generation == old && raiseOthers()
+                if (!isRaised || e.toAppError() != AppError.NoVideos) throw e
+            }
+        }
+    }
+
+    /** @return false if it has changed nothing */
+    private suspend fun raiseOthers(): Boolean {
+        val videos = _state.value.sections.filter { !it.isShorts }.flatMap { it.videos }
+        val others = rearranged(videos)
+        if (others == videos) return false
+        _state.update { state ->
+            // Some may have been removed meanwhile. Shorts stay where they are.
+            val ids = state.sections.flatMapTo(HashSet()) { section -> section.videos.map { it.id } }
+            val rest = others.filter { it.id in ids }.iterator()
+            state.copy(
+                sections = state.sections.map { if (it.isShorts) it else FeedSection(List(it.videos.size) { rest.next() }) },
+                generation = state.generation + 1,
+            )
+        }
+        return true
     }
 
     private suspend fun loadAnew() {
-        continuations.clear()
-        seen.clear()
+        var isFirst = true
+        // Until then the old ones can be gone on with.
+        fun begin() {
+            if (!isFirst) return
+            isFirst = false
+            continuations.clear()
+            seen.clear()
+        }
         var sections = emptyList<FeedSection>()
         var generation = _state.value.generation + 1
         var isAdded = false
         source().collect { groups ->
+            begin()
             val shown = _state.value
             if (shown.isKept && usedItems > 0) {
                 sections = shown.sections.firstItems(usedItems)
@@ -178,6 +218,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
             sections = sections + groups.mapNotNull(::addGroup)
             if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation, isAdded = isAdded)
         }
+        begin()
         // With a single group its next pages belong right under it.
         lastSectionIsOpen = sections.size == 1 && continuations.size == 1
         _state.update { it.copy(sections = sections) }

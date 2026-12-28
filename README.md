@@ -121,7 +121,8 @@ hour, so it stops well before that, and with Android's Data Saver on it isn't do
 
 The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
 without a network. What's in sight never changes by itself: the new videos come below it. If the last start was less than
-three hours ago and there are no subscriptions, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything.
+three hours ago and there are no subscriptions, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything. If
+YouTube has nothing to give, videos from further down that haven't been in sight come to the top instead.
 
 While the player is getting ready, the app already connects to the server the video is on, and asks for its beginning along
 with the table of contents. At first only some twenty seconds are loaded, and full portions once the video is really being
