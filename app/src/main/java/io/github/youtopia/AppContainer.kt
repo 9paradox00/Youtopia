@@ -38,6 +38,7 @@ import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.ShownVideos
 import io.github.youtopia.data.StreamCheck
 import io.github.youtopia.data.StreamRepository
+import io.github.youtopia.data.SubscribedVideos
 import io.github.youtopia.data.StreamServer
 import io.github.youtopia.data.SurroundSound
 import io.github.youtopia.data.Video
@@ -75,6 +76,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -142,7 +145,21 @@ class AppContainer(val context: Context) {
     val shown by lazy {
         ShownVideos(context.filesDir.resolve("shown.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), opened = { history.lastWatched().toSet() })
     }
-    val recommendations by lazy { Recommendations(blacklist, watched, shown, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    private val subscribed by lazy {
+        SubscribedVideos(
+            file = context.filesDir.resolve("subscribed.json"),
+            accounts = accounts.state,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            channels = { youTube.subscribedChannels().map { it.name } },
+            latest = youTube::latestFromSubscriptions,
+            opened = { history.lastWatched().toSet() },
+        ).also { subscribed ->
+            scope.launch(Dispatchers.Main.immediate) {
+                marks.marks.map { all -> all.filterKeys { it is Mark.Subscription } }.distinctUntilChanged().drop(1).collect { subscribed.onChanged() }
+            }
+        }
+    }
+    val recommendations by lazy { Recommendations(blacklist, watched, shown, subscribed, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
 
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val streams by lazy {

@@ -196,8 +196,8 @@ class VideoViewModel(
     private var detailsAccount: Int? = null
 
     /** Those of the [details] that may be recommended. */
-    val related: StateFlow<List<Video>> = combine(details, recommendations.unwanted) { details, unwanted ->
-        recommendations.wanted(details?.related.orEmpty(), unwanted)
+    val related: StateFlow<List<Video>> = combine(details, recommendations.unwanted, recommendations.channels) { details, unwanted, channels ->
+        recommendations.wanted(details?.related.orEmpty(), unwanted, channels)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */

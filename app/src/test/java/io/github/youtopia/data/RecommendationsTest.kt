@@ -24,7 +24,9 @@ class RecommendationsTest {
 
     private val accounts = MutableStateFlow<AccountState?>(accountsOf(1))
     private var opened = emptySet<String>()
-    private var now = 1_000_000L
+    private var now = 1_000_000_000L
+    private var channels = emptyList<String>()
+    private var latest: suspend () -> List<Video> = { emptyList() }
 
     private inner class Rules(scope: CoroutineScope) {
         val blacklist = Blacklist(folder.root.resolve("blacklist.json"), accounts, scope) { _, _ -> }
@@ -32,7 +34,8 @@ class RecommendationsTest {
             folder.root.resolve("watched.json"), accounts, scope, { null }, flowOf(true), { false }, { false }, { null },
         )
         val shown = ShownVideos(folder.root.resolve("shown.json"), accounts, scope, { opened }, { now })
-        val all = Recommendations(blacklist, watched, shown, scope)
+        val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { latest() }, { opened }, { now })
+        val all = Recommendations(blacklist, watched, shown, subscribed, scope)
 
         suspend fun show(vararg ids: String) {
             shown.onShown(ids.toList())
@@ -91,6 +94,72 @@ class RecommendationsTest {
         val failure = runCatching { feed(listOf(null, listOf(group()), listOf(group("a")))).toList() }.exceptionOrNull()
         assertEquals(AppError.NoVideos, failure?.toAppError())
         assertEquals(2, asked)
+    }
+
+    @Test
+    fun `the user's channels come first, with their new videos`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        rules.show("n2", "d")
+        opened = setOf("n3")
+        channels = listOf("by c", "by d", "by e")
+        fun new(id: String, watched: WatchPosition? = null) = Video(id, id, subtitle = "by n • 1 view", watched = watched)
+        latest = { listOf(new("n1"), new("n2"), new("n3"), new("n4", WatchPosition(1, 2, 3)), Video("c", "c", subtitle = "by c")) }
+        rules.subscribed.fresh()
+        rules.subscribed.names.await { it == setOf("by c", "by d", "by e", "by n") }
+        val dismissal = Dismissal("token")
+        val recommended = group("a", "c", "d", next = { group("f", "e") })
+        val feed = rules.all.arranged(flowOf(listOf(FeedGroup(null, recommended.videos.map { it.copy(dismissal = dismissal) }, recommended.next)), listOf(group("g", "e")))).toList()
+        assertEquals(listOf(listOf(listOf("n1", "c"), listOf("a")), listOf(listOf("e"), listOf("g")), listOf(listOf("n2", "d"))), feed.map { it.ids() })
+        assertEquals("it can be told of", dismissal, feed[0][0].videos[1].dismissal)
+        assertEquals(true, feed[0][0].videos[0].isRecommended)
+        assertEquals(listOf("e", "f"), feed[0][1].next?.invoke()?.videos?.map { it.id })
+
+        val kept = rules.all.arranged(KeptFeed(listOf(group("a", "d"), group("b", "e")), staying = 2), count = 3)
+        assertEquals(listOf(listOf("e"), listOf("a"), listOf("b"), listOf()), kept.groups.ids())
+        assertEquals("newer ones of them may come", 0, kept.staying)
+        assertEquals(listOf("e", "a", "b", "d"), rules.all.rearranged(group("a", "d", "b", "e").videos).map { it.id })
+        assertEquals("beside a video", listOf("d", "a"), rules.all.wanted(group("a", "d").videos, Unwanted(), rules.all.channels.value).map { it.id })
+    }
+
+    @Test
+    fun `without the subscriptions there are the others`() = testWithFiles { scope ->
+        latest = { throw java.io.IOException() }
+        val rules = Rules(scope)
+        assertEquals(listOf(listOf(listOf("a"))), rules.all.arranged(flowOf(listOf(group("a")))).toList().map { it.ids() })
+        latest = { error("Not to be asked for a guest") }
+        accounts.value = accountsOf(null)
+        assertEquals(emptyList<Video>(), rules.subscribed.fresh())
+    }
+
+    @Test
+    fun `channels are asked for once a day, or after a change`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        // One that's under way isn't begun again.
+        suspend fun learn(name: String) = kotlinx.coroutines.withTimeout(5_000) {
+            channels = listOf(name)
+            while (rules.subscribed.known() != setOf(name)) {
+                rules.subscribed.fresh()
+                kotlinx.coroutines.delay(20)
+            }
+        }
+        suspend fun staysAs(name: String) {
+            repeat(5) {
+                rules.subscribed.fresh()
+                kotlinx.coroutines.delay(20)
+            }
+            assertEquals(setOf(name), rules.subscribed.known())
+        }
+        learn("one")
+        channels = listOf("two")
+        staysAs("one")
+        rules.subscribed.onChanged()
+        learn("two")
+        now += 25 * 60 * 60_000L
+        learn("three")
+        now += 25 * 60 * 60_000L
+        // It's more likely that YouTube hasn't told.
+        channels = emptyList()
+        staysAs("three")
     }
 
     @Test

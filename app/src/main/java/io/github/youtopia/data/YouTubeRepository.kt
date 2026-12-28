@@ -92,6 +92,10 @@ class YouTubeRepository(
         emit(listOfNotNull(content.subscriptionsObserve.awaitCore()?.toFeedGroup()))
     }
 
+    /** The newest videos from the subscriptions that can be watched already. */
+    suspend fun latestFromSubscriptions(): List<Video> =
+        content.subscriptionsObserve.awaitCore()?.mediaItems.orEmpty().filter { it?.isUpcoming == false }.mapNotNull { it?.toVideo() }
+
     /** Those with new videos first, then the ones the user has looked at last. Empty for a guest. */
     suspend fun subscribedChannels(): List<SubscribedChannel> =
         content.subscribedChannelsByLastViewedObserve.awaitCore()?.mediaItems.orEmpty()

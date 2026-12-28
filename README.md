@@ -121,7 +121,7 @@ hour, so it stops well before that, and with Android's Data Saver on it isn't do
 
 The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
 without a network. What's in sight never changes by itself: the new videos come below it. If the last start was less than
-three hours ago, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything.
+three hours ago and there are no subscriptions, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything.
 
 While the player is getting ready, the app already connects to the server the video is on, and asks for its beginning along
 with the table of contents. At first only some twenty seconds are loaded, and full portions once the video is really being
@@ -234,6 +234,8 @@ The app arranges what YouTube recommends by rules of its own, on the home screen
   was published. The app learns what was watched earlier and on other devices from the account's history: the first time that
   takes a few minutes in the background. With Data Saver on, the old history isn't loaded.
 - The last video of the history stands first on the home screen if more than 10% of it is left.
+- Then come the channels you're subscribed to: up to 20 of their new videos that you haven't opened yet, and the ones YouTube
+  has recommended itself. They're the first below the player as well, and the first video of that list is what plays next.
 - Videos that have been on the screen but weren't opened go after the new ones for a day when the home screen is refreshed.
 - “Not interested” and “Don't recommend this channel” in a video's menu hide the video or the channel for good.
 

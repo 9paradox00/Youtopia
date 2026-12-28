@@ -129,9 +129,9 @@ class PlaybackService : MediaSessionService() {
 
         val related = MutableStateFlow<Pair<String, List<Video>>?>(null)
         scope.launch {
-            // What isn't wanted doesn't play by itself either.
-            combine(related.filterNotNull(), app.recommendations.unwanted, ::Pair).collect { (related, unwanted) ->
-                queue.suggest(related.first, related.second.filter { it !in unwanted })
+            // What isn't wanted doesn't play by itself either, and the first one on the screen is the first here.
+            combine(related.filterNotNull(), app.recommendations.unwanted, app.recommendations.channels, ::Triple).collect { (related, unwanted, channels) ->
+                queue.suggest(related.first, app.recommendations.wanted(related.second, unwanted, channels))
             }
         }
         like = PlayingLike(
