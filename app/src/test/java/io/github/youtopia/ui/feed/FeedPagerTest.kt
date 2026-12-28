@@ -71,35 +71,51 @@ class FeedPagerTest {
         assertEquals(3, loads)
     }
 
+    private val withShelf = FeedPager(CoroutineScope(Dispatchers.Unconfined), hasOneShelf = true)
+    private fun shorts(vararg ids: String) = FeedGroup(null, videos(*ids, shorts = true), null)
+    private fun FeedState.ids() = sections.map { s -> s.videos.joinToString("") { it.id } }
+
     @Test
-    fun allTheShortsAreInOneRow() {
-        val pager = FeedPager(CoroutineScope(Dispatchers.Unconfined), hasOneShelf = true)
-        fun sections() = pager.state.value.sections.map { s -> s.videos.joinToString("") { it.id } }
-        fun shorts(vararg ids: String) = FeedGroup(null, videos(*ids, shorts = true), null)
+    fun allTheShortsAreInOneRowAfterThreeVideos() {
+        fun ids() = withShelf.state.value.ids()
         val feed = MutableSharedFlow<List<FeedGroup>>()
-        pager.load({ KeptFeed(listOf(group(null, "a"), shorts("1", "2"), group(null, "b"), shorts("3")), staying = 0) }) { feed }
-        assertEquals(listOf("a", "123", "b"), sections())
-        pager.onUsed(2)
+        withShelf.load({ KeptFeed(listOf(shorts("1", "2"), group(null, "a", "b"), shorts("3"), group(null, "c", "d", "e"))) }) { feed }
+        assertEquals(listOf("ab", "c", "123", "de"), ids())
+        withShelf.onUsed(5)
         runBlocking {
-            feed.emit(listOf(shorts("4"), group(null, "c")))
-            feed.emit(listOf(shorts("2", "7")))
+            feed.emit(listOf(shorts("4"), group(null, "f")))
+            feed.emit(listOf(shorts("2", "5")))
         }
-        assertEquals("what's in sight stays, and the row only grows at its end", listOf("a", "12347", "c"), sections())
+        assertEquals("what's in sight stays, and the row only grows at its end", listOf("ab", "c", "12345", "d", "f"), ids())
+    }
+
+    @Test
+    fun theRowOfShortsIsNeverTheFirst() = runBlocking {
+        val feed = MutableSharedFlow<List<FeedGroup>>()
+        withShelf.load({ KeptFeed(listOf(shorts("0"))) }) { feed }
+        assertEquals(emptyList<String>(), withShelf.state.value.ids())
+        feed.emit(listOf(shorts("1")))
+        assertEquals("it waits for the videos", emptyList<String>(), withShelf.state.value.ids())
+        feed.emit(listOf(group(null, "a"), shorts("2")))
+        assertEquals(listOf("a"), withShelf.state.value.ids())
+        feed.emit(listOf(group(null, "b", "c", "d")))
+        assertEquals(listOf("a", "bc", "12", "d"), withShelf.state.value.ids())
+        val state = withShelf.state.value
+        assertEquals("one to go on with is one of the three", listOf("xa", "b", "12", "c", "d"), state.startingWith(Video("x", "")).withOneShelf().ids())
+        assertEquals("others take the place of those hidden", listOf("bc", "d", "12"), state.without { it.id == "a" }.withOneShelf().ids())
+        assertEquals(emptyList<String>(), state.without { !it.isShorts }.withOneShelf().ids())
     }
 
     @Test
     fun nextPagesAddToTheRowOfShorts() {
-        val pager = FeedPager(CoroutineScope(Dispatchers.Unconfined), hasOneShelf = true)
-        fun sections() = pager.state.value.sections.map { s -> s.videos.joinToString("") { it.id } }
-        fun shorts(vararg ids: String) = FeedGroup(null, videos(*ids, shorts = true), null)
         val more: suspend () -> FeedGroup? = {
-            FeedGroup(null, videos("5", shorts = true), next = { FeedGroup(null, videos("d") + videos("6", shorts = true) + videos("e"), null) })
+            FeedGroup(null, videos("5", shorts = true), next = { FeedGroup(null, videos("d") + videos("6", shorts = true) + videos("e", "f"), null) })
         }
-        pager.load { flowOf(listOf(group(null, "c", more = more), shorts("4"))) }
-        assertEquals(listOf("c", "4"), sections())
-        pager.loadMore()
-        assertEquals("a page with nothing but Shorts is followed by the next one", listOf("c", "456", "de"), sections())
-        assertEquals(FeedStatus.End, pager.state.value.status)
+        withShelf.load { flowOf(listOf(shorts("4"), group(null, "c", more = more))) }
+        assertEquals("there are no more for now", listOf("c", "4"), withShelf.state.value.ids())
+        withShelf.loadMore()
+        assertEquals("a page with nothing but Shorts is followed by the next one", listOf("c", "de", "456", "f"), withShelf.state.value.ids())
+        assertEquals(FeedStatus.End, withShelf.state.value.status)
     }
 
     @Test

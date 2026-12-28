@@ -13,6 +13,7 @@ import io.github.youtopia.ui.feed.FeedState
 import io.github.youtopia.ui.feed.FeedStatus
 import io.github.youtopia.ui.feed.startingWith
 import io.github.youtopia.ui.feed.videos
+import io.github.youtopia.ui.feed.withOneShelf
 import io.github.youtopia.ui.feed.without
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,7 +54,7 @@ class AccountFeedViewModel(
     val feed: StateFlow<FeedState> =
         when {
             recommendations != null -> combine(pager.state, recommendations.unwanted, recommendations.first) { state, unwanted, first ->
-                state.without { it in unwanted }.startingWith(first)
+                state.without { it in unwanted }.startingWith(first).withOneShelf()
             }.stateIn(viewModelScope, SharingStarted.Eagerly, pager.state.value)
             blacklist != null -> combine(pager.state, blacklist.hidden) { state, hidden -> state.without { it in hidden } }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, pager.state.value)
