@@ -20,8 +20,8 @@ import okio.ByteString;
 
 /**
  * Writes comments under videos and replies to them, changes and deletes them, which the core can't do yet. How to ask for
- * it is from https://github.com/yuliskov/MediaServiceCore/pull/40 and https://github.com/owenconnorz/StreamCloud. To change
- * a reply isn't here yet: that's asked for in another way.
+ * it is from https://github.com/yuliskov/MediaServiceCore/pull/40 and https://github.com/owenconnorz/StreamCloud, and how to
+ * change a reply from YouTube's own answer to that.
  */
 final class CommentRequests {
     private static final String URL = "https://www.youtube.com/youtubei/v1/comment/";
@@ -57,7 +57,10 @@ final class CommentRequests {
      * @throws Refused if YouTube doesn't take it
      */
     static Comment update(String videoId, String commentId, String text) throws IOException {
-        return comment(post("update_comment", updateBody(videoId, commentId, text)), text);
+        boolean isReply = commentId.indexOf('.') >= 0;
+        return comment(isReply
+                ? post("update_comment_reply", updateReplyBody(videoId, commentId, text))
+                : post("update_comment", updateBody(videoId, commentId, text)), text);
     }
 
     /** @throws Refused if YouTube doesn't do it */
@@ -87,6 +90,12 @@ final class CommentRequests {
     static String updateBody(String videoId, String commentId, String text) {
         String params = params(new Buffer().write(field(1, commentId)).write(field(4, videoId)));
         return PostDataHelper.createQueryTV("\"updateCommentParams\":\"" + params + "\",\"commentText\":" + JSONObject.quote(text));
+    }
+
+    static String updateReplyBody(String videoId, String replyId, String text) {
+        // The rest is a message with a zero in it, a zero and an empty message.
+        String params = params(new Buffer().write(field(1, replyId)).write(field(4, videoId)).write(ByteString.decodeHex("2a0208004000920100")));
+        return PostDataHelper.createQueryTV("\"updateReplyParams\":\"" + params + "\",\"replyText\":" + JSONObject.quote(text));
     }
 
     static String deleteBody(String videoId, String commentId) {
@@ -137,6 +146,8 @@ final class CommentRequests {
         JSONObject json = parse(answer);
         checkDone(json);
         JSONObject comment = find(json.opt("actions"), "commentRenderer", "commentId");
+        // That's where a changed reply is.
+        if (comment == null && json.optJSONObject("contents") != null) comment = json.optJSONObject("contents").optJSONObject("commentRenderer");
         if (comment == null) comment = new JSONObject();
         JSONObject thumbnail = comment.optJSONObject("authorThumbnail");
         JSONArray pictures = thumbnail != null ? thumbnail.optJSONArray("thumbnails") : null;

@@ -196,8 +196,8 @@ a field; a sent comment comes first in the list. If YouTube doesn't take it, the
 needs an account. ⋮ beside one's own comments is for editing and deleting them.
 
 “Reply” below a comment opens the same field, and the sent reply is shown in the comment's thread. A reply to somebody
-else's reply begins with their “@name” and stays in the same thread, as on YouTube. One's own replies can be deleted, but
-not edited yet.
+else's reply begins with their “@name” and stays in the same thread, as on YouTube. One's own replies can be edited and
+deleted too.
 
 ## The next video
 

@@ -51,6 +51,20 @@ class CommentRequestsTest {
     }
 
     @Test
+    fun changedReplyIsNamedAsYouTubeDoes() {
+        val change = JSONObject(CommentRequests.updateReplyBody("Gp3BRbNSLEA", "Ugx.9y", "New \"text\""))
+        assertEquals("New \"text\"", change.getString("replyText"))
+        assertEquals("0a065567782e3979" + "220b" + VIDEO + "2a020800" + "4000" + "920100", bytes(change.getString("updateReplyParams")))
+        val told = CommentRequests.comment(
+            """{"contents":{"commentRenderer":{"commentId":"Ugx.9y","publishedTimeText":{"simpleText":"now (edited)"}}},
+                "actions":[{"openPopupAction":{}}],"actionResult":{"status":"STATUS_SUCCEEDED"}}""",
+            "New",
+        )
+        assertEquals("Ugx.9y", told.id)
+        assertEquals("now (edited)", told.date)
+    }
+
+    @Test
     fun replyIsntTakenForTheCommentItBelongsTo() {
         fun told(id: String) = CommentRequests.replyTo("Ugx", Comment(id, "Hi", "@me", null, null, null, null, null))
         assertEquals("Ugx.9y", told("Ugx.9y").id)
@@ -77,7 +91,7 @@ class CommentRequestsTest {
         fun comment(id: String, text: String) = Comment(id, text, null, null, null, null, null, null)
         assertEquals(true, comment("Ugx", "See https://youtu.be/abc... no, 1:20").isChangeable.not())
         assertEquals(true, comment("Ugx", "Well... https://youtu.be/abc").isChangeable)
-        assertEquals("a reply", false, comment("Ugx.9y", "Hi").isChangeable)
+        assertEquals("a reply", true, comment("Ugx.9y", "Hi").isChangeable)
     }
 
     @Test

@@ -167,10 +167,10 @@ data class Comment(
     val likeKey: String? = null,
 ) {
     /**
-     * Whether its author may change it here. Replies can't be, see [CommentRequests], nor can what YouTube only shows the
-     * beginning of: the end of a long link would be lost.
+     * Whether its author may change it here. What YouTube only shows the beginning of can't be: the end of a long link would
+     * be lost.
      */
-    val isChangeable: Boolean get() = '.' !in id && !CUT_LINK.containsMatchIn(text)
+    val isChangeable: Boolean get() = !CUT_LINK.containsMatchIn(text)
 
     /** YouTube tells the id of a new one, but might not. Without it, it can't be replied to. */
     val isKnown: Boolean get() = ' ' !in id

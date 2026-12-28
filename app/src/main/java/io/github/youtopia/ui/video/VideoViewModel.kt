@@ -625,7 +625,10 @@ class VideoViewModel(
 
     private fun CommentsPager?.replaceEverywhere(comment: Comment) {
         this?.replace(comment)
-        _thread.value?.let { if (it.comment.id == comment.id) _thread.value = CommentThread(comment, it.replies) }
+        _thread.value?.let {
+            it.replies.replace(comment)
+            if (it.comment.id == comment.id) _thread.value = CommentThread(comment, it.replies)
+        }
     }
 
     /** One of the user's own, for good. */
