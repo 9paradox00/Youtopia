@@ -53,7 +53,7 @@ class StreamRepositoryTest {
     fun otherClientsAreTriedForMoreThanASingleFile() = runTest {
         val core = FakeCore { FakeCore.file("https://a.example/v?itag=18") }
         assertTrue(core.streams.streams("id").source is StreamSource.Progressive)
-        assertEquals(11, core.switched)
+        assertEquals(6, core.switched)
     }
 
     private fun of(name: String): MediaItemFormatInfo =

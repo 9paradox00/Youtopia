@@ -222,7 +222,7 @@ class StreamRepository(
     private companion object {
         const val TAG = "Streams"
         /** That's how many the core has. */
-        const val CLIENTS = 11
+        const val CLIENTS = 6
 
         /** A device that can make the proof takes half of that at most, even the first time. */
         const val PATIENCE_MS = 6_000L
