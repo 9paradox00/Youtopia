@@ -20,6 +20,8 @@ data class Video(
     val isSoundOnly: Boolean = false,
     /** Where it was left as YouTube tells, null if it hasn't been watched. See [WatchHistory] for the last word. */
     val watched: WatchPosition? = null,
+    /** What to open its channel's page with, null if it isn't told. */
+    val channelId: String? = null,
     /** Null if it isn't recommended, or if YouTube doesn't let it be dismissed. Only a feed needs it. */
     @Transient val dismissal: Dismissal? = null,
     /** Whether it's been chosen for the user rather than by them: then it may be hidden, see [Blacklist]. */

@@ -32,6 +32,7 @@ import kotlinx.serialization.Serializable
  *
  * @param channels the names of all the channels: feeds don't tell more of whose a video is
  * @param uploads their videos page by page, the newest first
+ * @param published told of the last video of every channel that has any recent ones
  * @param ages the same videos page by page with how old they are, null where it isn't told
  */
 class SubscribedVideos(
@@ -41,19 +42,21 @@ class SubscribedVideos(
     private val channels: suspend () -> List<String>,
     private val uploads: () -> Flow<List<Video>>,
     private val ages: () -> Flow<Map<String, Duration?>>,
+    private val published: (List<Video>) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** @property publishedMs 0 if it isn't known, which is only so for old ones  @property shownMs when it was last in sight, 0 if it hasn't been */
     @Serializable
     private data class Upload(val video: Video, val publishedMs: Long, val shownMs: Long = 0)
 
-    /** @property uploads the newest first */
+    /** @property uploads the newest first  @property hasChannels whether they were kept with the ids of their channels */
     @Serializable
     private data class Kept(
         val names: Set<String> = emptySet(),
         val namesAtMs: Long = 0,
         val uploads: List<Upload> = emptyList(),
         val atMs: Long = 0,
+        val hasChannels: Boolean = false,
     )
 
     private val store = AccountStore(file, Kept.serializer(), Kept(), accounts, scope)
@@ -71,14 +74,21 @@ class SubscribedVideos(
 
     /**
      * Those of the [favourites] that are recent enough, in the order they're to be shown in: first the ones that haven't been in
-     * sight, the newest first, and then those that haven't been for longest.
+     * sight, the newest first, and then those that haven't been for longest. Of both there's one of every channel, then a second
+     * one of each and so on, for a channel with many not to take the places of all the others.
      */
     suspend fun queue(favourites: Set<String>): List<Video> {
         val time = now()
-        return store.read().uploads
+        val (new, shown) = store.read().uploads
             .filter { it.publishedMs > time - RECENT_MS && it.video.channelName in favourites && !it.video.isShorts && it.video.watched == null }
             .sortedBy { it.shownMs }
-            .map { it.video }
+            .partition { it.shownMs == 0L }
+        return (new.byTurns() + shown.byTurns()).map { it.video }
+    }
+
+    private fun List<Upload>.byTurns(): List<Upload> {
+        val turns = HashMap<String?, Int>()
+        return map { it to turns.merge(it.video.channelName, 1, Int::plus)!! }.sortedBy { it.second }.map { it.first }
     }
 
     fun onShown(videoIds: Collection<String>) {
@@ -105,7 +115,10 @@ class SubscribedVideos(
         return scope.launch {
             // Neither waits for the other: the app may be closed soon.
             launch { orNothing { learnNames(account) } }
-            launch { orNothing { findUploads(account) } }
+            launch {
+                orNothing { findUploads(account) }
+                published(store.read().uploads.filter { it.publishedMs > now() - RECENT_MS && !it.video.isShorts }.map { it.video }.distinctBy { it.channelName })
+            }
         }.also { updating = it }
     }
 
@@ -123,7 +136,7 @@ class SubscribedVideos(
         val kept = store.read()
         val atMs = now()
         val known = kept.uploads.mapTo(HashSet()) { it.video.id }
-        val isLongAgo = kept.uploads.isEmpty() || atMs - kept.atMs !in 0..<LONG_MS
+        val isLongAgo = !kept.hasChannels || atMs - kept.atMs !in 0..<LONG_MS
         val ages = if (isLongAgo) recentAges() else emptyMap()
 
         val found = ArrayList<Video>()
@@ -150,7 +163,7 @@ class SubscribedVideos(
                 )
             }.distinctBy { it.video.id }
             val ids = news.mapTo(HashSet()) { it.video.id }
-            old.copy(uploads = (news + old.uploads.filter { it.video.id !in ids }).take(MAX_UPLOADS), atMs = atMs)
+            old.copy(uploads = (news + old.uploads.filter { it.video.id !in ids }).take(MAX_UPLOADS), atMs = atMs, hasChannels = true)
         }
     }
 

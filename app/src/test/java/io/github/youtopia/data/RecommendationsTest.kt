@@ -36,6 +36,8 @@ class RecommendationsTest {
     private var channels = emptyList<String>()
     private var uploads: Flow<List<Video>> = flowOf(emptyList())
     private var ages: Flow<Map<String, Duration?>> = flowOf(emptyMap())
+    private val published = ArrayList<Video>()
+    private var latest: suspend (String) -> List<Video>? = { null }
     private var history: suspend (String?) -> HistoryPage? = { null }
 
     private inner class Rules(scope: CoroutineScope) {
@@ -44,8 +46,8 @@ class RecommendationsTest {
             folder.root.resolve("watched.json"), accounts, scope, { null }, flowOf(true), { false }, { false }, { null },
         )
         val shown = ShownVideos(folder.root.resolve("shown.json"), accounts, scope, { opened }, { now })
-        val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { now })
-        val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { true })
+        val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { published += it }, { now })
+        val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { latest(it) }, { true })
         val all = Recommendations(blacklist, watched, shown, subscribed, favourites, scope, Random(1)) { opened }
 
         suspend fun show(vararg ids: String) {
@@ -220,6 +222,43 @@ class RecommendationsTest {
         // They go as the last ones are of others.
         rules.favourites.learn(List(299) { view("x$it", "x", 90) })
         assertEquals(setOf("x"), rules.favourites.names.await { "a" !in it })
+    }
+
+    @Test
+    fun `one that publishes rarely is a favourite if most of its last videos were watched`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        val asked = ArrayList<String>()
+        fun last(id: String, channel: String) = upload(id, channel).copy(channelId = "UC$channel")
+        fun channel(vararg shares: Long?) = shares.mapIndexed { i, share -> if (share == null) Video("$i", "") else view("$i", "", share) }
+        val channels = mapOf(
+            "UCrare" to channel(null, 100, 100, 10, null, 60, 100), // the new one doesn't count
+            "UCfew" to channel(90, 90, 10),
+            "UCown" to channel(100, 100, 100),
+            "UCmuch" to channel(null, null, 100, null, 100, null, 100),
+        )
+        latest = { asked += it; channels[it] }
+        rules.favourites.check(listOf(last("a", "rare"), last("b", "few"), last("c", "own"), last("d", "much"), upload("e", "no id")))
+        assertEquals(setOf("rare", "own"), rules.favourites.names.await { "own" in it })
+        while (asked.size < 4) delay(20)
+        delay(400)
+        assertEquals(setOf("rare", "own"), rules.favourites.names.value)
+        rules.favourites.check(listOf(last("a", "rare"), last("b2", "few")))
+        while (asked.size < 5) delay(20)
+        assertEquals("only those with something new are asked for again", "UCfew", asked.last())
+    }
+
+    @Test
+    fun `the channels take turns`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        uploads = flowOf(List(6) { upload("m$it", "many") } + upload("r0", "rare") + upload("f0", "few") + upload("f1", "few") + upload("s", "rare").copy(isShorts = true))
+        ages = flowOf((List(6) { "m$it" } + listOf("r0", "f0", "f1", "s")).associateWith { 1.days })
+        rules.update()
+        suspend fun queue() = rules.subscribed.queue(setOf("many", "rare", "few")).map { it.id }
+        assertEquals(listOf("m0", "r0", "f0", "m1", "f1", "m2", "m3", "m4", "m5"), queue())
+        assertEquals("the last of each", listOf("m0", "r0", "f0"), published.map { it.id })
+        rules.subscribed.onShown(listOf("m0", "m1", "r0"))
+        while (queue().last() != "m1") delay(20)
+        assertEquals("those in sight wait for the others", listOf("m2", "f0", "m3", "f1", "m4", "m5", "m0", "r0", "m1"), queue())
     }
 
     @Test

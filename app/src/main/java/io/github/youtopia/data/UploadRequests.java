@@ -6,6 +6,7 @@ import com.liskovsoft.googlecommon.common.helpers.RetrofitHelper;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.youtubeapi.browse.v2.BrowseApi;
 import com.liskovsoft.youtubeapi.browse.v2.BrowseApiHelper;
+import com.liskovsoft.youtubeapi.browse.v2.BrowseService2Wrapper;
 import com.liskovsoft.youtubeapi.browse.v2.gen.BrowseResultTV;
 import com.liskovsoft.youtubeapi.common.helpers.AppClient;
 import com.liskovsoft.youtubeapi.common.models.impl.mediagroup.BrowseMediaGroupTV;
@@ -18,8 +19,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * The feed of the subscriptions in English, whatever the language of the app. YouTube tells there how old a video is only in
- * words, like "2 days ago", and this way it's always the same ones.
+ * What the channels have published.
  *
  * <p>It's Java because what it takes from the core is internal there, which only Kotlin minds.
  */
@@ -27,7 +27,19 @@ final class UploadRequests {
     private UploadRequests() {
     }
 
-    /** @param token what the page before has told to ask for this one with, null for the first one */
+    /** The videos of a channel, the newest first. The user's look at the channel isn't told of. */
+    @Nullable
+    static MediaGroup ofChannel(String channelId) {
+        YouTubeSignInService.instance().checkAuth();
+        return BrowseService2Wrapper.INSTANCE.getChannelAsGrid(channelId);
+    }
+
+    /**
+     * The feed of the subscriptions in English, whatever the language of the app. YouTube tells there how old a video is only in
+     * words, like "2 days ago", and this way it's always the same ones.
+     *
+     * @param token what the page before has told to ask for this one with, null for the first one
+     */
     @Nullable
     static MediaGroup page(@Nullable String token) throws JSONException {
         YouTubeSignInService.instance().checkAuth();

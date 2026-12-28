@@ -112,6 +112,15 @@ class YouTubeRepository(
         }
     }.flowOn(Dispatchers.IO)
 
+    /** The videos of the channel page by page, the newest first. There are no pages if YouTube doesn't tell. */
+    fun videosOf(channelId: String): Flow<List<Video>> = flow {
+        var page = withContext(Dispatchers.IO) { UploadRequests.ofChannel(channelId) }
+        while (page != null) {
+            emit(page.mediaItems.orEmpty().filter { it?.isUpcoming == false }.mapNotNull { it?.toVideo() })
+            page = if (page.nextPageKey == null) null else content.continueGroupObserve(page).awaitCore()
+        }
+    }
+
     /** Those with new videos first, then the ones the user has looked at last. Empty for a guest. */
     suspend fun subscribedChannels(): List<SubscribedChannel> =
         content.subscribedChannelsByLastViewedObserve.awaitCore()?.mediaItems.orEmpty()
@@ -545,6 +554,7 @@ class YouTubeRepository(
             isLive = isLive,
             isShorts = isShorts,
             watched = toWatchPosition(),
+            channelId = channelId?.takeIf { it.startsWith(CHANNEL_ID) },
         )
     }
 
@@ -562,6 +572,7 @@ class YouTubeRepository(
         const val MAX_DETAILS = 6
         const val HOME_VIDEOS = 60
         const val CHANNEL_PAGES = 3
+        const val CHANNEL_ID = "UC"
         const val CHANNEL_VIDEOS = 3
         const val PLAYLIST_PAGES = 10
         val DETAILS_RETRY_PAUSES = listOf(1.seconds, 3.seconds, 6.seconds)

@@ -235,10 +235,11 @@ The app arranges what YouTube recommends by rules of its own, on the home screen
   was published. The app learns what was watched earlier and on other devices from the account's history: the first time that
   takes a few minutes in the background. With Data Saver on, the old history isn't loaded.
 - The last video of the history stands first on the home screen if more than 10% of it is left.
-- Your favourite channels are found by the app itself: you're subscribed to them, and at least 3 of the last 300 videos of your
-  history are theirs and watched more than halfway. Up to 10 of their videos that are less than 15 days old and that you
-  haven't opened are among the first 20 on the home screen, in other places after each refresh. Those that have been on the
-  screen wait until the others have been, too. Videos of your other subscriptions come only when YouTube recommends them.
+- Your favourite channels are found by the app itself: you're subscribed to them, and you've watched more than half of at least
+  3 of their videos, either among the last 300 of your history or among the last 5 the channel has published. Up to 10 of
+  their videos that are less than 15 days old and that you haven't opened are among the first 20 on the home screen, in other
+  places after each refresh. The channels take turns, and videos that have been on the screen wait until the others have been,
+  too. Videos of your other subscriptions come only when YouTube recommends them.
 - Below the player favourite channels are the first, and the first video of that list is what plays next.
 - All the Shorts of the home screen are in one row after the third video. It goes on sideways.
 - Videos that have been on the screen but weren't opened go after the new ones for a day when the home screen is refreshed.

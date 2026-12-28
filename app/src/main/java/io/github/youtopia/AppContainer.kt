@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.shareIn
@@ -154,7 +155,7 @@ class AppContainer(val context: Context) {
     private val favourites by lazy {
         FavouriteChannels(
             context.filesDir.resolve("favourites.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-            history = youTube::historyPage, mayGoThrough = { !context.isDataSaved },
+            history = youTube::historyPage, latest = { youTube.videosOf(it).firstOrNull() }, mayGoThrough = { !context.isDataSaved },
         )
     }
     private val subscribed by lazy {
@@ -165,6 +166,7 @@ class AppContainer(val context: Context) {
             channels = { youTube.subscribedChannels().map { it.name } },
             uploads = youTube::uploads,
             ages = youTube::uploadAges,
+            published = { favourites.check(it) },
         ).also { subscribed ->
             scope.launch(Dispatchers.Main.immediate) {
                 marks.marks.map { all -> all.filterKeys { it is Mark.Subscription } }.distinctUntilChanged().drop(1).collect { subscribed.onChanged() }
@@ -172,7 +174,10 @@ class AppContainer(val context: Context) {
         }
     }
     val recommendations by lazy {
-        Recommendations(blacklist, watched, shown, subscribed, favourites, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), opened = { history.lastWatched().toSet() })
+        Recommendations(
+            blacklist, watched, shown, subscribed, favourites, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            opened = { history.lastWatched().toSet() },
+        )
     }
 
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
