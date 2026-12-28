@@ -22,6 +22,7 @@ import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.CommentCounts
 import io.github.youtopia.data.CoreClients
 import io.github.youtopia.data.EndlessShorts
+import io.github.youtopia.data.FavouriteChannels
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
@@ -110,7 +111,11 @@ class AppContainer(val context: Context) {
     fun home(): Flow<List<FeedGroup>> =
         keptHome.keeping(recommendations.arranged((if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()).neverEmpty()))
             // Not before, so as not to slow the feed down.
-            .onCompletion { problem -> if (problem == null) watched.sync() }
+            .onCompletion { problem ->
+                if (problem != null) return@onCompletion
+                watched.sync()
+                favourites.sync()
+            }
 
     private val keptHome by lazy {
         KeptHome(context.filesDir.resolve("home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), account = ::account)
@@ -132,6 +137,7 @@ class AppContainer(val context: Context) {
             mayGoThrough = { !context.isDataSaved },
             isLiked = { checkNotNull(youTube.marks(it)) { "No marks" }.isLiked },
             publishedMs = quickClient::publishedMs,
+            learned = { favourites.learn(it) },
         ).also { watched ->
             scope.launch(Dispatchers.Main.immediate) {
                 var known = emptyMap<Mark, Boolean>()
@@ -145,21 +151,29 @@ class AppContainer(val context: Context) {
     val shown by lazy {
         ShownVideos(context.filesDir.resolve("shown.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), opened = { history.lastWatched().toSet() })
     }
+    private val favourites by lazy {
+        FavouriteChannels(
+            context.filesDir.resolve("favourites.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            history = youTube::historyPage, mayGoThrough = { !context.isDataSaved },
+        )
+    }
     private val subscribed by lazy {
         SubscribedVideos(
-            file = context.filesDir.resolve("subscribed.json"),
+            file = context.filesDir.resolve("uploads.json"),
             accounts = accounts.state,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             channels = { youTube.subscribedChannels().map { it.name } },
-            latest = youTube::latestFromSubscriptions,
-            opened = { history.lastWatched().toSet() },
+            uploads = youTube::uploads,
+            ages = youTube::uploadAges,
         ).also { subscribed ->
             scope.launch(Dispatchers.Main.immediate) {
                 marks.marks.map { all -> all.filterKeys { it is Mark.Subscription } }.distinctUntilChanged().drop(1).collect { subscribed.onChanged() }
             }
         }
     }
-    val recommendations by lazy { Recommendations(blacklist, watched, shown, subscribed, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    val recommendations by lazy {
+        Recommendations(blacklist, watched, shown, subscribed, favourites, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), opened = { history.lastWatched().toSet() })
+    }
 
     val marks by lazy { MarkRepository(youTube, accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val streams by lazy {

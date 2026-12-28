@@ -37,6 +37,7 @@ data class LastWatched(val video: Video, val position: WatchPosition?)
  * @param mayGoThrough whether the old history may be loaded now
  * @param isLiked by the user
  * @param publishedMs when it was published, null if it isn't known
+ * @param learned told of what's new in the history, the last watched first
  */
 class WatchedVideos(
     file: File,
@@ -47,6 +48,7 @@ class WatchedVideos(
     private val mayGoThrough: () -> Boolean,
     private val isLiked: suspend (videoId: String) -> Boolean,
     private val publishedMs: suspend (videoId: String) -> Long?,
+    private val learned: (List<Video>) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /**
@@ -145,6 +147,7 @@ class WatchedVideos(
             watched += page.videos
             pages++
         }
+        learned(watched)
         // The first time, or after so long that the rest may as well be gone through as an old one.
         val isAnew = known.isEmpty() || pages == NEW_PAGES
         store.edit(account) { kept ->

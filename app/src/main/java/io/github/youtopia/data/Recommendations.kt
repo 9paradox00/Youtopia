@@ -1,8 +1,7 @@
 package io.github.youtopia.data
 
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,18 +19,24 @@ class Unwanted(private val hidden: Hidden = Hidden(), private val watched: Set<S
 }
 
 /**
- * The user's own rules for what YouTube recommends: see [Blacklist], [WatchedVideos], [ShownVideos]
- * and [SubscribedVideos].
+ * The user's own rules for what YouTube recommends: see [Blacklist], [WatchedVideos], [ShownVideos],
+ * [SubscribedVideos] and [FavouriteChannels].
+ *
+ * @param opened the ids of the videos that have been watched here
  */
 class Recommendations(
     private val blacklist: Blacklist,
     private val watched: WatchedVideos,
     private val shown: ShownVideos,
     private val subscribed: SubscribedVideos,
+    private val favourites: FavouriteChannels,
     scope: CoroutineScope,
+    private val random: Random = Random.Default,
+    private val opened: suspend () -> Set<String>,
 ) {
-    /** The channels the user is subscribed to. */
-    val channels: StateFlow<Set<String>> = subscribed.names
+    /** The names of the favourite channels: the user is subscribed to them, and keeps watching them. */
+    val channels: StateFlow<Set<String>> = combine(favourites.names, subscribed.names) { watched, subscribed -> watched intersect subscribed }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     val unwanted: StateFlow<Unwanted> = combine(blacklist.hidden, watched.unwanted, ::Unwanted).stateIn(scope, SharingStarted.Eagerly, Unwanted())
 
@@ -40,112 +45,107 @@ class Recommendations(
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
-     * A feed without what isn't wanted. It begins with videos of the channels the user is subscribed to, new ones of
-     * which are added, and what has been in sight already goes after all that comes at first. From then on it's only the
-     * last on its page.
+     * A feed without what isn't wanted. Among its first [FRAME] videos there are up to [OWN] recent ones of the favourite
+     * channels, each time in other places. What has been in sight already goes after all that comes at first. From then on it's
+     * only the last on its page.
      */
     fun arranged(feed: Flow<List<FeedGroup>>): Flow<List<FeedGroup>> = flow {
-        coroutineScope {
-            val order = order()
-            val known = known()
-            val later = ArrayList<Video>()
-            val added = async { subscribed.fresh() }
-            var isAdded = false
-            suspend fun take(waitMs: Long): List<Video> {
-                if (isAdded) return emptyList()
-                val videos = withTimeoutOrNull(waitMs) { added.await() } ?: return emptyList()
-                isAdded = true
-                order += videos
-                val (old, new) = FeedGroup(null, videos, null).wanted(known).partition(order::isSeen)
-                later += old
-                return new.take(MAX_ADDED)
-            }
-            var isFirst = true
-            feed.collect { groups ->
-                // Not to keep the others waiting for long.
-                val new = take(if (isFirst) WAIT_MS else 1)
-                isFirst = false
-                val wanted = groups.map { FeedGroup(it.title, it.wanted(known), it.next) }
-                val own = ArrayList<Video>()
-                val others = wanted.map { group ->
-                    var videos = group.videos
-                    if (!group.isShorts) {
-                        val (old, unseen) = videos.partition(order::isSeen)
-                        later += old
-                        val (subscribed, rest) = unseen.partition(order::isSubscribed)
-                        own += subscribed
-                        videos = rest
-                    }
-                    FeedGroup(group.title, videos, group.next?.let { { nextWanted(it, known, order) } })
-                }
+        val seen = shown.unopened()
+        val known = known()
+        val later = ArrayList<Video>()
+        val update = subscribed.update()
+        var frame: Frame? = null
+        feed.collect { groups ->
+            val wanted = groups.map { FeedGroup(it.title, it.wanted(known), it.next) }
+            val own = frame ?: run {
+                // Not to keep the others waiting for long. What's found later is there the next time.
+                if (update != null) withTimeoutOrNull(WAIT_MS) { update.join() }
                 // YouTube takes a dismissal only of what it has recommended itself.
-                val recommended = own.associateBy { it.id }
-                val first = (new.map { recommended[it.id] ?: it } + own).distinctBy { it.id }
-                emit(if (first.isEmpty()) others else listOf(FeedGroup(title = null, first, next = null)) + others)
+                val recommended = wanted.flatMap { it.videos }.associateBy { it.id }
+                Frame(queue(known).map { recommended[it.id] ?: it }, random).also { frame = it }
             }
-            val last = take(WAIT_MS) + order.sorted(later).distinctBy { it.id }
-            added.cancel()
-            if (last.isNotEmpty()) emit(listOf(FeedGroup(title = null, last, next = null)))
+            emit(wanted.map { group ->
+                val videos = if (group.isShorts) group.videos else {
+                    val (old, new) = group.videos.filter { it.id !in own.ids }.partition { it.id in seen }
+                    later += old
+                    own.filled(new)
+                }
+                FeedGroup(group.title, videos, group.next?.let { { nextWanted(it, known, seen) } })
+            })
         }
+        val last = frame?.let { it.filled(later) + it.rest() }.orEmpty()
+        if (last.isNotEmpty()) emit(listOf(FeedGroup(title = null, last, next = null)))
+    }
+
+    private suspend fun queue(known: Unwanted): List<Video> {
+        val begun = opened()
+        val videos = subscribed.queue(favourites.known().intersect(subscribed.known())).filter { it.id !in begun }
+        return FeedGroup(title = null, videos, next = null).wanted(known).take(OWN)
+    }
+
+    /** Puts the user's [own] videos among the others, at places chosen by chance, no more than two in a row. */
+    private class Frame(own: List<Video>, random: Random) {
+        val ids = own.mapTo(HashSet()) { it.id }
+        private val left = ArrayDeque(own.shuffled(random))
+        private val places: Set<Int> = generateSequence { (0 until FRAME).shuffled(random).take(own.size).toSet() }
+            .first { places -> places.none { it + 1 in places && it + 2 in places } }
+        private var place = 0
+
+        fun filled(others: List<Video>): List<Video> = buildList {
+            for (video in others) {
+                while (place++ in places) left.removeFirstOrNull()?.let(::add)
+                add(video)
+            }
+        }
+
+        /** For which there weren't enough others. */
+        fun rest(): List<Video> = left.toList()
     }
 
     /** Pages with nothing wanted on them would look like the end of the feed. */
-    private suspend fun nextWanted(next: suspend () -> FeedGroup?, known: Unwanted, order: Order): FeedGroup? {
+    private suspend fun nextWanted(next: suspend () -> FeedGroup?, known: Unwanted, seen: Set<String>): FeedGroup? {
         var page = next() ?: return null
         var videos = page.wanted(known)
         while (videos.isEmpty() && page.videos.isNotEmpty()) {
             page = page.next?.invoke() ?: return null
             videos = page.wanted(known)
         }
-        return FeedGroup(page.title, order.sorted(videos), page.next?.let { { nextWanted(it, known, order) } })
+        return FeedGroup(page.title, videos.unseenFirst(seen), page.next?.let { { nextWanted(it, known, seen) } })
     }
 
     /**
-     * As many as [count] videos of what's kept from the last time, those that haven't been in sight first, and of these the ones of
-     * the user's channels. Only what hasn't been in sight stays when the feed comes. With subscriptions it doesn't either: there
-     * may be newer videos of these channels, which are to be the first below what's in sight.
+     * As many as [count] videos of what's kept from the last time, those that haven't been in sight first. Only these stay when
+     * the feed comes, and with favourite channels not even they: it has other videos of theirs, not to be far down.
      */
     suspend fun arranged(kept: KeptFeed, count: Int): KeptFeed {
-        val order = order()
+        val seen = shown.unopened()
         val known = known()
         val wanted = kept.groups.map { FeedGroup(it.title, it.wanted(known), it.next) }
-        val (old, new) = wanted.flatMap { group -> group.videos.map { group to it } }.partition { (group, video) -> !group.isShorts && order.isSeen(video) }
-        val (own, others) = new.partition { (group, video) -> !group.isShorts && order.isSubscribed(video) }
-        val first = others.take((count - own.size).coerceAtLeast(0))
+        val (old, new) = wanted.flatMap { group -> group.videos.map { group to it } }.partition { (group, video) -> !group.isShorts && video.id in seen }
+        val first = new.take(count)
         val staying = wanted.take(kept.staying)
         val groups = first.groupBy({ it.first }, { it.second })
         return KeptFeed(
-            groups = listOf(FeedGroup(title = null, own.take(count).map { it.second }, next = null)).filter { it.videos.isNotEmpty() } +
-                groups.map { (group, videos) -> FeedGroup(group.title, videos, group.next) } +
-                FeedGroup(title = null, order.sorted(old.map { it.second }).take((count - own.size - first.size).coerceAtLeast(0)), next = null),
-            staying = if (order.hasSubscriptions) 0 else groups.keys.count { it in staying },
+            groups = groups.map { (group, videos) -> FeedGroup(group.title, videos, group.next) } +
+                FeedGroup(title = null, old.take(count - first.size).map { it.second }, next = null),
+            staying = if (favourites.known().isNotEmpty()) 0 else groups.keys.count { it in staying },
         )
     }
 
     /** The same videos, for there to be others at the top when YouTube has none to give. */
-    suspend fun rearranged(videos: List<Video>): List<Video> = order().sorted(videos)
+    suspend fun rearranged(videos: List<Video>): List<Video> = videos.unseenFirst(shown.unopened())
 
-    /** Those that may be recommended beside a video, the ones of the user's [channels] first. */
+    /** The user has seen them, but may not open them. */
+    fun onShown(videoIds: Collection<String>) {
+        shown.onShown(videoIds)
+        subscribed.onShown(videoIds)
+    }
+
+    /** Those that may be recommended beside a video, the ones of the favourite [channels] first. */
     fun wanted(videos: List<Video>, unwanted: Unwanted, channels: Set<String>): List<Video> {
         val (dropped, left) = videos.partition { it in unwanted }
         watched.check(dropped.filter(unwanted::isWatched).map { it.id })
         return left.sortedBy { it.channelName !in channels }
-    }
-
-    private suspend fun order() = Order(shown.unopened(), subscribed.known())
-
-    /** What goes before what: first what hasn't been in sight, and then the channels the user is subscribed to. */
-    private class Order(private val seen: Set<String>, private val channels: Set<String>) {
-        private val added = HashSet<String>()
-        val hasSubscriptions get() = channels.isNotEmpty()
-
-        operator fun plusAssign(subscribed: List<Video>) {
-            subscribed.mapTo(added) { it.id }
-        }
-
-        fun isSeen(video: Video) = video.id in seen
-        fun isSubscribed(video: Video) = video.id in added || video.channelName.let { it != null && it in channels }
-        fun sorted(videos: List<Video>) = videos.sortedWith(compareBy(::isSeen, { !isSubscribed(it) }))
     }
 
     private suspend fun known() = Unwanted(blacklist.known(), watched.known())
@@ -161,12 +161,13 @@ class Recommendations(
     private val FeedGroup.isShorts get() = videos.isNotEmpty() && videos.all { it.isShorts }
 
     private companion object {
-        const val WAIT_MS = 2_000L
-
-        /** For there to be something else as well. The next ones come the next time. */
-        const val MAX_ADDED = 20
+        const val WAIT_MS = 500L
+        const val FRAME = 20
+        const val OWN = 10
     }
 }
+
+private fun List<Video>.unseenFirst(seen: Set<String>) = partition { it.id in seen }.let { (old, new) -> new + old }
 
 /**
  * The same feed, or [AppError.NoVideos] if nothing comes the second time either. The core doesn't tell a refusal from an

@@ -1,7 +1,15 @@
 package io.github.youtopia.data
 
 import android.app.Application
+import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -24,9 +32,11 @@ class RecommendationsTest {
 
     private val accounts = MutableStateFlow<AccountState?>(accountsOf(1))
     private var opened = emptySet<String>()
-    private var now = 1_000_000_000L
+    private var now = 1_000_000_000_000L
     private var channels = emptyList<String>()
-    private var latest: suspend () -> List<Video> = { emptyList() }
+    private var uploads: Flow<List<Video>> = flowOf(emptyList())
+    private var ages: Flow<Map<String, Duration?>> = flowOf(emptyMap())
+    private var history: suspend (String?) -> HistoryPage? = { null }
 
     private inner class Rules(scope: CoroutineScope) {
         val blacklist = Blacklist(folder.root.resolve("blacklist.json"), accounts, scope) { _, _ -> }
@@ -34,8 +44,9 @@ class RecommendationsTest {
             folder.root.resolve("watched.json"), accounts, scope, { null }, flowOf(true), { false }, { false }, { null },
         )
         val shown = ShownVideos(folder.root.resolve("shown.json"), accounts, scope, { opened }, { now })
-        val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { latest() }, { opened }, { now })
-        val all = Recommendations(blacklist, watched, shown, subscribed, scope)
+        val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { now })
+        val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { true })
+        val all = Recommendations(blacklist, watched, shown, subscribed, favourites, scope, Random(1)) { opened }
 
         suspend fun show(vararg ids: String) {
             shown.onShown(ids.toList())
@@ -96,70 +107,133 @@ class RecommendationsTest {
         assertEquals(2, asked)
     }
 
+    private fun upload(id: String, channel: String = "fav", isLive: Boolean = false) = Video(id, id, subtitle = "$channel • 1 view", isLive = isLive)
+    private fun view(id: String, channel: String, share: Long) = Video(id, id, subtitle = "$channel • 1 view", watched = WatchPosition(share, 100, 1))
+
+    /** Three videos of a channel watched for the most part. */
+    private suspend fun Rules.like(channel: String) {
+        favourites.learn(List(3) { view("$channel$it", channel, 60) })
+        favourites.names.await { channel in it }
+    }
+
+    private suspend fun Rules.update() = checkNotNull(subscribed.update()).join()
+
     @Test
-    fun `the user's channels come first, with their new videos`() = testWithFiles { scope ->
+    fun `recent videos of favourite channels are among the first twenty`() = testWithFiles { scope ->
         val rules = Rules(scope)
-        rules.show("n2", "d")
-        opened = setOf("n3")
-        channels = listOf("by c", "by d", "by e")
-        fun new(id: String, watched: WatchPosition? = null) = Video(id, id, subtitle = "by n • 1 view", watched = watched)
-        latest = { listOf(new("n1"), new("n2"), new("n3"), new("n4", WatchPosition(1, 2, 3)), Video("c", "c", subtitle = "by c")) }
-        rules.subscribed.fresh()
-        rules.subscribed.names.await { it == setOf("by c", "by d", "by e", "by n") }
+        channels = listOf("fav", "other")
+        uploads = flowOf(List(14) { upload("n$it") } + upload("o", "other") + upload("old") + upload("undated"))
+        ages = flowOf(List(14) { "n$it" to 1.days }.toMap() + mapOf("o" to 1.days, "old" to 16.days, "undated" to null))
+        opened = setOf("n0")
+        rules.like("fav")
+        rules.update()
         val dismissal = Dismissal("token")
-        val recommended = group("a", "c", "d", next = { group("f", "e") })
-        val feed = rules.all.arranged(flowOf(listOf(FeedGroup(null, recommended.videos.map { it.copy(dismissal = dismissal) }, recommended.next)), listOf(group("g", "e")))).toList()
-        assertEquals(listOf(listOf(listOf("n1", "c"), listOf("a")), listOf(listOf("e"), listOf("g")), listOf(listOf("n2", "d"))), feed.map { it.ids() })
-        assertEquals("it can be told of", dismissal, feed[0][0].videos[1].dismissal)
-        assertEquals(true, feed[0][0].videos[0].isRecommended)
-        assertEquals(listOf("e", "f"), feed[0][1].next?.invoke()?.videos?.map { it.id })
+        val recommended = List(30) { Video("r$it", "", subtitle = "x") } + upload("n5").copy(dismissal = dismissal)
+        suspend fun first() = rules.all.arranged(flowOf(listOf(FeedGroup(null, recommended, null)))).toList()[0].single().videos
+        val once = first()
+        val own = once.filter { it.id.startsWith("n") }
+        assertEquals("the newest ones, but for the one opened", List(10) { "n${it + 1}" }.toSet(), own.map { it.id }.toSet())
+        assertEquals(own, once.take(20).filter { it.id.startsWith("n") })
+        assertEquals("the others stay in their order", List(30) { "r$it" }, once.map { it.id }.filter { it.startsWith("r") })
+        assertEquals(dismissal, own.single { it.id == "n5" }.dismissal)
+        val isOwn = once.map { it.id.startsWith("n") }
+        assertEquals("no more than two in a row", false, isOwn.windowed(3).any { three -> three.all { it } })
+        assertEquals("elsewhere each time", false, first().map { it.id } == once.map { it.id })
 
-        val kept = rules.all.arranged(KeptFeed(listOf(group("a", "d"), group("b", "e")), staying = 2), count = 3)
-        assertEquals(listOf(listOf("e"), listOf("a"), listOf("b"), listOf()), kept.groups.ids())
-        assertEquals("newer ones of them may come", 0, kept.staying)
-        assertEquals(listOf("e", "a", "b", "d"), rules.all.rearranged(group("a", "d", "b", "e").videos).map { it.id })
-        assertEquals("beside a video", listOf("d", "a"), rules.all.wanted(group("a", "d").videos, Unwanted(), rules.all.channels.value).map { it.id })
+        // Those that have been in sight wait until the others have been, too.
+        rules.all.onShown(List(10) { "n${it + 1}" })
+        while (rules.subscribed.queue(setOf("fav")).last().id != "n10") delay(20)
+        val next = first().map { it.id }.filter { it.startsWith("n") }.toSet()
+        assertEquals(setOf("n11", "n12", "n13") + List(7) { "n${it + 1}" }, next)
+        assertEquals("beside a video", listOf("n1", "r"), rules.all.wanted(listOf(Video("r", "", subtitle = "x"), upload("n1")), Unwanted(), rules.all.channels.await { it.isNotEmpty() }).map { it.id })
+        assertEquals("others may be of more interest", 0, rules.all.arranged(KeptFeed(listOf(group("a")), staying = 1), count = 3).staying)
     }
 
     @Test
-    fun `without the subscriptions there are the others`() = testWithFiles { scope ->
-        latest = { throw java.io.IOException() }
+    fun `there may be fewer of either`() = testWithFiles { scope ->
         val rules = Rules(scope)
-        assertEquals(listOf(listOf(listOf("a"))), rules.all.arranged(flowOf(listOf(group("a")))).toList().map { it.ids() })
-        latest = { error("Not to be asked for a guest") }
+        suspend fun all() = rules.all.arranged(flowOf(listOf(group("a", "b")))).toList().flatten().flatMap { it.videos }.map { it.id }
+        uploads = flow { throw java.io.IOException() }
+        assertEquals("without the subscriptions there are the others", listOf("a", "b"), all())
+        channels = listOf("fav")
+        uploads = flowOf(List(4) { upload("n$it") })
+        ages = flowOf(List(4) { "n$it" to 1.days }.toMap())
+        rules.like("fav")
+        rules.update()
+        assertEquals(listOf("a", "b", "n0", "n1", "n2", "n3"), all().sorted())
+
+        // Those that have been in sight make up for the ones that are missing.
+        val old = List(30) { "o$it" }
+        rules.shown.onShown(old)
+        while (rules.shown.unopened().size < old.size) delay(20)
+        val pages = rules.all.arranged(flowOf(listOf(FeedGroup(null, listOf(Video("a", "")) + old.map { Video(it, "") }, null)))).toList()
+        val isOwn = pages.flatten().flatMap { it.videos }.map { it.id.startsWith("n") }
+        assertEquals(31 + 4, isOwn.size)
+        assertEquals("they're among the first twenty all the same", 4, isOwn.take(20).count { it })
+        assertEquals("no more than two in a row", false, isOwn.windowed(3).any { three -> three.all { it } })
+
         accounts.value = accountsOf(null)
-        assertEquals(emptyList<Video>(), rules.subscribed.fresh())
+        assertNull("a guest has none", rules.subscribed.update())
     }
 
     @Test
-    fun `channels are asked for once a day, or after a change`() = testWithFiles { scope ->
+    fun `new uploads are told from old ones`() = testWithFiles { scope ->
         val rules = Rules(scope)
-        // One that's under way isn't begun again.
-        suspend fun learn(name: String) = kotlinx.coroutines.withTimeout(5_000) {
-            channels = listOf(name)
-            while (rules.subscribed.known() != setOf(name)) {
-                rules.subscribed.fresh()
-                kotlinx.coroutines.delay(20)
-            }
+        suspend fun queue() = rules.subscribed.queue(setOf("fav")).map { it.id }
+        uploads = flowOf(listOf(upload("live", isLive = true), upload("a"), upload("b")), listOf(upload("c"), upload("d")))
+        ages = flow { throw java.io.IOException() }
+        rules.update()
+        assertEquals("not without their ages", emptyList<String>(), queue())
+        ages = flowOf(mapOf("live" to null, "a" to 1.hours, "b" to 13.days), mapOf("c" to 14.days))
+        rules.update()
+        assertEquals(listOf("a", "b"), queue())
+        ages = flow { error("Not to be asked for again") }
+        now += 60 * 60_000L
+        uploads = flow {
+            emit(listOf(upload("live"), upload("new"), upload("a"), upload("found again")))
+            error("There's nothing new further on")
         }
-        suspend fun staysAs(name: String) {
-            repeat(5) {
-                rules.subscribed.fresh()
-                kotlinx.coroutines.delay(20)
-            }
-            assertEquals(setOf(name), rules.subscribed.known())
-        }
-        learn("one")
-        channels = listOf("two")
-        staysAs("one")
-        rules.subscribed.onChanged()
-        learn("two")
-        now += 25 * 60 * 60_000L
-        learn("three")
-        now += 25 * 60 * 60_000L
-        // It's more likely that YouTube hasn't told.
-        channels = emptyList()
-        staysAs("three")
+        rules.update()
+        assertEquals("one that has ended is new as well", listOf("live", "new", "a", "b"), queue())
+        now += 2 * 24 * 60 * 60_000L
+        ages = flowOf(mapOf("newer" to 1.days, "live" to 2.days))
+        uploads = flowOf(listOf(upload("newer"), upload("live")))
+        rules.update()
+        assertEquals("their time doesn't change", listOf("newer", "live", "new", "a"), queue())
+    }
+
+    @Test
+    fun `favourite channels are those watched again and again`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        val pages = listOf(
+            listOf(view("1", "a", 90), view("2", "a", 50), view("3", "b", 90)),
+            emptyList(),
+            listOf(view("4", "a", 70), view("4", "a", 70), view("5", "b", 10), view("6", "b", 90), view("7", "c", 90).copy(isShorts = true)),
+        )
+        history = { token -> (token?.toInt() ?: 0).let { HistoryPage(pages[it], "${it + 1}".takeIf { _ -> it < 2 }) } }
+        rules.favourites.sync()
+        assertEquals("the one of b that was only opened doesn't count", setOf("a"), rules.favourites.names.await { it.isNotEmpty() })
+        history = { error("Once is enough") }
+        rules.favourites.sync()
+        rules.favourites.learn(listOf(view("8", "b", 90)))
+        assertEquals(setOf("a", "b"), rules.favourites.names.await { it.size == 2 })
+        // They go as the last ones are of others.
+        rules.favourites.learn(List(299) { view("x$it", "x", 90) })
+        assertEquals(setOf("x"), rules.favourites.names.await { "a" !in it })
+    }
+
+    @Test
+    fun `how old it is is told in words`() {
+        fun assertAge(expected: Duration?, text: String?) = assertEquals(text, expected, ageOf(text))
+        assertAge(2.days, "Channel 24 • 298K views • 2 days ago")
+        assertAge(1.hours, "Streamed 1 hour ago")
+        assertAge(21.days, "x • 3w ago")
+        assertAge(60.days, "x • 2 mo. ago")
+        assertAge(5.minutes, "5 minutes ago")
+        assertAge(40.seconds, "40 seconds ago")
+        assertAge(365.days, "1 year ago")
+        assertAge(null, "Channel • 298K views")
+        assertAge(null, null)
     }
 
     @Test

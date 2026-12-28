@@ -121,7 +121,7 @@ hour, so it stops well before that, and with Android's Data Saver on it isn't do
 
 The beginning of the home feed is kept on the device (`KeptHome`), so there's something to watch right after the start, and
 without a network. What's in sight never changes by itself: the new videos come below it. If the last start was less than
-three hours ago and there are no subscriptions, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything. If
+three hours ago and there are no favourite channels yet, all the kept videos that haven't been in sight yet stay as well. Pulling the feed down replaces everything. If
 YouTube has nothing to give, videos from further down that haven't been in sight come to the top instead.
 
 While the player is getting ready, the app already connects to the server the video is on, and asks for its beginning along
@@ -235,8 +235,11 @@ The app arranges what YouTube recommends by rules of its own, on the home screen
   was published. The app learns what was watched earlier and on other devices from the account's history: the first time that
   takes a few minutes in the background. With Data Saver on, the old history isn't loaded.
 - The last video of the history stands first on the home screen if more than 10% of it is left.
-- Then come the channels you're subscribed to: up to 20 of their new videos that you haven't opened yet, and the ones YouTube
-  has recommended itself. They're the first below the player as well, and the first video of that list is what plays next.
+- Your favourite channels are found by the app itself: you're subscribed to them, and at least 3 of the last 300 videos of your
+  history are theirs and watched more than halfway. Up to 10 of their videos that are less than 15 days old and that you
+  haven't opened are among the first 20 on the home screen, in other places after each refresh. Those that have been on the
+  screen wait until the others have been, too. Videos of your other subscriptions come only when YouTube recommends them.
+- Below the player favourite channels are the first, and the first video of that list is what plays next.
 - Videos that have been on the screen but weren't opened go after the new ones for a day when the home screen is refreshed.
 - “Not interested” and “Don't recommend this channel” in a video's menu hide the video or the channel for good.
 

@@ -12,6 +12,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemStoryboard
 import com.liskovsoft.mediaserviceinterfaces.data.SponsorSegment
 import com.liskovsoft.youtubeapi.service.data.YouTubeMediaItem
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.take
@@ -92,9 +94,23 @@ class YouTubeRepository(
         emit(listOfNotNull(content.subscriptionsObserve.awaitCore()?.toFeedGroup()))
     }
 
-    /** The newest videos from the subscriptions that can be watched already. */
-    suspend fun latestFromSubscriptions(): List<Video> =
-        content.subscriptionsObserve.awaitCore()?.mediaItems.orEmpty().filter { it?.isUpcoming == false }.mapNotNull { it?.toVideo() }
+    /** The videos from the subscriptions that can be watched already, page by page, the newest first but for streams. */
+    fun uploads(): Flow<List<Video>> = flow {
+        var page = content.subscriptionsObserve.awaitCore()
+        while (page != null) {
+            emit(page.mediaItems.orEmpty().filter { it?.isUpcoming == false }.mapNotNull { it?.toVideo() })
+            page = if (page.nextPageKey == null) null else content.continueGroupObserve(page).awaitCore()
+        }
+    }
+
+    /** How old the same videos are, page by page. Null where YouTube doesn't tell. */
+    fun uploadAges(): Flow<Map<String, Duration?>> = flow {
+        var page = UploadRequests.page(null)
+        while (page != null) {
+            emit(page.mediaItems.orEmpty().mapNotNull { item -> item?.videoId?.let { it to ageOf(item.secondTitle?.toString()) } }.toMap())
+            page = page.nextPageKey?.let(UploadRequests::page)
+        }
+    }.flowOn(Dispatchers.IO)
 
     /** Those with new videos first, then the ones the user has looked at last. Empty for a guest. */
     suspend fun subscribedChannels(): List<SubscribedChannel> =

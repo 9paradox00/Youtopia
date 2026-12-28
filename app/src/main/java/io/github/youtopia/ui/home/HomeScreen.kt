@@ -375,7 +375,7 @@ private fun KeepPlaceOfReturned(feed: FeedState, gridState: LazyGridState) {
 /** Those that have been looked at make way for others the next time, see [io.github.youtopia.data.ShownVideos]. */
 @Composable
 private fun TellShown(gridState: LazyGridState) {
-    val shown = LocalContext.current.appContainer.shown
+    val recommendations = LocalContext.current.appContainer.recommendations
     LaunchedEffect(gridState) {
         snapshotFlow {
             val layout = gridState.layoutInfo
@@ -388,7 +388,7 @@ private fun TellShown(gridState: LazyGridState) {
             }.mapNotNull { videoIdOf(it.key) }
         }.distinctUntilChanged().collectLatest {
             delay(LOOK_MS)
-            shown.onShown(it)
+            recommendations.onShown(it)
         }
     }
 }
