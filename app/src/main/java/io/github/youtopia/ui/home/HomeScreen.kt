@@ -2,7 +2,6 @@ package io.github.youtopia.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -323,15 +322,13 @@ private fun AccountFeed(
 
     fun onUsed() = viewModel.pager.onUsed(items = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.plus(1 + USED_AHEAD) ?: 0)
     if (feed.isKept) LaunchedEffect(gridState) {
-        gridState.interactionSource.interactions.first { it is DragInteraction.Start }
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }.collect { onUsed() }
     }
 
-    val isRefreshing = feed.status == FeedStatus.Loading && feed.sections.isNotEmpty()
     // Started once there's something to watch: what Android and the startup measurements count.
     ReportDrawnWhen { feed.sections.isNotEmpty() || feed.status is FeedStatus.Failed || feed.status == FeedStatus.End }
     RefreshStringBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = feed.isRefreshing,
         onRefresh = viewModel::refresh,
         gridState = gridState,
         contentPadding = contentPadding,

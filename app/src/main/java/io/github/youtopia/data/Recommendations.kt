@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
 
 /** What isn't to be recommended. */
@@ -58,15 +59,20 @@ class Recommendations(
         return FeedGroup(page.title, videos.unseenFirst(seen), page.next?.let { { nextWanted(it, known, seen) } })
     }
 
-    /** As many as [count] videos of what's kept from the last time, those that haven't been in sight first. */
-    suspend fun arranged(groups: List<FeedGroup>, count: Int): List<FeedGroup> {
+    /** As many as [count] videos of what's kept from the last time, those that haven't been in sight first. Only these stay. */
+    suspend fun arranged(kept: KeptFeed, count: Int): KeptFeed {
         val seen = shown.unopened()
         val known = known()
-        val wanted = groups.map { FeedGroup(it.title, it.wanted(known), it.next) }
+        val wanted = kept.groups.map { FeedGroup(it.title, it.wanted(known), it.next) }
         val (old, new) = wanted.flatMap { group -> group.videos.map { group to it } }.partition { (group, video) -> !group.isShorts && video.id in seen }
         val first = new.take(count)
-        return first.groupBy({ it.first }, { it.second }).map { (group, videos) -> FeedGroup(group.title, videos, group.next) } +
-            FeedGroup(title = null, old.take(count - first.size).map { it.second }, next = null)
+        val staying = wanted.take(kept.staying)
+        val groups = first.groupBy({ it.first }, { it.second })
+        return KeptFeed(
+            groups = groups.map { (group, videos) -> FeedGroup(group.title, videos, group.next) } +
+                FeedGroup(title = null, old.take(count - first.size).map { it.second }, next = null),
+            staying = groups.keys.count { it in staying },
+        )
     }
 
     /** Those that may be recommended beside a video. */
@@ -90,3 +96,16 @@ class Recommendations(
 }
 
 private fun List<Video>.unseenFirst(seen: Set<String>) = partition { it.id in seen }.let { (old, new) -> new + old }
+
+/**
+ * The same feed, or [AppError.NoVideos] if nothing comes the second time either. The core doesn't tell a refusal from an
+ * empty feed, and the next moment YouTube may well answer.
+ */
+fun Flow<List<FeedGroup>>.neverEmpty(): Flow<List<FeedGroup>> = flow {
+    var isEmpty = true
+    collect { groups ->
+        if (groups.any { it.videos.isNotEmpty() }) isEmpty = false
+        emit(groups)
+    }
+    if (isEmpty) throw AppException(AppError.NoVideos)
+}.retry(1) { it.toAppError() == AppError.NoVideos }

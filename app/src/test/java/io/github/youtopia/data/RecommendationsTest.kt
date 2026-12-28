@@ -3,8 +3,10 @@ package io.github.youtopia.data
 import android.app.Application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -72,8 +74,23 @@ class RecommendationsTest {
     fun `what's kept begins with what hasn't been in sight`() = testWithFiles { scope ->
         val rules = Rules(scope)
         rules.show("a", "b", "c")
-        assertEquals(listOf(listOf("d"), listOf("e"), listOf("a")), rules.all.arranged(listOf(group("a", "b", "d"), group("c", "e")), count = 3).ids())
-        assertEquals(listOf(listOf("d"), listOf()), rules.all.arranged(listOf(group("a", "b", "d"), group("c", "e")), count = 1).ids())
+        suspend fun arranged(staying: Int, count: Int) = rules.all.arranged(KeptFeed(listOf(group("a", "b", "d"), group("c", "e")), staying), count)
+        val feed = arranged(staying = 2, count = 3)
+        assertEquals(listOf(listOf("d"), listOf("e"), listOf("a")), feed.groups.ids())
+        assertEquals("not the one that has been in sight", 2, feed.staying)
+        assertEquals(listOf(listOf("d"), listOf()), arranged(staying = 2, count = 1).groups.ids())
+        assertEquals("they're old", 0, arranged(staying = 0, count = 3).staying)
+    }
+
+    @Test
+    fun `a feed without videos is asked for again, once`() = runBlocking {
+        var asked = 0
+        fun feed(answers: List<List<FeedGroup>?>) = flow { answers[asked++]?.let { emit(it) } }.neverEmpty()
+        assertEquals(listOf(listOf(listOf("a"))), feed(listOf(null, listOf(group("a")))).toList().map { it.ids() })
+        asked = 0
+        val failure = runCatching { feed(listOf(null, listOf(group()), listOf(group("a")))).toList() }.exceptionOrNull()
+        assertEquals(AppError.NoVideos, failure?.toAppError())
+        assertEquals(2, asked)
     }
 
     @Test

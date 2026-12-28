@@ -13,6 +13,9 @@ sealed interface AppError {
      */
     data class VideoUnavailable(val reason: String?, val needsAccount: Boolean = false) : AppError
 
+    /** YouTube has answered, but with nothing where there should be something. */
+    data object NoVideos : AppError
+
     data object Unknown : AppError
 }
 

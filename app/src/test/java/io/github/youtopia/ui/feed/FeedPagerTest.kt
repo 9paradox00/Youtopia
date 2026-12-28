@@ -1,7 +1,9 @@
 package io.github.youtopia.ui.feed
 
 import io.github.youtopia.data.AppError
+import io.github.youtopia.data.AppException
 import io.github.youtopia.data.FeedGroup
+import io.github.youtopia.data.KeptFeed
 import io.github.youtopia.data.Video
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -134,7 +136,7 @@ class FeedPagerTest {
     @Test
     fun whatIsKeptGivesWayToTheNewOnes() {
         val feed = MutableSharedFlow<List<FeedGroup>>()
-        pager.load(kept = { listOf(group(null, "a", "b")) }) { feed }
+        pager.load(kept = { KeptFeed(listOf(group(null, "a", "b"))) }) { feed }
         assertEquals(listOf("ab"), sections)
         assertEquals(true, pager.state.value.isKept)
         val generation = pager.state.value.generation
@@ -147,7 +149,7 @@ class FeedPagerTest {
     @Test
     fun newOnesComeAfterWhatIsBeingLookedAt() {
         val feed = MutableSharedFlow<List<FeedGroup>>()
-        pager.load(kept = { listOf(group(null, "a", "b"), FeedGroup(null, videos("s", "t", shorts = true), null), group(null, "c", "d")) }) { feed }
+        pager.load(kept = { KeptFeed(listOf(group(null, "a", "b"), FeedGroup(null, videos("s", "t", shorts = true), null), group(null, "c", "d"))) }) { feed }
         val generation = pager.state.value.generation
         pager.onUsed(4)
         pager.onUsed(1)
@@ -162,9 +164,40 @@ class FeedPagerTest {
     }
 
     @Test
+    fun recentOnesStayWithoutHavingBeenSeen() {
+        val feed = MutableSharedFlow<List<FeedGroup>>()
+        val kept = KeptFeed(listOf(FeedGroup(null, videos("s", "t", shorts = true), null), group(null, "a", "b"), group(null, "seen")), staying = 2)
+        pager.load(kept = { kept }) { feed }
+        val generation = pager.state.value.generation
+        runBlocking { feed.emit(listOf(group(null, "c", "seen"))) }
+        assertEquals(listOf("st", "ab", "cseen"), sections)
+        assertEquals(generation, pager.state.value.generation)
+        assertEquals("nothing comes in their place", false, pager.state.value.isRefreshing)
+        pager.refresh()
+        assertEquals(true, pager.state.value.isRefreshing)
+        runBlocking { feed.emit(listOf(group(null, "d"))) }
+        assertEquals(listOf("d"), sections)
+    }
+
+    @Test
+    fun whatIsKeptStaysWhenNothingComes() {
+        var answer: List<FeedGroup>? = null
+        pager.load(kept = { KeptFeed(listOf(group(null, "a")), staying = 1) }) { flow { emit(answer ?: throw AppException(AppError.NoVideos)) } }
+        assertEquals(listOf("a"), sections)
+        assertEquals("told of below them", FeedStatus.Failed(AppError.NoVideos, isMore = true), status)
+        answer = listOf(group(null, "b"))
+        pager.retry()
+        assertEquals(listOf("a", "b"), sections)
+        assertEquals(FeedStatus.End, status)
+        answer = null
+        pager.refresh()
+        assertEquals("nor do they go when asked for by hand", listOf("a", "b"), sections)
+    }
+
+    @Test
     fun sameVideoIsNeverThereTwice() {
         val feed = MutableSharedFlow<List<FeedGroup>>()
-        pager.load(kept = { listOf(group(null, "a", "b"), group(null, "b", "c"), group(null, "a")) }) { feed }
+        pager.load(kept = { KeptFeed(listOf(group(null, "a", "b"), group(null, "b", "c"), group(null, "a"))) }) { feed }
         assertEquals(listOf("ab", "c"), sections)
         pager.onUsed(3)
         runBlocking { feed.emit(listOf(group(null, "c", "d"), group(null, "d", "b", "e"))) }
@@ -173,7 +206,7 @@ class FeedPagerTest {
 
     @Test
     fun whatIsKeptStaysWithoutTheNetwork() {
-        pager.load(kept = { listOf(group(null, "a")) }) { flow { throw IOException() } }
+        pager.load(kept = { KeptFeed(listOf(group(null, "a"))) }) { flow { throw IOException() } }
         assertEquals(listOf("a"), sections)
         assertEquals(FeedStatus.Failed(AppError.Network, isMore = false), status)
         pager.load { flowOf(listOf(group(null, "b"))) }

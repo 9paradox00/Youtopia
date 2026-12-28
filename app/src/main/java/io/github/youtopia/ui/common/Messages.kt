@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.first
 fun AppError.message(): String = when (this) {
     AppError.Network -> stringResource(R.string.network_error)
     is AppError.VideoUnavailable -> reason ?: stringResource(R.string.video_unavailable)
+    AppError.NoVideos -> stringResource(R.string.feed_empty)
     AppError.Unknown -> stringResource(R.string.unknown_error)
 }
 

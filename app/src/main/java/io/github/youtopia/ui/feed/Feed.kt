@@ -180,7 +180,7 @@ fun Feed(
         }
 
         if (status is FeedStatus.Failed && status.isMore) fullWidthItem("more error") { ErrorRow(status, onRetry) }
-        if (status == FeedStatus.LoadingMore) {
+        if (status == FeedStatus.LoadingMore || state.isKept && status == FeedStatus.Loading) {
             fullWidthItem("loading more") {
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Cassette() }
             }

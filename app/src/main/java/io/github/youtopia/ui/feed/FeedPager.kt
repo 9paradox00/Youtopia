@@ -3,6 +3,7 @@ package io.github.youtopia.ui.feed
 import android.util.Log
 import io.github.youtopia.data.AppError
 import io.github.youtopia.data.FeedGroup
+import io.github.youtopia.data.KeptFeed
 import io.github.youtopia.data.Video
 import io.github.youtopia.data.safeDescription
 import io.github.youtopia.data.toAppError
@@ -19,6 +20,9 @@ import kotlinx.coroutines.launch
 data class FeedSection(val videos: List<Video>) {
     /** Shown as a row of their own. */
     val isShorts: Boolean = videos.isNotEmpty() && videos.all { it.isShorts }
+
+    /** How many places it takes. */
+    val items: Int get() = if (isShorts) 1 else videos.size
 }
 
 sealed interface FeedStatus {
@@ -40,7 +44,12 @@ data class FeedState(
     val generation: Int = 0,
     /** Whether the videos are from the last time, and the feed itself is still on its way. */
     val isKept: Boolean = false,
-)
+    /** Whether what was kept has stayed, and the feed comes after it. */
+    val isAdded: Boolean = false,
+) {
+    /** Whether others are about to come in place of the videos. */
+    val isRefreshing: Boolean get() = status == FeedStatus.Loading && sections.isNotEmpty() && !isKept && !isAdded
+}
 
 /**
  * Moves the videos that would be left alone in a row before the Shorts to after them, for there to be no holes between.
@@ -64,8 +73,8 @@ private fun List<FeedSection>.firstItems(count: Int): List<FeedSection> {
     return mapNotNull { section ->
         when {
             left <= 0 -> null
-            section.isShorts -> section.also { left-- }
-            else -> FeedSection(section.videos.take(left)).also { left -= it.videos.size }
+            section.isShorts -> section.also { left -= it.items }
+            else -> FeedSection(section.videos.take(left)).also { left -= it.items }
         }
     }
 }
@@ -120,21 +129,24 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
      *
      * @param kept what to show until it comes, from the last time
      */
-    fun load(kept: suspend () -> List<FeedGroup> = { emptyList() }, source: () -> Flow<List<FeedGroup>>) {
+    fun load(kept: suspend () -> KeptFeed = { KeptFeed() }, source: () -> Flow<List<FeedGroup>>) {
         this.source = source
         usedItems = 0
         _state.update { FeedState(generation = it.generation + 1) }
         launch(FeedStatus.Loading, isMore = false) {
             val ids = HashSet<String>()
-            val sections = kept().map { group -> FeedSection(group.videos.filter { ids.add(it.id) }) }.filter { it.videos.isNotEmpty() }
+            val feed = kept()
+            val all = feed.groups.map { group -> FeedSection(group.videos.filter { ids.add(it.id) }) }
+            onUsed(all.take(feed.staying).sumOf { it.items })
+            val sections = all.filter { it.videos.isNotEmpty() }
             if (sections.isNotEmpty()) _state.update { it.copy(sections = sections, isKept = true) }
             loadAnew()
         }
     }
 
     /**
-     * The user looks through what's there from the last time. The new videos won't take its place then but come after it, not
-     * to pull it away from under the finger.
+     * The user sees what's there from the last time. The new videos won't take its place then but come after it, not to pull
+     * it away from before the eyes.
      *
      * @param items how many have been in sight, a row of Shorts being one of them
      */
@@ -145,6 +157,7 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     /** Loads the feed anew. What's there stays until the first page arrives. */
     fun refresh() {
         usedItems = 0
+        _state.update { it.copy(isKept = false, isAdded = false) }
         launch(FeedStatus.Loading, isMore = false) { loadAnew() }
     }
 
@@ -153,15 +166,17 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
         seen.clear()
         var sections = emptyList<FeedSection>()
         var generation = _state.value.generation + 1
+        var isAdded = false
         source().collect { groups ->
             val shown = _state.value
             if (shown.isKept && usedItems > 0) {
                 sections = shown.sections.firstItems(usedItems)
                 generation = shown.generation
+                isAdded = true
                 sections.forEach { section -> section.videos.forEach { seen += it.id } }
             }
             sections = sections + groups.mapNotNull(::addGroup)
-            if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation)
+            if (sections.isNotEmpty()) _state.value = FeedState(sections, FeedStatus.Loading, generation, isAdded = isAdded)
         }
         // With a single group its next pages belong right under it.
         lastSectionIsOpen = sections.size == 1 && continuations.size == 1
@@ -198,8 +213,10 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
     fun remove(isUnwanted: (Video) -> Boolean) = _state.update { it.without(isUnwanted) }
 
     /** Repeats what has failed. */
-    fun retry() {
-        if ((_state.value.status as? FeedStatus.Failed)?.isMore == true) loadMore() else refresh()
+    fun retry() = when {
+        _state.value.isKept -> launch(FeedStatus.Loading, isMore = false) { loadAnew() }
+        (_state.value.status as? FeedStatus.Failed)?.isMore == true -> loadMore()
+        else -> refresh()
     }
 
     private fun addGroup(group: FeedGroup): FeedSection? {
@@ -234,7 +251,9 @@ class FeedPager(private val scope: CoroutineScope, private val continuesShorts: 
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Couldn't load a feed: ${e.safeDescription}")
-                FeedStatus.Failed(e.toAppError(), isMore)
+                val error = e.toAppError()
+                // There are some already, so it's only that no others come after them.
+                FeedStatus.Failed(error, isMore || error == AppError.NoVideos && _state.value.isKept)
             }
             _state.update { it.copy(status = result) }
         }

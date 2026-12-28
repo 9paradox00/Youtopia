@@ -19,6 +19,9 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** @property staying how many of the first groups are still new enough to stay when the feed itself comes, seen or not */
+data class KeptFeed(val groups: List<FeedGroup> = emptyList(), val staying: Int = 0)
+
 /**
  * The beginning of the home feed as it was the last time, for there to be something to watch before YouTube answers.
  *
@@ -26,7 +29,12 @@ import kotlinx.serialization.json.Json
  *
  * @param account whose it is, once it's known
  */
-class KeptHome(file: File, private val scope: CoroutineScope, private val account: suspend () -> String) {
+class KeptHome(
+    file: File,
+    private val scope: CoroutineScope,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val account: suspend () -> String,
+) {
     private val store: DataStore<Kept> = DataStoreFactory.create(
         serializer = KeptSerializer,
         corruptionHandler = ReplaceFileCorruptionHandler { Kept() },
@@ -34,15 +42,17 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
     )
 
     /** Empty if there's none, or if it's of another account. */
-    suspend fun groups(): List<FeedGroup> {
+    suspend fun feed(): KeptFeed {
         val kept = try {
             store.data.first()
         } catch (e: IOException) {
             Log.w(TAG, "Couldn't read it: ${e.safeDescription}")
-            return emptyList()
+            return KeptFeed()
         }
-        if (kept.account != account()) return emptyList()
-        return kept.groups.map { group -> FeedGroup(title = null, group.map { it.video.copy(dismissal = it.dismissal, isRecommended = true) }, next = null) }
+        if (kept.account != account()) return KeptFeed()
+        val groups = kept.groups.map { group -> FeedGroup(title = null, group.map { it.video.copy(dismissal = it.dismissal, isRecommended = true) }, next = null) }
+        // The clock may have been set back.
+        return KeptFeed(groups, staying = if (now() - kept.atMs in 0..<RECENT_MS) groups.size else 0)
     }
 
     /** The same [feed], the beginning of which is kept as it comes. */
@@ -57,7 +67,7 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
             val videos = new.map { group -> group.videos.filter { !it.isLive }.map { KeptVideo(it.copy(dismissal = null, isRecommended = false), it.dismissal) } }
             groups = groups + videos.filter { it.isNotEmpty() }
             count = groups.sumOf { it.size }
-            if (count > 0) edit { Kept(account, groups.first(MAX_KEPT)) }
+            if (count > 0) edit { Kept(account, groups.first(MAX_KEPT), now()) }
         }
     }
 
@@ -78,7 +88,7 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
     }
 
     @Serializable
-    private data class Kept(val account: String = "", val groups: List<List<KeptVideo>> = emptyList())
+    private data class Kept(val account: String = "", val groups: List<List<KeptVideo>> = emptyList(), val atMs: Long = 0)
 
     /** A video doesn't take its dismissal along by itself. */
     @Serializable
@@ -101,5 +111,8 @@ class KeptHome(file: File, private val scope: CoroutineScope, private val accoun
 
         /** For there to be enough of those that haven't been in sight yet. */
         const val MAX_KEPT = 60
+
+        /** After that others are likely to be of more interest. */
+        const val RECENT_MS = 3 * 60 * 60_000L
     }
 }

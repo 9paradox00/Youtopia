@@ -39,7 +39,7 @@ data class PlaybackStatus(
             null -> null
             AppError.Network -> NETWORK
             is AppError.VideoUnavailable -> UNAVAILABLE
-            AppError.Unknown -> UNKNOWN
+            AppError.NoVideos, AppError.Unknown -> UNKNOWN
         },
         REASON to (error as? AppError.VideoUnavailable)?.reason,
         NEEDS_ACCOUNT to needsAccount,

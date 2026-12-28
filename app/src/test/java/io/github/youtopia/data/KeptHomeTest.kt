@@ -30,18 +30,19 @@ class KeptHomeTest {
     val folder = TemporaryFolder()
 
     private var account = "1"
-    private val home by lazy { KeptHome(File(folder.root, "home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)) { account } }
+    private var now = 1_000_000_000L
+    private val home by lazy { KeptHome(File(folder.root, "home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), { now }) { account } }
 
     private fun group(vararg ids: String) = FeedGroup(null, ids.map { Video(it, "Title $it", dismissal = Dismissal("token $it")) }, next = { null })
 
     private fun load(feed: Flow<List<FeedGroup>>) = runBlocking { home.keeping(feed).toList() }
 
-    private fun kept() = runBlocking { home.groups() }
+    private fun kept() = runBlocking { home.feed().groups }
 
     /** The file is written in its own time. */
     private fun assertKept(vararg groups: List<String>) = runBlocking {
         val expected = groups.toList()
-        suspend fun ids() = home.groups().map { group -> group.videos.map { it.id } }
+        suspend fun ids() = home.feed().groups.map { group -> group.videos.map { it.id } }
         withTimeoutOrNull(2_000) { while (ids() != expected) delay(10) }
         assertEquals(expected, ids())
     }
@@ -56,6 +57,19 @@ class KeptHomeTest {
         assertEquals("it may still be dismissed", Dismissal("token a"), kept()[0].videos[0].dismissal)
         load(flowOf(listOf(group("d"))))
         assertKept(listOf("d"))
+    }
+
+    @Test
+    fun recentOnesStay() {
+        load(flowOf(listOf(group("a"), group("b"))))
+        assertKept(listOf("a"), listOf("b"))
+        fun staying() = runBlocking { home.feed().staying }
+        now += 2 * 60 * 60_000L
+        assertEquals(2, staying())
+        now += 2 * 60 * 60_000L
+        assertEquals(0, staying())
+        now -= 24 * 60 * 60_000L
+        assertEquals("the clock has been set back", 0, staying())
     }
 
     @Test

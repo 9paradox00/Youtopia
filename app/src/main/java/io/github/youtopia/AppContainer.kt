@@ -25,6 +25,7 @@ import io.github.youtopia.data.EndlessShorts
 import io.github.youtopia.data.FeedGroup
 import io.github.youtopia.data.GuestHome
 import io.github.youtopia.data.HttpStack
+import io.github.youtopia.data.KeptFeed
 import io.github.youtopia.data.KeptHome
 import io.github.youtopia.data.Mark
 import io.github.youtopia.data.MarkRepository
@@ -32,6 +33,7 @@ import io.github.youtopia.data.ProoflessClients
 import io.github.youtopia.data.QuickClient
 import io.github.youtopia.data.QuickStreams
 import io.github.youtopia.data.Recommendations
+import io.github.youtopia.data.neverEmpty
 import io.github.youtopia.data.RememberedDns
 import io.github.youtopia.data.ShownVideos
 import io.github.youtopia.data.StreamCheck
@@ -103,16 +105,16 @@ class AppContainer(val context: Context) {
     private val guestHome by lazy { GuestHome(history::lastWatched, youTube::related, youTube::popular) }
     /** The feed of the selected account, or the one for a guest. */
     fun home(): Flow<List<FeedGroup>> =
-        keptHome.keeping(recommendations.arranged(if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()))
+        keptHome.keeping(recommendations.arranged((if (accounts.state.value?.selected != null) youTube.home() else guestHome.videos()).neverEmpty()))
             // Not before, so as not to slow the feed down.
             .onCompletion { problem -> if (problem == null) watched.sync() }
 
     private val keptHome by lazy {
-        KeptHome(context.filesDir.resolve("home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), ::account)
+        KeptHome(context.filesDir.resolve("home.json"), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), account = ::account)
     }
 
     /** What to show until [home] comes: enough to scroll through meanwhile. */
-    suspend fun keptBeginning(): List<FeedGroup> = recommendations.arranged(keptHome.groups(), count = 24)
+    suspend fun keptBeginning(): KeptFeed = recommendations.arranged(keptHome.feed(), count = 24)
 
     val blacklist by lazy {
         Blacklist(context.filesDir.resolve("blacklist.json"), accounts.state, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), tell = youTube::dismiss)

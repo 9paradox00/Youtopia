@@ -291,7 +291,7 @@ fun VideoDownload.statusText(): String = when (state) {
         else stringResource(R.string.downloaded_of, percentText(state.progress), sizeText(totalBytes))
     is DownloadState.Waiting -> stringResource(if (state.isOffline) R.string.download_waits_for_network else R.string.download_waits)
     is DownloadState.Failed -> when (val error = state.error) {
-        null, AppError.Unknown -> stringResource(R.string.download_failed)
+        null, AppError.NoVideos, AppError.Unknown -> stringResource(R.string.download_failed)
         AppError.Network -> stringResource(R.string.download_interrupted)
         is AppError.VideoUnavailable -> error.reason ?: stringResource(R.string.cannot_download)
     }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.FeedGroup
+import io.github.youtopia.data.KeptFeed
 import io.github.youtopia.data.Recommendations
 import io.github.youtopia.data.Video
 import io.github.youtopia.ui.feed.FeedPager
@@ -43,7 +44,7 @@ class AccountFeedViewModel(
     blacklist: Blacklist? = null,
     recommendations: Recommendations? = null,
     getReady: suspend (first: Video) -> Unit = {},
-    kept: suspend () -> List<FeedGroup> = { emptyList() },
+    kept: suspend () -> KeptFeed = { KeptFeed() },
     source: () -> Flow<List<FeedGroup>>,
 ) : ViewModel() {
     val pager = FeedPager(viewModelScope, continuesShorts = isForShorts)
