@@ -86,6 +86,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -183,6 +185,14 @@ fun HomeScreen(
         isShortAwaited = false
         chosenTab = Tab.Remote
         onRemoteOpened()
+    }
+
+    // Without a TV there's nothing to control.
+    LaunchedEffect(Unit) {
+        snapshotFlow { tvs.saved.isEmpty() }.drop(1).filter { it }.collect {
+            remoteSheet = null
+            if (chosenTab == Tab.Remote) chosenTab = Tab.Home
+        }
     }
 
     fun onTabClick(clicked: Tab) {
@@ -283,8 +293,8 @@ fun HomeScreen(
                     GlassNavigationItem(stringResource(R.string.downloads), ImageVector.vectorResource(R.drawable.ic_download)) {
                         onTabClick(Tab.Downloads)
                     },
-                    // Not to be taken from under the finger if the TV goes.
-                    if (tvs.inReach.isEmpty() && tab != Tab.Remote) null
+                    // The first TV is only saved once it's connected to, with this tab open already.
+                    if (tvs.saved.isEmpty() && tab != Tab.Remote) null
                     else GlassNavigationItem(stringResource(R.string.remote), ImageVector.vectorResource(R.drawable.ic_remote)) { onTabClick(Tab.Remote) },
                 ),
                 selected = tab.ordinal,

@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,7 +83,7 @@ import kotlinx.coroutines.launch
  * Which TV to use. It's always asked, also while there's only one: another may not have answered yet, and somebody may be
  * watching this one.
  *
- * @param canManage whether the TVs can be renamed as well
+ * @param canManage whether the saved TVs can be renamed and removed as well: those that aren't in reach are shown for that, too
  * @param current the id of the one that's used now
  */
 @Composable
@@ -123,7 +124,13 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
                 return@Column
             }
             renamed?.let { tv ->
-                Renaming(tv) {
+                Renaming(
+                    tv,
+                    onRemove = {
+                        app.tvs.forget(tv)
+                        renamed = null
+                    }.takeIf { state.saved.any { it.id == tv.id } },
+                ) {
                     app.tvs.rename(tv, it)
                     renamed = null
                 }
@@ -133,10 +140,11 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
                 Box(Modifier.weight(1f)) { SheetHeading(stringResource(R.string.tv_choose)) }
                 if (state.isLooking) SmallCassette(Modifier.padding(end = 12.dp))
             }
-            state.inReach.forEach { tv ->
+            val absent = if (canManage) state.saved.filter { tv -> state.inReach.none { it.id == tv.id } } else emptyList()
+            (state.inReach + absent).forEach { tv ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val app = if (tv.isSmartTube) SMART_TUBE else stringResource(R.string.tv_youtube_ads)
-                    TvRow(R.drawable.ic_tv, tv.title, app, Modifier.weight(1f), isCurrent = tv.id == current) { onSelect(tv) }
+                    TvRow(R.drawable.ic_tv, tv.title, app, Modifier.weight(1f), isCurrent = tv.id == current, isEnabled = tv !in absent) { onSelect(tv) }
                     if (canManage) IconButton({ renamed = tv }.felt()) { Icon(Icons.Default.Edit, stringResource(R.string.tv_rename), Modifier.size(22.dp)) }
                 }
             }
@@ -162,9 +170,9 @@ internal fun Hint(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-internal fun TvRow(icon: Int, title: String, note: String?, modifier: Modifier = Modifier, isCurrent: Boolean = false, onClick: () -> Unit) = Row(
-    modifier.fillMaxWidth().semantics { if (isCurrent) selected = true }.clip(panelShape(16.dp)).clickable(role = Role.Button, onClick = onClick.felt())
-        .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+internal fun TvRow(icon: Int, title: String, note: String?, modifier: Modifier = Modifier, isCurrent: Boolean = false, isEnabled: Boolean = true, onClick: () -> Unit) = Row(
+    modifier.fillMaxWidth().semantics { if (isCurrent) selected = true }.clip(panelShape(16.dp)).clickable(isEnabled, role = Role.Button, onClick = onClick.felt())
+        .alpha(if (isEnabled) 1f else DISABLED).heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(14.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -176,15 +184,21 @@ internal fun TvRow(icon: Int, title: String, note: String?, modifier: Modifier =
     if (isCurrent) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
 }
 
-/** @param onDone is given what to call it, or nothing for the name it has by itself */
+/**
+ * @param onRemove null if it isn't saved
+ * @param onDone is given what to call it, or nothing for the name it has by itself
+ */
 @Composable
-private fun Renaming(tv: KnownTv, onDone: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Renaming(tv: KnownTv, onRemove: (() -> Unit)?, onDone: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val text = rememberTextFieldState(tv.title)
     val done = { onDone(text.text.toString()) }
     SheetHeading(stringResource(R.string.tv_rename))
     Field(text, tv.name, KeyboardType.Text, maxLength = 40, isCode = false, done)
     Hint(stringResource(R.string.tv_rename_hint, tv.name))
-    Button(done.felt(), Modifier.align(Alignment.End).padding(end = 4.dp)) { Text(stringResource(R.string.save)) }
+    Row(Modifier.align(Alignment.End).padding(end = 4.dp), Arrangement.spacedBy(8.dp)) {
+        if (onRemove != null) TextButton(onRemove.felt()) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+        Button(done.felt()) { Text(stringResource(R.string.save)) }
+    }
 }
 
 @Composable

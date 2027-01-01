@@ -92,8 +92,10 @@ class TvRepositoryTest {
         var takesFull = false
         val asked = mutableListOf<Pair<List<String?>, Boolean>>()
         var wait: CompletableDeferred<Unit>? = null
+        var onAsked = {}
         override suspend fun near(waitMs: Int, addresses: List<InetAddress>, isEverywhere: Boolean): List<NearTv> {
             asked += addresses.map { it.hostAddress } to isEverywhere
+            onAsked()
             wait?.await()
             return if (isOffline) throw IOException() else there
         }
@@ -198,6 +200,108 @@ class TvRepositoryTest {
         look.join()
         assertEquals("room", tvs.state.value.inReach.single().id)
         assertFalse(tvs.state.value.isLooking)
+    }
+
+    private fun saved(vararg ids: String) = ids.joinToString(",", "[", "]") { """{"id":"$it","name":"$it","isSmartTube":true,"lounge":"$it"}""" }
+
+    private fun near(vararg ids: String) = ids.map { room.copy(id = it, name = it) }
+
+    @Test
+    fun `those that are saved are known before any is looked for`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room", "kitchen")
+        assertEquals(listOf("room", "kitchen"), repository(backgroundScope).state.value.saved.map { it.id })
+        assertTrue(ways.asked.isEmpty())
+    }
+
+    @Test
+    fun `one that's only nearby isn't saved`() = test { tvs ->
+        tvs.found()
+        assertTrue(tvs.state.value.saved.isEmpty())
+        backgroundScope.launch { tvs.openSaved() }
+        assertNull(tvs.control.value)
+        tvs.opened()
+        assertEquals("room", tvs.state.value.saved.single().id)
+    }
+
+    @Test
+    fun `the last used opens as soon as it's found, and another once it isn't`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room", "kitchen")
+        for ((there, opened) in listOf(near("kitchen", "room") to "room", near("kitchen") to "kitchen")) {
+            ways.there = there
+            val tvs = repository(backgroundScope)
+            ways.wait = CompletableDeferred()
+            val opening = backgroundScope.launch { tvs.openSaved() }
+            assertNull(tvs.control.value)
+            ways.wait!!.complete(Unit)
+            assertEquals(opened, tvs.control.value?.tv?.id)
+            opening.cancel()
+            tvs.close()
+            assertNull(tvs.control.value)
+        }
+    }
+
+    @Test
+    fun `another one isn't opened while the last used may still be found`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room", "kitchen")
+        ways.there = near("kitchen")
+        val tvs = repository(backgroundScope)
+        var isSecond = false
+        ways.onAsked = { if (isSecond) ways.wait = CompletableDeferred() else isSecond = true }
+        backgroundScope.launch { tvs.openSaved() }
+        assertEquals(listOf("kitchen"), tvs.state.value.inReach.map { it.id })
+        assertNull(tvs.control.value)
+        ways.there = near("room")
+        ways.wait!!.complete(Unit)
+        assertEquals("room", tvs.control.value?.tv?.id)
+    }
+
+    @Test
+    fun `a forgotten one is gone, and the next one takes its place`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room", "kitchen")
+        ways.there = near("room", "kitchen")
+        val tvs = repository(backgroundScope)
+        backgroundScope.launch { tvs.openSaved() }
+        assertEquals("room", tvs.control.value?.tv?.id)
+        tvs.forget(tvs.control.value!!.tv)
+        assertEquals("kitchen", tvs.control.value?.tv?.id)
+        assertEquals(listOf("kitchen"), tvs.state.value.saved.map { it.id })
+        tvs.forget(tvs.control.value!!.tv)
+        assertNull(tvs.control.value)
+        assertTrue(tvs.state.value.saved.isEmpty())
+        assertEquals("[]", kept)
+    }
+
+    @Test
+    fun `one that isn't there can be forgotten as well, also while it's watched along with`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room", "kitchen")
+        ways.there = near("room")
+        val tvs = repository(backgroundScope)
+        tvs.forget(tvs.state.value.saved.last())
+        val control = tvs.opened()
+        tvs.keepAlong(control)
+        tvs.forget(control.tv)
+        assertFalse(control.job.isActive)
+        assertEquals("[]", kept)
+    }
+
+    @Test
+    fun `those of one network aren't in reach in another, and who waits for one has it looked for`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room")
+        ways.there = near("room")
+        val tvs = repository(backgroundScope)
+        tvs.onNetwork("home")
+        assertTrue("nobody has asked", ways.asked.isEmpty())
+        tvs.found()
+        tvs.onNetwork("home")
+        assertEquals(1, tvs.state.value.inReach.size)
+        tvs.onNetwork(null)
+        assertTrue(tvs.state.value.inReach.isEmpty())
+        ways.there = emptyList()
+        backgroundScope.launch { tvs.openSaved() }
+        assertNull(tvs.control.value)
+        ways.there = near("room")
+        tvs.onNetwork("home")
+        assertEquals("room", tvs.control.value?.tv?.id)
     }
 
     @Test

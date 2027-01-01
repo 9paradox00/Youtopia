@@ -9,10 +9,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
@@ -86,15 +88,14 @@ class TvRepository(
     /**
      * @property inReach those that can be used now, the last used first
      * @property isLooking whether there may be more in a moment
+     * @property saved those that have been used, until they're forgotten, the last used first. They needn't be in reach.
      */
-    data class State(val inReach: List<KnownTv> = emptyList(), val isLooking: Boolean = false)
+    data class State(val inReach: List<KnownTv> = emptyList(), val isLooking: Boolean = false, val saved: List<KnownTv> = emptyList())
 
-    private val _state = MutableStateFlow(State())
-    val state: StateFlow<State> = _state.asStateFlow()
-
-    /** All of them, the last used first. */
     private val beforeMute = mutableMapOf<String, Float>()
     private val lastPlaying = mutableMapOf<String, TvControl.Playing>()
+
+    /** All of them, the last used first. */
     private var known: List<KnownTv> = kept?.let {
         try {
             Json.decodeFromString<List<KnownTv>>(it)
@@ -102,6 +103,8 @@ class TvRepository(
             null
         }
     }.orEmpty()
+    private val _state = MutableStateFlow(State(saved = toSave()))
+    val state: StateFlow<State> = _state.asStateFlow()
     private var near = emptyMap<String, NearTv>()
     private var looking: Job? = null
     private var isEverywhere = false
@@ -111,6 +114,9 @@ class TvRepository(
 
     /** How many times they've been looked for. */
     private var looks = 0
+
+    /** The home network the last time it was told. */
+    private var network: Any? = null
 
     private val _control = MutableStateFlow<TvControl?>(null)
 
@@ -133,6 +139,19 @@ class TvRepository(
         this.isEverywhere = isEverywhere || running != null && this.isEverywhere
         couldLook = canLook
         return find(this.isEverywhere, ++looks).also { looking = it }
+    }
+
+    /** In another [network] there are others. Null while there's none. */
+    fun onNetwork(network: Any?) {
+        if (network == this.network) return
+        if (this.network != null) {
+            looking?.cancel()
+            near = emptyMap()
+            _state.update { it.copy(inReach = emptyList()) }
+        }
+        this.network = network
+        // Somebody is waiting for one.
+        if (network != null && isOpen && _control.value == null) look()
     }
 
     private fun find(isEverywhere: Boolean, look: Int): Job = scope.launch {
@@ -199,11 +218,13 @@ class TvRepository(
         _control.value?.takeIf { it.tv.id == tv.id }?.change { it.copy(ownName = own) } ?: change(tv.id) { it.copy(ownName = own) }
     }
 
+    /** It has to be found anew then, and linked anew if it was. */
     fun forget(tv: KnownTv) {
-        if (_control.value?.tv?.id == tv.id) close()
         known = known.filter { it.id != tv.id }
-        keepThem()
         _state.update { state -> state.copy(inReach = state.inReach.filter { it.id != tv.id }) }
+        keepThem()
+        // Also if a video is watched along with it.
+        _control.value?.takeIf { it.tv.id == tv.id }?.leave()
     }
 
     /** Whether the remote control is open or not. Fails with an [IOException] if the TV doesn't answer. */
@@ -235,6 +256,20 @@ class TvRepository(
         isHeardHere = false
         if (control == null && !isOpen) _control.value?.leave()
     }
+
+    /**
+     * Opens the remote control of the last used TV as soon as it's found, or of another saved one if it isn't there. Until
+     * it's cancelled: one may be found later, or the one that's used forgotten. Ends with [close].
+     */
+    suspend fun openSaved(): Nothing {
+        isOpen = true
+        _control.value?.let { open(it.tv) }
+        look(isEverywhere = _state.value.inReach.isEmpty())
+        combine(_control, _state, ::Pair).collect { (control, state) -> if (control == null) state.toOpen()?.let(::open) }
+        awaitCancellation()
+    }
+
+    private fun State.toOpen(): KnownTv? = inReach.firstOrNull { tv -> saved.any { it.id == tv.id } }?.takeIf { it.id == saved.first().id || !isLooking }
 
     /** Opens the remote control of a [tv]. */
     fun open(tv: KnownTv): TvControl {
@@ -275,7 +310,13 @@ class TvRepository(
     }
 
     /** Those of someone else's network that have never been used aren't worth it. */
-    private fun keepThem() = keep(Json.encodeToString(known.filter { it.lounge != null || it.fingerprint != null || it.ownName != null }.take(MAX_KEPT)))
+    private fun toSave() = known.filter { it.lounge != null || it.fingerprint != null || it.ownName != null }.take(MAX_KEPT)
+
+    private fun keepThem() {
+        val saved = toSave()
+        _state.update { it.copy(saved = saved) }
+        keep(Json.encodeToString(saved))
+    }
 
     private companion object {
         const val TAG = "Tv"

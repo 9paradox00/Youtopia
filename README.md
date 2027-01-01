@@ -141,15 +141,17 @@ paused, and a remote control opens in its place. From then on the TV plays on it
 
 The app only asks for the permission to see devices at home (Android 17) when the button is tapped for the first time.
 
-The Remote tab appears when there's a TV in the network, and goes when there isn't. It shows what's playing, and has a
-touchpad, seeking, the volume and subtitles. While it's open, the phone's volume keys change the volume of the TV. "Go on here"
-takes the video back to the phone at the same second, and pauses the TV. The phone is only connected while the remote is open.
+The Remote tab is there once a video has been sent to a TV, and looks for that TV when it's opened. It shows what's playing, and
+has a touchpad, seeking, the volume and subtitles. While it's open, the phone's volume keys change the volume of the TV. "Go on
+here" takes the video back to the phone at the same second, and pauses the TV. The phone is only connected while the remote is
+open.
 
 A tap on the video at the top of the remote opens it on the phone, while the TV goes on playing. The phone does as the TV does:
 pauses, seeks and goes to the next video. The sound on the phone is off at first, and a button in the corner of the player turns
 it on. To end it, close the video or open another one.
 
-A tap on the TV's name opens a list, where another TV can be chosen. The pencil there renames a TV.
+A tap on the TV's name opens a list, where another TV can be chosen. The pencil there renames a TV or removes it, and the Remote
+tab goes with the last one.
 
 If another app is open on the TV, the remote leaves it there: the last video stays paused, and “Open” brings SmartTube back. Only
 the full remote knows which app is open. Without it, SmartTube left in the background with a video may come to the front when the

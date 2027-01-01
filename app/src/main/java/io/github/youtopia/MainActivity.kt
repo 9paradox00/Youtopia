@@ -29,7 +29,7 @@ import io.github.youtopia.ui.navigation.AppNavigation
 import io.github.youtopia.ui.theme.AppTheme
 import io.github.youtopia.ui.touch.TouchSettings
 import io.github.youtopia.updates.dismissUpdateNotice
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { appContainer.updates.checkIfDue() }
         }
-        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { lookForTvs() } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { tellOfNetworks() } }
         setContent {
             val reduceTransparency by settings.reduceTransparency.collectAsStateWithLifecycle(initialValue = false)
             val touchFeedback by settings.touchFeedback.collectAsStateWithLifecycle(initialValue = true)
@@ -102,13 +102,11 @@ class MainActivity : ComponentActivity() {
         dismissUpdateNotice()
     }
 
-    /** A TV is turned on now and then while the app is open. */
-    private suspend fun lookForTvs(): Nothing = appContainer.homeNetwork.network.collectLatest { network ->
-        while (true) {
-            appContainer.tvs.look().join()
-            if (network == null) break
-            delay(LOOK_FOR_TVS_EVERY)
-        }
+    /** The TVs are only looked for once the user wants one. */
+    private suspend fun tellOfNetworks(): Nothing = appContainer.homeNetwork.network.collectLatest { network ->
+        // It's only known a moment after the app has come back. Until then the TVs aren't gone.
+        if (network == null) delay(NETWORK_TOLD)
+        appContainer.tvs.onNetwork(network)
     }
 
     /** While the remote control is open they're for the TV. */
@@ -150,4 +148,4 @@ private const val APP_SCALE = 0.8f
 private const val LIGHT_SCRIM = 0xE6FFFFFF.toInt()
 private const val DARK_SCRIM = 0x801B1B1B.toInt()
 
-private val LOOK_FOR_TVS_EVERY = 2.minutes
+private val NETWORK_TOLD = 2.seconds

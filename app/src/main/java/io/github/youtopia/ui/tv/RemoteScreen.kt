@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +97,7 @@ import io.github.youtopia.ui.video.formatTime
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the remote control may open over itself. */
 enum class RemoteSheet { Tvs, Full, Keyboard, Voice, Apps, Sleep, Subtitles }
@@ -112,14 +114,22 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     val app = LocalContext.current.appContainer
     val control by app.tvs.control.collectAsStateWithLifecycle()
     val tvs by app.tvs.state.collectAsStateWithLifecycle()
-    // The app may have been opened right here, before any TV has been found.
-    val hasTv = control != null || tvs.inReach.isNotEmpty()
-    LifecycleStartEffect(isInFront, hasTv) {
-        if (isInFront) (app.tvs.control.value?.tv ?: app.tvs.state.value.inReach.firstOrNull())?.let(app.tvs::open)
-        onStopOrDispose { if (isInFront) app.tvs.close() }
+    val scope = rememberCoroutineScope()
+    LifecycleStartEffect(isInFront) {
+        val opening = if (isInFront) scope.launch { app.tvs.openSaved() } else null
+        onStopOrDispose {
+            opening?.cancel()
+            if (isInFront) app.tvs.close()
+        }
+    }
+    // It's only about to be looked for.
+    var isNew by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(100.milliseconds)
+        isNew = false
     }
     val current = control ?: return Box(Modifier.fillMaxSize().padding(contentPadding), Alignment.Center) {
-        if (tvs.isLooking || hasTv) Cassette()
+        if (tvs.isLooking || isNew) Cassette()
         else CenteredMessage(stringResource(R.string.tv_none_hint), title = stringResource(R.string.tv_none)) { RetryButton { app.tvs.look(isEverywhere = true) } }
     }
     val state by current.state.collectAsStateWithLifecycle()
