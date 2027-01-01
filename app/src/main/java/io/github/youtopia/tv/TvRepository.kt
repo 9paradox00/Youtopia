@@ -5,12 +5,14 @@ import io.github.youtopia.data.Video
 import io.github.youtopia.data.safeDescription
 import java.io.IOException
 import java.net.InetAddress
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -153,15 +155,16 @@ class TvRepository(
 
     /** In another [network] there are others. Null while there's none. */
     fun onNetwork(network: Any?) {
-        if (network == this.network) return
-        if (this.network != null) {
+        val isNew = network != this.network
+        if (isNew && this.network != null) {
             looking?.cancel()
             near = emptyMap()
             _state.update { it.copy(inReach = emptyList()) }
         }
         this.network = network
-        // Somebody is waiting for one.
-        if (network != null && isOpen && _control.value == null) look()
+        if (network == null || !isOpen) return
+        // Somebody is waiting for one, or they've been looked for before the app was told of the network it has come back to.
+        if (isNew && _control.value == null || !couldLook) look()
     }
 
     private fun find(isEverywhere: Boolean, look: Int): Job = scope.launch {
@@ -177,6 +180,8 @@ class TvRepository(
             }
             near = found
             keepThem()
+            // It may only not be known yet: then they're looked for anew, see [onNetwork].
+            if (found.isEmpty() && !mayAsk()) delay(NETWORK_TOLD_MS.milliseconds)
             val reached = coroutineScope { known.map { async { it.id.takeIf { _ -> it.id in found || isThere(it) } } }.awaitAll().filterNotNull().toSet() }
             _state.update { it.copy(inReach = known.filter { tv -> tv.id in reached }) }
         } finally {
@@ -331,6 +336,7 @@ class TvRepository(
     private companion object {
         const val TAG = "Tv"
         const val MAX_KEPT = 20
+        const val NETWORK_TOLD_MS = 2_000L
         val WAITS_MS = listOf(500, 1_500)
     }
 }

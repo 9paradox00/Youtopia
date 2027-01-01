@@ -304,6 +304,40 @@ class TvRepositoryTest {
         assertEquals("room", tvs.control.value?.tv?.id)
     }
 
+    /** The network is only told a moment after the app has come back, and it's the same one. */
+    @Test
+    fun `the TV is there again when the app comes back`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room")
+        ways.there = near("room")
+        var isThere = false
+        val tvs = TvRepository(backgroundScope, ways, { isThere }, { isThere }, kept, keep = {}, about = { null }, now = { currentTime })
+        repeat(3) { time ->
+            val opening = backgroundScope.launch { tvs.openSaved() }
+            assertTrue("it isn't said to be missing", tvs.state.value.isLooking)
+            assertEquals("known from before", time > 0, tvs.control.value != null)
+            advanceTimeBy(100)
+            isThere = true
+            tvs.onNetwork("home")
+            assertEquals("room", tvs.control.value?.tv?.id)
+            assertEquals("room", tvs.state.value.inReach.single().id)
+            assertFalse(tvs.state.value.isLooking)
+            opening.cancel()
+            tvs.close()
+            isThere = false
+            advanceTimeBy(60_000)
+        }
+    }
+
+    @Test
+    fun `it's told that there's no TV if no network comes`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room")
+        val tvs = TvRepository(backgroundScope, ways, { false }, { false }, kept, keep = {}, about = { null }, now = { currentTime })
+        backgroundScope.launch { tvs.openSaved() }
+        advanceTimeBy(3_000)
+        assertFalse(tvs.state.value.isLooking)
+        assertNull(tvs.control.value)
+    }
+
     @Test
     fun `a TV that's off is still there if it can be turned on`() = test { tvs ->
         ways.full = FakeFull()
