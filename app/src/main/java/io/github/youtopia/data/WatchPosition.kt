@@ -17,6 +17,9 @@ data class WatchPosition(val positionMs: Long, val durationMs: Long, val atMs: L
     /** From how much on YouTube counts it as watched, too. */
     private val isFinished get() = positionMs >= durationMs * 0.95
 
+    /** Whether it has been watched to the end, for it not to be recommended again: what's left may well be the credits. */
+    val isWatched: Boolean get() = share >= WATCHED_SHARE
+
     /**
      * Where to go on, null to start from the beginning: that's for what was watched to the end or hardly begun, and for
      * short videos. Most of those are songs.
@@ -38,6 +41,7 @@ fun laterPosition(here: WatchPosition?, told: WatchPosition?): WatchPosition? = 
     else -> told
 }
 
+private const val WATCHED_SHARE = 0.9f
 private const val LONG_MS = 6 * 60_000L
 private const val BEGUN_MS = 10_000L
 private const val TELLING_MS = 2 * 60_000L

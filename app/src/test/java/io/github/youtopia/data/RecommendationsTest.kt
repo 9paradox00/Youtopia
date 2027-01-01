@@ -32,6 +32,7 @@ class RecommendationsTest {
 
     private val accounts = MutableStateFlow<AccountState?>(accountsOf(1))
     private var opened = emptySet<String>()
+    private val liked = HashSet<String>()
     private var now = 1_000_000_000_000L
     private var channels = emptyList<String>()
     private var uploads: Flow<List<Video>> = flowOf(emptyList())
@@ -45,13 +46,17 @@ class RecommendationsTest {
     private inner class Rules(scope: CoroutineScope) {
         val blacklist = Blacklist(folder.root.resolve("blacklist.json"), accounts, scope) { _, _ -> }
         val watched = WatchedVideos(
-            folder.root.resolve("watched.json"), accounts, scope, { null }, flowOf(true), { false }, { false }, { null },
+            folder.root.resolve("watched.json"), accounts, scope, { null }, flowOf(true), { false }, { it in liked }, { 0L },
         )
         val shown = ShownVideos(folder.root.resolve("shown.json"), accounts, scope, { opened }, { now })
         val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { published += it }, { now })
         val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { latest(it) }, { true })
         val nextParts = NextParts(folder.root.resolve("series.json"), accounts, scope, { videosOf(it) }, { subscribed.all() }, { watchedAt[it] }, { now })
         val all = Recommendations(blacklist, watched, shown, subscribed, favourites, nextParts, scope, Random(1)) { opened }
+
+        /** The order beside a video called "v". */
+        suspend fun beside(videos: List<Video>): List<String> =
+            all.wanted(flowOf(Beside("v", videos))).await { it != null }!!.videos.map { it.id }
 
         suspend fun show(vararg ids: String) {
             shown.onShown(ids.toList())
@@ -150,8 +155,48 @@ class RecommendationsTest {
         while (rules.subscribed.queue(setOf("fav")).last().id != "n10") delay(20)
         val next = first().map { it.id }.filter { it.startsWith("n") }.toSet()
         assertEquals(setOf("n11", "n12", "n13") + List(7) { "n${it + 1}" }, next)
-        assertEquals("beside a video", listOf("n1", "r"), rules.all.wanted(listOf(Video("r", "", subtitle = "x"), upload("n1")), Unwanted(), rules.all.channels.await { it.isNotEmpty() }).map { it.id })
+        assertEquals("beside a video", listOf("n1", "r"), rules.beside(listOf(Video("r", "", subtitle = "x"), upload("n1"))))
         assertEquals("others may be of more interest", 0, rules.all.arranged(KeptFeed(listOf(group("a")), staying = 1), count = 3).staying)
+    }
+
+    @Test
+    fun `beside a video there's nothing watched, nor the last one left unfinished`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        fun left(id: String, share: Long) = view(id, "x", share)
+        val videos = listOf(left("whole", 100), left("credits", 92), upload("half", "x"), left("begun", 40), upload("new", "x"))
+        assertEquals(listOf("half", "begun", "new"), rules.beside(videos))
+        rules.watched.unwanted.await { it == setOf("whole", "credits") }
+        rules.watched.onWatched(upload("half", "x"), 50, 100)
+        rules.watched.unfinished.await { it?.id == "half" }
+        assertEquals(listOf("begun", "new"), rules.beside(videos))
+        // The open one has begun to play.
+        rules.watched.onWatched(upload("v", "x"), 10, 100)
+        rules.watched.unfinished.await { it?.id == "v" }
+        assertEquals(listOf("begun", "new"), rules.beside(videos))
+        val home = rules.all.arranged(flowOf(listOf(FeedGroup(null, videos, null)))).toList().flatten().flatMap { it.videos }.map { it.id }
+        assertEquals("on the home screen only what's been watched is left out", listOf("half", "begun", "new"), home)
+    }
+
+    @Test
+    fun `a liked one that comes again isn't put before others`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        channels = listOf("fav")
+        uploads = flowOf(listOf(upload("again"), upload("n")))
+        ages = flowOf(mapOf("again" to 1.days, "n" to 1.days))
+        rules.like("fav")
+        rules.update()
+        rules.all.channels.await { it.isNotEmpty() }
+        liked += "again"
+        val videos = listOf(upload("g", "x"), upload("again"), upload("m", "x"), upload("n"))
+        rules.watched.onWatched(upload("again"), 100, 100)
+        rules.all.unwanted.await { upload("again") in it }
+        assertEquals(listOf("n", "g", "m"), rules.beside(videos))
+        // It has been looked at whether it may.
+        rules.all.unwanted.await { upload("again") !in it }
+        assertEquals("where YouTube has it among the others", listOf("n", "g", "again", "m"), rules.beside(videos))
+        suspend fun home(vararg videos: Video) = rules.all.arranged(flowOf(listOf(FeedGroup(null, videos.toList(), null)))).toList().flatten().flatMap { it.videos }.map { it.id }
+        assertEquals("not by itself", setOf("g", "n"), home(upload("g", "x")).toSet())
+        assertEquals(setOf("g", "n", "again"), home(upload("g", "x"), upload("again")).toSet())
     }
 
     @Test

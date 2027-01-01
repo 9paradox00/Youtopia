@@ -2,6 +2,7 @@ package io.github.youtopia.data
 
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -9,14 +10,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** What isn't to be recommended. */
-class Unwanted(private val hidden: Hidden = Hidden(), private val watched: Set<String> = emptySet()) {
-    operator fun contains(video: Video): Boolean = video.id in watched || video in hidden
+/**
+ * What isn't to be recommended.
+ *
+ * @param watched the ids of those known to have been watched to the end. YouTube may tell it of others along with them.
+ * @param allowed the ids of those that may be recommended all the same
+ */
+class Unwanted(private val hidden: Hidden = Hidden(), private val watched: Set<String> = emptySet(), private val allowed: Set<String> = emptySet()) {
+    operator fun contains(video: Video): Boolean = isWatched(video) || video in hidden
 
-    fun isWatched(video: Video) = video.id in watched
+    fun isWatched(video: Video) =
+        video.id in watched || video.watched?.isWatched == true && !video.isLive && !video.isShorts && video.id !in allowed
+
+    /** Whether it has been watched to the end but may come again. That's up to YouTube: nothing here puts it before others. */
+    fun isAllowedAgain(video: Video) = video.id in allowed
 }
+
+/** What YouTube shows beside a video. */
+class Beside(val videoId: String, val videos: List<Video>)
 
 /**
  * The user's own rules for what YouTube recommends: see [Blacklist], [WatchedVideos], [ShownVideos],
@@ -39,7 +53,7 @@ class Recommendations(
     val channels: StateFlow<Set<String>> = combine(favourites.names, subscribed.names) { watched, subscribed -> watched intersect subscribed }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
-    val unwanted: StateFlow<Unwanted> = combine(blacklist.hidden, watched.unwanted, ::Unwanted).stateIn(scope, SharingStarted.Eagerly, Unwanted())
+    val unwanted: StateFlow<Unwanted> = combine(blacklist.hidden, watched.unwanted, watched.allowed, ::Unwanted).stateIn(scope, SharingStarted.Eagerly, Unwanted())
 
     /** To go on with, before all the others. */
     val first: StateFlow<Video?> = combine(watched.unfinished, blacklist.hidden) { video, hidden -> video?.takeIf { it !in hidden }?.copy(isRecommended = true) }
@@ -80,7 +94,8 @@ class Recommendations(
 
     private suspend fun queue(known: Unwanted): List<Video> {
         val begun = opened()
-        val videos = (nextParts.known() + subscribed.queue(favourites.known().intersect(subscribed.known()))).filter { it.id !in begun }.distinctBy { it.id }
+        val videos = (nextParts.known() + subscribed.queue(favourites.known().intersect(subscribed.known())))
+            .filter { it.id !in begun && !known.isAllowedAgain(it) }.distinctBy { it.id }
         return FeedGroup(title = null, videos, next = null).wanted(known).take(OWN)
     }
 
@@ -142,14 +157,30 @@ class Recommendations(
         subscribed.onShown(videoIds)
     }
 
-    /** Those that may be recommended beside a video, the ones of the favourite [channels] first. */
-    fun wanted(videos: List<Video>, unwanted: Unwanted, channels: Set<String>): List<Video> {
-        val (dropped, left) = videos.partition { it in unwanted }
-        watched.check(dropped.filter(unwanted::isWatched).map { it.id })
-        return left.sortedBy { it.channelName !in channels }
+    /**
+     * Those that may be recommended beside a video, in one order for the player and its screen: the ones of the favourite
+     * [channels] first. Without the last one left unfinished: that's for the home screen. Null until the order is known.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun wanted(beside: Flow<Beside?>): Flow<Beside?> {
+        val left = beside.transformLatest<Beside?, Beside?> { found ->
+            emit(null)
+            if (found == null) return@transformLatest
+            val unfinished = watched.unfinishedBefore(found.videoId)
+            emit(Beside(found.videoId, found.videos.filter { it.id != unfinished }))
+        }
+        return combine(left, unwanted, channels) { found, unwanted, channels ->
+            found?.let { Beside(it.videoId, wanted(it.videos, unwanted, channels)) }
+        }
     }
 
-    private suspend fun known() = Unwanted(blacklist.known(), watched.known())
+    private fun wanted(videos: List<Video>, unwanted: Unwanted, channels: Set<String>): List<Video> {
+        val (dropped, left) = videos.partition { it in unwanted }
+        watched.check(dropped.filter(unwanted::isWatched).map { it.id })
+        return left.sortedBy { it.channelName !in channels || unwanted.isAllowedAgain(it) }
+    }
+
+    private suspend fun known() = Unwanted(blacklist.known(), watched.known(), watched.knownAllowed())
 
     /** @param known what there was when the feed began to load: [unwanted] may not have been read yet */
     private fun FeedGroup.wanted(known: Unwanted): List<Video> {

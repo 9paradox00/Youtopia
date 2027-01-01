@@ -82,6 +82,41 @@ class WatchTrackerTest {
     }
 
     @Test
+    fun staysWatchedAfterGoingBack() = test { tracker ->
+        fun seek(toMs: Long) {
+            val from = positionMs
+            positionMs = toMs
+            tracker.onPositionDiscontinuity(place(item, from), place(item, toMs), Player.DISCONTINUITY_REASON_SEEK)
+        }
+        tracker.onIsPlayingChanged(true)
+        positionMs = 1_000_000
+        advanceTimeBy(5_001)
+        seek(1_190_000)
+        seek(300_000)
+        advanceTimeBy(5_001)
+        assertEquals("the end was only looked at", 300_000L, kept["a"])
+        // It gets there by itself, just before the next time it's looked at.
+        positionMs = 1_100_000
+        seek(60_000)
+        advanceTimeBy(5_001)
+        tracker.stopped()
+        assertEquals(1_100_000L, kept["a"])
+        assertEquals("a" to 1_100_000L, told.last())
+        positionMs = 1_200_000
+        tracker.onPlaybackStateChanged(Player.STATE_ENDED)
+        seek(0)
+        tracker.stopped()
+        assertEquals(1_200_000L, kept["a"])
+        // The next one is on its own.
+        val left = item
+        item = VideoItems.create(Video("b", "B"))
+        tracker.onPositionDiscontinuity(place(left, 0), place(item, 0), Player.DISCONTINUITY_REASON_REMOVE)
+        positionMs = 20_000
+        advanceTimeBy(5_001)
+        assertEquals(mapOf("a" to 1_200_000L, "b" to 20_000L), kept)
+    }
+
+    @Test
     fun shortsAreToldOfButNotKept() = test { tracker ->
         item = VideoItems.create(Video("s", "S", isShorts = true))
         tracker.onIsPlayingChanged(true)

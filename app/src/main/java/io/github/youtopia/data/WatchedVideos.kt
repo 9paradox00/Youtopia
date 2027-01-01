@@ -54,6 +54,7 @@ class WatchedVideos(
     /**
      * @property finished the last one at the end
      * @property checks of those of them that would have been recommended: whether they may be
+     * @property before the last one until another was watched
      * @property top the first page of the history as it was the last time
      * @property next where to go on through the old history
      * @property pages how many of the old ones have been gone through
@@ -63,6 +64,7 @@ class WatchedVideos(
         val finished: List<String> = emptyList(),
         val checks: Map<String, Check> = emptyMap(),
         val last: LastWatched? = null,
+        val before: LastWatched? = null,
         val top: List<String> = emptyList(),
         val next: String? = null,
         val pages: Int = 0,
@@ -82,9 +84,15 @@ class WatchedVideos(
         .map { it.unwanted }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
-    /** The last one watched if there's something left of it, on any device. */
+    /** The ids of those that may be recommended all the same. */
+    val allowed: StateFlow<Set<String>> = store.current
+        .distinctUntilChanged { old, new -> old.checks === new.checks }
+        .map { it.allowed }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /** The last one watched if there's something left of it, on any device. Not if it has been watched to the end before. */
     val unfinished: StateFlow<Video?> = store.current
-        .map { kept -> kept.last?.takeIf { !it.position.isFinished }?.let { it.video.copy(watched = it.position) } }
+        .map { kept -> kept.last?.takeIf { it.isUnfinishedIn(kept) }?.let { it.video.copy(watched = it.position) } }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     private var syncing: Job? = null
@@ -105,6 +113,15 @@ class WatchedVideos(
     /** The same as [unwanted], but waits until it's read. */
     suspend fun known(): Set<String> = store.read().unwanted
 
+    /** The same as [allowed], but waits until it's read. */
+    suspend fun knownAllowed(): Set<String> = store.read().allowed
+
+    /** The id of what was [unfinished] when the video was opened. It's the same whether or not that one has begun to play. */
+    suspend fun unfinishedBefore(videoId: String): String? {
+        val kept = store.read()
+        return listOfNotNull(kept.last, kept.before).firstOrNull { it.video.id != videoId }?.takeIf { it.isUnfinishedIn(kept) }?.video?.id
+    }
+
     /** Not for Shorts and streams. */
     fun onWatched(video: Video, positionMs: Long, durationMs: Long) {
         val position = WatchPosition(positionMs, durationMs, now())
@@ -113,7 +130,7 @@ class WatchedVideos(
             store.edit(account) { kept ->
                 // It may have been opened by its address alone.
                 val last = if (video.title.isBlank()) kept.last else LastWatched(video.copy(watched = null), position)
-                kept.copy(last = last).with(if (position.isFinished) listOf(video.id) else emptyList())
+                kept.withLast(last).with(if (position.isWatched) listOf(video.id) else emptyList())
             }
         }
     }
@@ -151,8 +168,7 @@ class WatchedVideos(
         // The first time, or after so long that the rest may as well be gone through as an old one.
         val isAnew = known.isEmpty() || pages == NEW_PAGES
         store.edit(account) { kept ->
-            kept.with(watched.finished()).copy(
-                last = lastOf(kept.last, first.videos, isKept),
+            kept.with(watched.finished()).withLast(lastOf(kept.last, first.videos, isKept)).copy(
                 top = first.videos.map { it.id }.ifEmpty { kept.top },
                 next = if (isAnew) page.next else kept.next,
                 pages = if (isAnew) 0 else kept.pages,
@@ -205,6 +221,8 @@ class WatchedVideos(
     fun check(videoIds: Collection<String>) {
         if (accounts.value?.selected == null) return
         val account = store.account ?: return
+        // Of some of them only YouTube has told.
+        scope.launch { store.edit(account) { it.with(videoIds.toList()) } }
         toCheck += videoIds.filter { id -> store.current.value.checks[id].let { it == null || now() - it.atMs > CHECK_AGAIN_MS } }
         if (toCheck.isEmpty() || checking?.isActive == true) return
         checking = scope.launch {
@@ -227,6 +245,11 @@ class WatchedVideos(
     }
 
     private val Kept.unwanted get() = finished.filterTo(HashSet()) { checks[it]?.mayBeRecommended != true }
+    private val Kept.allowed get() = checks.filterValues { it.mayBeRecommended }.keys
+
+    private fun LastWatched.isUnfinishedIn(kept: Kept) = position?.isWatched != true && video.id !in kept.finished
+
+    private fun Kept.withLast(new: LastWatched?) = copy(last = new, before = if (new?.video?.id == last?.video?.id) before else last)
 
     private fun Kept.with(more: List<String>): Kept {
         val new = more.toSet() - finished.toHashSet()
@@ -244,15 +267,11 @@ class WatchedVideos(
         return copy(finished = left, checks = if (left.size == all.size) checks else checks.filterKeys(left.toHashSet()::contains))
     }
 
-    private fun List<Video>.finished() = filter { !it.isShorts && !it.isLive && it.watched.isFinished }.map { it.id }
-
-    private val WatchPosition?.isFinished get() = this != null && share >= FINISHED_SHARE
+    private fun List<Video>.finished() = filter { !it.isShorts && !it.isLive && it.watched?.isWatched == true }.map { it.id }
 
     private companion object {
         const val TAG = "Watched"
 
-        /** What's left may well be the credits. */
-        const val FINISHED_SHARE = 0.9f
         const val MAX_FINISHED = 6_000
 
         /** As many of the known ones tell that everything before them is known, too. */

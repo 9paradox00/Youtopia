@@ -62,6 +62,34 @@ class WatchedVideosTest {
     }
 
     @Test
+    fun `what has been watched to the end isn't unfinished when it's opened again`() = testWithFiles { scope ->
+        val watched = watched(scope)
+        watched.onWatched(video("whole", 0), 95_000, 100_000)
+        watched.unwanted.await { it == setOf("whole") }
+        watched.onWatched(video("whole", 0), 20_000, 100_000)
+        delay(300)
+        assertNull(watched.unfinished.value)
+        assertEquals(setOf("whole"), watched.known())
+    }
+
+    @Test
+    fun `the one left unfinished stays the same while another plays`() = testWithFiles { scope ->
+        val watched = watched(scope)
+        suspend fun watch(id: String, positionMs: Long) {
+            watched.onWatched(video(id, 0), positionMs, 100_000)
+            delay(200)
+        }
+        assertNull(watched.unfinishedBefore("a"))
+        watch("half", 50_000)
+        assertEquals("half", watched.unfinishedBefore("a"))
+        repeat(2) { watch("a", 10_000) }
+        assertEquals("half", watched.unfinishedBefore("a"))
+        assertEquals("a", watched.unfinishedBefore("b"))
+        watch("a", 100_000)
+        assertNull("it's been watched to the end since", watched.unfinishedBefore("b"))
+    }
+
+    @Test
     fun `the whole history is gone through once, then only what's new`() = testWithFiles { scope ->
         history = List(20) { video("v$it", if (it % 2 == 0) 100 else 50) }
         val watched = watched(scope)

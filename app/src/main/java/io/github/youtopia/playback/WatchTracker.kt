@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import io.github.youtopia.data.Video
+import io.github.youtopia.data.WatchPosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,6 +32,18 @@ class WatchTracker(
         val isShorts get() = video.isShorts
         var durationMs = 0L
         var ticks = 0
+
+        /** Whether it has played since the user went to another place in it. */
+        var isFollowed = false
+
+        /** The farthest place once it has been watched to the end, otherwise 0. */
+        private var endMs = 0L
+
+        /** Where it is to be taken to have been left: who goes back to some place after the end has still watched it. */
+        fun reached(positionMs: Long): Long {
+            if (!isLive && !isShorts && WatchPosition(positionMs, durationMs, atMs = 0).isWatched) endMs = maxOf(endMs, positionMs)
+            return if (endMs > 0) endMs else positionMs
+        }
     }
 
     private var watched: Watched? = null
@@ -49,6 +62,7 @@ class WatchTracker(
     private fun tick() {
         val video = current() ?: return
         video.ticks++
+        video.isFollowed = true
         note(video, player.currentPosition, isTold = video.ticks % TELLING_TICKS == 1)
     }
 
@@ -64,7 +78,13 @@ class WatchTracker(
     @OptIn(UnstableApi::class)
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         val video = watched ?: return
-        if (oldPosition.mediaItem?.mediaId != video.id || newPosition.mediaItem?.mediaId == video.id) return
+        if (oldPosition.mediaItem?.mediaId != video.id) return
+        if (newPosition.mediaItem?.mediaId == video.id) {
+            // A place only looked at on the way to another one hasn't been watched.
+            if (video.isFollowed) video.reached(oldPosition.positionMs)
+            video.isFollowed = false
+            return
+        }
         watched = null
         note(video, oldPosition.positionMs, isTold = true)
     }
@@ -88,8 +108,9 @@ class WatchTracker(
     private fun note(video: Watched, positionMs: Long, isTold: Boolean) {
         // One that was opened and closed at once hasn't been watched.
         if (video.ticks == 0) return
-        if (video.durationMs > 0 && !video.isLive && !video.isShorts) keep(video.video, positionMs, video.durationMs)
-        if (isTold) tell(video.id, positionMs)
+        val reachedMs = video.reached(positionMs)
+        if (video.durationMs > 0 && !video.isLive && !video.isShorts) keep(video.video, reachedMs, video.durationMs)
+        if (isTold) tell(video.id, reachedMs)
     }
 
     private companion object {

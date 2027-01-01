@@ -35,7 +35,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import io.github.youtopia.data.Video
+import io.github.youtopia.data.Beside
 import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.appContainer
@@ -132,12 +132,10 @@ class PlaybackService : MediaSessionService() {
             .build()
         this.session = session
 
-        val related = MutableStateFlow<Pair<String, List<Video>>?>(null)
+        val related = MutableStateFlow<Beside?>(null)
         scope.launch {
             // What isn't wanted doesn't play by itself either, and the first one on the screen is the first here.
-            combine(related.filterNotNull(), app.recommendations.unwanted, app.recommendations.channels, ::Triple).collect { (related, unwanted, channels) ->
-                queue.suggest(related.first, app.recommendations.wanted(related.second, unwanted, channels))
-            }
+            app.recommendations.wanted(related).filterNotNull().collect { queue.suggest(it.videoId, it.videos) }
         }
         like = PlayingLike(
             videoId = queue.around.map { it.current?.id },
@@ -154,7 +152,7 @@ class PlaybackService : MediaSessionService() {
             aheadSelector = aheadSelector,
             onDetails = { id, details ->
                 details.video?.let(queue::learn)
-                related.value = id to details.related
+                related.value = Beside(id, details.related)
                 like.onLoaded(id, details.isLiked)
             },
             volume = volume,

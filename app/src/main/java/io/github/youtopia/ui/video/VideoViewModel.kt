@@ -23,6 +23,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.github.youtopia.AppLanguage
 import io.github.youtopia.R
 import io.github.youtopia.data.AccountRepository
+import io.github.youtopia.data.Beside
 import io.github.youtopia.data.Blacklist
 import io.github.youtopia.data.Recommendations
 import io.github.youtopia.data.AppError
@@ -199,10 +200,10 @@ class VideoViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private var detailsAccount: Int? = null
 
-    /** Those of the [details] that may be recommended. */
-    val related: StateFlow<List<Video>> = combine(details, recommendations.unwanted, recommendations.channels) { details, unwanted, channels ->
-        recommendations.wanted(details?.related.orEmpty(), unwanted, channels)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Those of the [details] that may be recommended. The first one is what the player goes on with. */
+    val related: StateFlow<List<Video>> = recommendations.wanted(
+        details.map { details -> _video.value?.let { video -> details?.let { Beside(video.id, it.related) } } },
+    ).map { it?.videos.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */
     val comments: StateFlow<CommentsPager?> = details
