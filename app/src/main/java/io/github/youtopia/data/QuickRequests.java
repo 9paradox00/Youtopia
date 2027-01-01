@@ -59,9 +59,9 @@ final class QuickRequests {
      */
     private static final AppClient SOUND_CLIENT = AppClient.ANDROID;
     private static final String SOUND_FIELDS = "streamingData.adaptiveFormats(mimeType,audioChannels)";
-    /** The only one that tells when a video was published, though it doesn't get the video itself. */
-    private static final AppClient DATE_CLIENT = AppClient.WEB;
-    private static final String DATE_FIELDS = "microformat.playerMicroformatRenderer.publishDate";
+    /** The only one that tells when a video was published and what it's about, though it doesn't get the video itself. */
+    private static final AppClient ABOUT_CLIENT = AppClient.WEB;
+    private static final String ABOUT_FIELDS = "microformat.playerMicroformatRenderer.";
     /** The version of YouTube's player: only what this client doesn't get depends on it. The core has the same for such cases. */
     private static final int ANY_TIMESTAMP = 20522;
     /** All that's read of the answer: half of what it'd be otherwise. */
@@ -89,8 +89,17 @@ final class QuickRequests {
 
     /** Like "2014-11-10T06:05:55-08:00", null if it isn't told. */
     static String published(String videoId, String visitor) throws IOException {
-        JSONObject date = at(player(DATE_CLIENT, videoId, visitor, DATE_FIELDS), "microformat", "playerMicroformatRenderer");
-        return date != null && date.has("publishDate") ? date.optString("publishDate") : null;
+        return about(videoId, visitor, "publishDate");
+    }
+
+    /** Like "Music", in English whatever the language is. Null if it isn't told. */
+    static String category(String videoId, String visitor) throws IOException {
+        return about(videoId, visitor, "category");
+    }
+
+    private static String about(String videoId, String visitor, String field) throws IOException {
+        JSONObject about = at(player(ABOUT_CLIENT, videoId, visitor, ABOUT_FIELDS + field), "microformat", "playerMicroformatRenderer");
+        return about != null && about.has(field) ? about.optString(field) : null;
     }
 
     private static JSONObject player(AppClient client, String videoId, String visitor, String fields) throws IOException {

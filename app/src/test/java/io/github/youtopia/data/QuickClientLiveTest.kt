@@ -75,6 +75,13 @@ class QuickClientLiveTest {
         assertTrue("not asked about", isFound(DOLBY, isWhole = false))
     }
 
+    @Test
+    fun categoriesAreTold() = runBlocking {
+        val (found, time) = measureTimedValue { listOf("dQw4w9WgXcQ", BUNNY).map { async { quick.category(it) } }.awaitAll() }
+        println("$found in $time")
+        assertEquals(listOf("Music", "Film & Animation"), found)
+    }
+
     private companion object {
         const val BUNNY = "aqz-KE-bpKQ"
         const val DOLBY = "nK2WNlhKRZk"

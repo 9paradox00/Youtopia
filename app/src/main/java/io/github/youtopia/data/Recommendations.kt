@@ -29,12 +29,16 @@ class Unwanted(private val hidden: Hidden = Hidden(), private val watched: Set<S
     fun isAllowedAgain(video: Video) = video.id in allowed
 }
 
-/** What YouTube shows beside a video. */
-class Beside(val videoId: String, val videos: List<Video>)
+/**
+ * What YouTube shows beside a video.
+ *
+ * @property isByCategory whether those of the same category are to go first
+ */
+class Beside(val videoId: String, val videos: List<Video>, val isByCategory: Boolean)
 
 /**
  * The user's own rules for what YouTube recommends: see [Blacklist], [WatchedVideos], [ShownVideos],
- * [SubscribedVideos] and [FavouriteChannels].
+ * [SubscribedVideos], [FavouriteChannels] and [Categories].
  *
  * @param opened the ids of the videos that have been watched here
  */
@@ -45,6 +49,7 @@ class Recommendations(
     private val subscribed: SubscribedVideos,
     private val favourites: FavouriteChannels,
     private val nextParts: NextParts,
+    private val categories: Categories,
     scope: CoroutineScope,
     private val random: Random = Random.Default,
     private val opened: suspend () -> Set<String>,
@@ -158,26 +163,30 @@ class Recommendations(
     }
 
     /**
-     * Those that may be recommended beside a video, in one order for the player and its screen: the ones of the favourite
-     * [channels] first. Without the last one left unfinished: that's for the home screen. Null until the order is known.
+     * Those that may be recommended beside a video, in one order for the player and its screen: the ones of the same category
+     * first, and among them, as among the others, those of the favourite [channels]. Without the last one left unfinished: that's
+     * for the home screen. Null until the order is known.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun wanted(beside: Flow<Beside?>): Flow<Beside?> {
-        val left = beside.transformLatest<Beside?, Beside?> { found ->
+        val alike = beside.transformLatest<Beside?, Pair<Beside, Set<String>>?> { found ->
             emit(null)
             if (found == null) return@transformLatest
+            val isLookedUp = found.isByCategory && found.videos.isNotEmpty()
+            val alike = if (isLookedUp) categories.alike(found.videoId, found.videos.map { it.id }) else emptySet()
             val unfinished = watched.unfinishedBefore(found.videoId)
-            emit(Beside(found.videoId, found.videos.filter { it.id != unfinished }))
+            emit(Beside(found.videoId, found.videos.filter { it.id != unfinished }, found.isByCategory) to alike)
         }
-        return combine(left, unwanted, channels) { found, unwanted, channels ->
-            found?.let { Beside(it.videoId, wanted(it.videos, unwanted, channels)) }
+        return combine(alike, unwanted, channels) { found, unwanted, channels ->
+            found?.let { (beside, alike) -> Beside(beside.videoId, wanted(beside.videos, unwanted, channels, alike), beside.isByCategory) }
         }
     }
 
-    private fun wanted(videos: List<Video>, unwanted: Unwanted, channels: Set<String>): List<Video> {
+    private fun wanted(videos: List<Video>, unwanted: Unwanted, channels: Set<String>, alike: Set<String>): List<Video> {
         val (dropped, left) = videos.partition { it in unwanted }
         watched.check(dropped.filter(unwanted::isWatched).map { it.id })
-        return left.sortedBy { it.channelName !in channels || unwanted.isAllowedAgain(it) }
+        fun goesFirst(video: Video, isPreferred: Boolean) = isPreferred && !unwanted.isAllowedAgain(video)
+        return left.sortedWith(compareBy({ !goesFirst(it, it.id in alike) }, { !goesFirst(it, it.channelName in channels) }))
     }
 
     private suspend fun known() = Unwanted(blacklist.known(), watched.known(), watched.knownAllowed())

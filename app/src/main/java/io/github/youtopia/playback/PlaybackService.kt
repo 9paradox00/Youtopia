@@ -152,7 +152,7 @@ class PlaybackService : MediaSessionService() {
             aheadSelector = aheadSelector,
             onDetails = { id, details ->
                 details.video?.let(queue::learn)
-                related.value = Beside(id, details.related)
+                related.value = Beside(id, details.related, isByCategory = queue.around.value.current?.isShorts != true)
                 like.onLoaded(id, details.isLiked)
             },
             volume = volume,

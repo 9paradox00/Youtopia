@@ -202,7 +202,7 @@ class VideoViewModel(
 
     /** Those of the [details] that may be recommended. The first one is what the player goes on with. */
     val related: StateFlow<List<Video>> = recommendations.wanted(
-        details.map { details -> _video.value?.let { video -> details?.let { Beside(video.id, it.related) } } },
+        details.map { details -> _video.value?.let { video -> details?.let { Beside(video.id, it.related, isByCategory = !video.isShorts) } } },
     ).map { it?.videos.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Null if there are none, or until it's known. Nothing is loaded before it's asked for. */

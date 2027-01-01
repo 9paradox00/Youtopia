@@ -70,6 +70,9 @@ class QuickClient(private val kept: SharedPreferences, private val canPlay: (mim
         }
     }
 
+    /** What the video is about, see [Categories]. */
+    suspend fun category(videoId: String): String? = withContext(Dispatchers.IO) { QuickRequests.category(videoId, visitor())?.ifEmpty { null } }
+
     /** @param token see [QuickRequests.page] */
     internal suspend fun page(token: String?): ShortsPage = withContext(Dispatchers.IO) {
         var page = QuickRequests.page(token, visitor())
@@ -77,6 +80,8 @@ class QuickClient(private val kept: SharedPreferences, private val canPlay: (mim
         ShortsPage(page.entries.map { ShortsPage.Entry(it.id, it.pictureUrl, it.params) }, page.next)
     }
 
+    /** Many may ask at once: one new visitor is enough for all. */
+    @Synchronized
     private fun visitor(): String? = kept.getString(VISITOR, null) ?: newVisitor()
 
     private fun newVisitor(): String? = QuickRequests.newVisitor()?.also { kept.edit { putString(VISITOR, it) } }

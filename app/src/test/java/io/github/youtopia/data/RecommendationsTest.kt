@@ -41,6 +41,7 @@ class RecommendationsTest {
     private var videosOf: (String) -> Flow<List<Video>> = { flowOf(emptyList()) }
     private var watchedAt = emptyMap<String, Long>()
     private var latest: suspend (String) -> List<Video>? = { null }
+    private var categories: (String) -> String? = { null }
     private var history: suspend (String?) -> HistoryPage? = { null }
 
     private inner class Rules(scope: CoroutineScope) {
@@ -52,11 +53,11 @@ class RecommendationsTest {
         val subscribed = SubscribedVideos(folder.root.resolve("subscribed.json"), accounts, scope, { channels }, { uploads }, { ages }, { published += it }, { now })
         val favourites = FavouriteChannels(folder.root.resolve("favourites.json"), accounts, scope, { history(it) }, { latest(it) }, { true })
         val nextParts = NextParts(folder.root.resolve("series.json"), accounts, scope, { videosOf(it) }, { subscribed.all() }, { watchedAt[it] }, { now })
-        val all = Recommendations(blacklist, watched, shown, subscribed, favourites, nextParts, scope, Random(1)) { opened }
+        val all = Recommendations(blacklist, watched, shown, subscribed, favourites, nextParts, Categories(folder.root.resolve("categories.json"), scope, { categories(it) }), scope, Random(1)) { opened }
 
         /** The order beside a video called "v". */
-        suspend fun beside(videos: List<Video>): List<String> =
-            all.wanted(flowOf(Beside("v", videos))).await { it != null }!!.videos.map { it.id }
+        suspend fun beside(videos: List<Video>, isByCategory: Boolean = true): List<String> =
+            all.wanted(flowOf(Beside("v", videos, isByCategory))).await { it != null }!!.videos.map { it.id }
 
         suspend fun show(vararg ids: String) {
             shown.onShown(ids.toList())
@@ -160,6 +161,22 @@ class RecommendationsTest {
     }
 
     @Test
+    fun `beside a video those of its category go first, then the favourite channels`() = testWithFiles { scope ->
+        val rules = Rules(scope)
+        channels = listOf("fav")
+        rules.update()
+        rules.like("fav")
+        rules.all.channels.await { it.isNotEmpty() }
+        categories = { if (it.startsWith("m") || it == "v") "Music" else if (it == "unknown") null else "Gaming" }
+        val videos = listOf(upload("g", "x"), upload("gf"), upload("unknown", "x"), upload("m", "x"), upload("mf"), upload("m2", "x"))
+        assertEquals("nothing is left out", listOf("mf", "m", "m2", "gf", "g", "unknown"), rules.beside(videos))
+        assertEquals("not for Shorts", listOf("gf", "mf", "g", "unknown", "m", "m2"), rules.beside(videos, isByCategory = false))
+        rules.blacklist.hide(upload("mf"))
+        rules.all.unwanted.await { upload("mf") in it }
+        assertEquals(listOf("m", "m2", "gf", "g", "unknown"), rules.beside(videos))
+    }
+
+    @Test
     fun `beside a video there's nothing watched, nor the last one left unfinished`() = testWithFiles { scope ->
         val rules = Rules(scope)
         fun left(id: String, share: Long) = view(id, "x", share)
@@ -186,14 +203,15 @@ class RecommendationsTest {
         rules.like("fav")
         rules.update()
         rules.all.channels.await { it.isNotEmpty() }
+        categories = { if (it == "g") "Gaming" else "Music" }
         liked += "again"
         val videos = listOf(upload("g", "x"), upload("again"), upload("m", "x"), upload("n"))
         rules.watched.onWatched(upload("again"), 100, 100)
         rules.all.unwanted.await { upload("again") in it }
-        assertEquals(listOf("n", "g", "m"), rules.beside(videos))
+        assertEquals(listOf("n", "m", "g"), rules.beside(videos))
         // It has been looked at whether it may.
         rules.all.unwanted.await { upload("again") !in it }
-        assertEquals("where YouTube has it among the others", listOf("n", "g", "again", "m"), rules.beside(videos))
+        assertEquals("where YouTube has it among the others", listOf("n", "m", "g", "again"), rules.beside(videos))
         suspend fun home(vararg videos: Video) = rules.all.arranged(flowOf(listOf(FeedGroup(null, videos.toList(), null)))).toList().flatten().flatMap { it.videos }.map { it.id }
         assertEquals("not by itself", setOf("g", "n"), home(upload("g", "x")).toSet())
         assertEquals(setOf("g", "n", "again"), home(upload("g", "x"), upload("again")).toSet())

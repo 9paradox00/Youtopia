@@ -19,6 +19,7 @@ import com.liskovsoft.googlecommon.common.helpers.DefaultHeaders
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager
 import io.github.youtopia.data.AccountRepository
 import io.github.youtopia.data.Blacklist
+import io.github.youtopia.data.Categories
 import io.github.youtopia.data.CommentCounts
 import io.github.youtopia.data.CoreClients
 import io.github.youtopia.data.EndlessShorts
@@ -183,9 +184,12 @@ class AppContainer(val context: Context) {
             videos = youTube::videosOf, uploads = { subscribed.all() }, watchedAt = { history.positions.first()[it]?.atMs },
         )
     }
+    private val categories by lazy {
+        Categories(context.filesDir.resolve("categories.json"), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), quickClient::category)
+    }
     val recommendations by lazy {
         Recommendations(
-            blacklist, watched, shown, subscribed, favourites, nextParts, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            blacklist, watched, shown, subscribed, favourites, nextParts, categories, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             opened = { history.lastWatched().toSet() },
         )
     }
