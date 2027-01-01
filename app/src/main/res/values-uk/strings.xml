@@ -370,6 +370,7 @@
     <string name="tv_not_sent">Телевізор не прийняв відео. Він увімкнений?</string>
     <string name="tv_connecting">Підключаюся…</string>
     <string name="tv_app_closed">%1$s на ТБ не відкрито</string>
+    <string name="tv_not_connected">%1$s ще не під’єднано</string>
     <string name="tv_off">Телевізор вимкнено</string>
     <string name="tv_nothing_on">Нічого не відтворюється</string>
     <string name="tv_ad">Триває реклама. Пропущу, щойно YouTube дозволить.</string>

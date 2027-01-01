@@ -370,6 +370,7 @@
     <string name="tv_not_sent">Der Fernseher hat das Video nicht angenommen. Ist er an?</string>
     <string name="tv_connecting">Verbindung wird hergestellt …</string>
     <string name="tv_app_closed">%1$s ist auf dem Fernseher nicht geöffnet</string>
+    <string name="tv_not_connected">Noch nicht mit %1$s verbunden</string>
     <string name="tv_off">Der Fernseher ist aus</string>
     <string name="tv_nothing_on">Es läuft nichts</string>
     <string name="tv_ad">Es läuft Werbung. Sie wird übersprungen, sobald YouTube es zulässt.</string>

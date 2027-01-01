@@ -370,6 +370,7 @@
     <string name="tv_not_sent">टीवी ने वीडियो नहीं लिया। क्या वह चालू है?</string>
     <string name="tv_connecting">कनेक्ट हो रहा है…</string>
     <string name="tv_app_closed">टीवी पर %1$s खुला नहीं है</string>
+    <string name="tv_not_connected">%1$s से अभी कनेक्ट नहीं है</string>
     <string name="tv_off">टीवी बंद है</string>
     <string name="tv_nothing_on">कुछ नहीं चल रहा</string>
     <string name="tv_ad">विज्ञापन चल रहा है। YouTube के अनुमति देते ही इसे छोड़ दिया जाएगा।</string>

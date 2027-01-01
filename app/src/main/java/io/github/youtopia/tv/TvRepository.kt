@@ -21,6 +21,10 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** A [video] as it was left on a TV. */
+@Serializable
+data class LastVideo(val video: Video, val positionMs: Long, val durationMs: Long)
+
 /**
  * A TV this phone knows.
  *
@@ -30,6 +34,7 @@ import kotlinx.serialization.json.Json
  * @property fingerprint for the [FullRemote], null if that isn't linked
  * @property apps those that have been seen open there, the last one first
  * @property ownName what the user calls it, null for the [name] it has given itself
+ * @property last what was on the last time it was known
  */
 @Serializable
 data class KnownTv(
@@ -42,6 +47,7 @@ data class KnownTv(
     val fingerprint: String? = null,
     val apps: List<String> = emptyList(),
     val ownName: String? = null,
+    val last: LastVideo? = null,
 ) {
     /** What to call it on the screen. */
     val title: String get() = ownName ?: name
@@ -49,8 +55,13 @@ data class KnownTv(
     /** Whether [app] is the one that videos are sent to there. */
     internal fun isOwnApp(app: String): Boolean = if (isSmartTube) isSmartTubeApp(app) else app == YOUTUBE_APP
 
-    /** Whether the TV shows it, as far as [full] tells. Some TVs never tell of their apps. */
-    internal fun isOwnAppOpen(full: FullState?): Boolean = full == null || full.isOn && (full.app?.let(::isOwnApp) ?: apps.isEmpty())
+    /** Whether the TV shows it. Null if [full] doesn't tell: some TVs never do, and without the full remote there's nobody to. */
+    internal fun isOwnAppOpen(full: FullState?): Boolean? = when {
+        full == null -> null
+        !full.isOn -> false
+        full.app != null -> isOwnApp(full.app)
+        else -> if (apps.isEmpty()) null else false
+    }
 
     /** YouTube on a TV takes the arrows, SmartTube only where Android still lets it. */
     val takesArrows: Boolean get() = !isSmartTube || android != null && android < NO_ARROWS_SINCE
@@ -93,7 +104,6 @@ class TvRepository(
     data class State(val inReach: List<KnownTv> = emptyList(), val isLooking: Boolean = false, val saved: List<KnownTv> = emptyList())
 
     private val beforeMute = mutableMapOf<String, Float>()
-    private val lastPlaying = mutableMapOf<String, TvControl.Playing>()
 
     /** All of them, the last used first. */
     private var known: List<KnownTv> = kept?.let {
@@ -276,7 +286,7 @@ class TvRepository(
         isOpen = true
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
-        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, lastPlaying, onChange = { change -> change(tv.id, change) }).also { control ->
+        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, onChange = { change -> change(tv.id, change) }).also { control ->
             _control.value = control
             control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
         }

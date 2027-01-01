@@ -15,7 +15,7 @@ data class WatchPosition(val positionMs: Long, val durationMs: Long, val atMs: L
         }
 
     /** From how much on YouTube counts it as watched, too. */
-    private val isFinished get() = positionMs >= durationMs * 0.95
+    val isFinished get() = positionMs >= durationMs * 0.95
 
     /** Whether it has been watched to the end, for it not to be recommended again: what's left may well be the credits. */
     val isWatched: Boolean get() = share >= WATCHED_SHARE

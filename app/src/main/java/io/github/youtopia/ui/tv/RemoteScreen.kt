@@ -223,7 +223,7 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl, onAlong: () -> 
                     !state.isOn -> stringResource(R.string.tv_off)
                     playing != null -> playing.video.title
                     state.connection == TvControl.Connection.Coming -> stringResource(R.string.tv_connecting)
-                    isAway -> stringResource(R.string.tv_app_closed, state.tv.appName)
+                    isAway -> stringResource(if (state.isWaiting) R.string.tv_not_connected else R.string.tv_app_closed, state.tv.appName)
                     else -> stringResource(R.string.tv_nothing_on)
                 },
                 maxLines = if (playing != null) 2 else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
@@ -270,7 +270,7 @@ internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<R
 }
 
 internal val TvControl.State.showsPause get() = playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
-internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null
+internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null || isWaiting
 
 /** Goes on by itself: the TV only tells of changes. */
 @Composable

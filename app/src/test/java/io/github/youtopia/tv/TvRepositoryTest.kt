@@ -401,7 +401,7 @@ class TvRepositoryTest {
         tvs.close()
         advanceTimeBy(1_000)
         ways.link = FakeLink()
-        val again = tvs.open(tvs.found())
+        val again = tvs.opened()
         ways.link!!.channel.send(TvEvent.Volume(0, isMuted = false))
         again.toggleMute()
         assertEquals("volume 80", told.last())
@@ -492,6 +492,123 @@ class TvRepositoryTest {
         control.openApp()
         assertEquals(listOf("open"), told)
         assertEquals(TvControl.Connection.There, control.state.value.connection)
+    }
+
+    /** SmartTube that's known already, on a TV that nobody tells of what it shows. */
+    private suspend fun TestScope.unseen(): TvRepository {
+        kept = """[{"id":"room","name":"Living room","isSmartTube":true,"lounge":"lounge","address":"192.168.1.5"}]"""
+        return repository(backgroundScope)
+    }
+
+    @Test
+    fun `without the full remote it's only connected to once it's to play`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        val control = tvs.open(tvs.found())
+        advanceTimeBy(60_000)
+        control.next()
+        control.stepVolume(isUp = true)
+        assertEquals(0, ways.connected)
+        assertTrue(control.state.value.isWaiting)
+        control.playPause()
+        assertEquals(1, ways.connected)
+        // As SmartTube tells it from behind another app.
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", state = TvProgress.State.Paused))
+        assertEquals("play", told.last())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        assertEquals("it's only told once", 1, told.count { it == "play" })
+        assertFalse("pause" in told)
+        assertFalse(control.state.value.isWaiting)
+    }
+
+    @Test
+    fun `the same button pauses what was on the screen all along`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        val control = tvs.open(tvs.found())
+        control.playPause()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        assertEquals("pause", told.last())
+        assertEquals(TvProgress.State.Paused, control.state.value.playing?.progress?.state)
+    }
+
+    @Test
+    fun `plays the last video from where it was if nothing is open there any more`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        val control = tvs.open(tvs.found())
+        control.playPause()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000, TvProgress.State.Paused))
+        ways.link!!.channel.send(TvEvent.Progress(TvProgress(TvProgress.State.Paused, 30_000, 100_000)))
+        ways.link!!.channel.send(TvEvent.Gone)
+        ways.link = FakeLink()
+        advanceTimeBy(60_000)
+        assertEquals("it isn't connected to again by itself", 1, ways.connected)
+        assertEquals("bbbbbbbbbbb", control.state.value.playing?.video?.id)
+        control.playPause()
+        ways.link!!.channel.send(TvEvent.NowPlaying(null, null))
+        assertEquals("play bbbbbbbbbbb 30000", told.last())
+    }
+
+    @Test
+    fun `plays the last video as well if SmartTube doesn't tell anything, even after the app was closed`() = runTest(UnconfinedTestDispatcher()) {
+        val before = unseen()
+        before.open(before.found()).openApp()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 30_000))
+        advanceTimeBy(5_000)
+        before.close()
+        advanceTimeBy(1_000)
+        told.clear()
+        ways.link = FakeLink()
+        val tvs = repository(backgroundScope)
+        val control = tvs.open(tvs.found())
+        val shown = control.state.value.playing!!
+        assertEquals("Looked up bbbbbbbbbbb", shown.video.title)
+        assertEquals(TvProgress.State.Paused, shown.progress.state)
+        assertEquals(35_000L, shown.positionMs(currentTime))
+        assertEquals("it's only shown", emptyList<String>(), told)
+        control.playPause()
+        assertEquals("it doesn't vanish meanwhile", "bbbbbbbbbbb", control.state.value.playing?.video?.id)
+        advanceTimeBy(5_000)
+        assertEquals("play bbbbbbbbbbb 35000", told.last())
+        assertTrue(control.state.value.isSending)
+    }
+
+    @Test
+    fun `a video that was over begins anew`() = runTest(UnconfinedTestDispatcher()) {
+        for ((leftMs, playedMs) in listOf(99_000L to 0L, 50_000L to 50_000L)) {
+            kept = """[{"id":"room","name":"Living room","isSmartTube":true,"lounge":"lounge","last":{"video":{"id":"bbbbbbbbbbb","title":"B"},"positionMs":$leftMs,"durationMs":100000}}]"""
+            ways.link = FakeLink()
+            val tvs = repository(backgroundScope)
+            tvs.open(tvs.found()).playPause()
+            ways.link!!.channel.send(TvEvent.NowPlaying(null, null))
+            assertEquals("play bbbbbbbbbbb $playedMs", told.last())
+        }
+    }
+
+    @Test
+    fun `SmartTube is left to choose if no video is known`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        tvs.open(tvs.found()).playPause()
+        ways.link!!.channel.send(TvEvent.NowPlaying(null, null))
+        assertEquals("play", told.last())
+    }
+
+    @Test
+    fun `opening the app doesn't press anything there`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        tvs.open(tvs.found()).openApp()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", state = TvProgress.State.Paused))
+        assertEquals(listOf("open"), told)
+    }
+
+    @Test
+    fun `is connected to again if it was cut off in the middle of a video`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = unseen()
+        tvs.open(tvs.found()).openApp()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        val cut = ways.link!!
+        ways.link = FakeLink()
+        cut.channel.close(IOException())
+        advanceTimeBy(5_000)
+        assertEquals(2, ways.connected)
     }
 
     @Test

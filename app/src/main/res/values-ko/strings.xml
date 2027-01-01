@@ -370,6 +370,7 @@
     <string name="tv_not_sent">TV가 동영상을 받지 않았습니다. 켜져 있나요?</string>
     <string name="tv_connecting">연결 중…</string>
     <string name="tv_app_closed">TV에서 %1$s이(가) 열려 있지 않습니다</string>
+    <string name="tv_not_connected">아직 %1$s에 연결되지 않았습니다</string>
     <string name="tv_off">TV가 꺼져 있습니다</string>
     <string name="tv_nothing_on">재생 중인 항목이 없습니다</string>
     <string name="tv_ad">광고가 나오고 있습니다. YouTube가 허용하는 즉시 건너뜁니다.</string>

@@ -370,6 +370,7 @@
     <string name="tv_not_sent">TV chưa nhận video. TV có đang bật không?</string>
     <string name="tv_connecting">Đang kết nối…</string>
     <string name="tv_app_closed">%1$s chưa mở trên TV</string>
+    <string name="tv_not_connected">Chưa kết nối với %1$s</string>
     <string name="tv_off">TV đang tắt</string>
     <string name="tv_nothing_on">Không phát gì</string>
     <string name="tv_ad">Đang có quảng cáo. Sẽ bỏ qua ngay khi YouTube cho phép.</string>
