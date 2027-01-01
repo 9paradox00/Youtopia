@@ -68,8 +68,17 @@ class TvRepositoryTest {
             lost.await()
             throw IOException()
         }
-        override suspend fun press(key: TvKey) { told += "full $key" }
-        override suspend fun write(text: String) { told += "write $text" }
+        override suspend fun press(key: TvKey) {
+            told += "full $key"
+            if (key == TvKey.Search && hasSearch) hasField = true
+        }
+        /** Whether there's a field for a text, and whether the search key opens one. */
+        var hasField = true
+        var hasSearch = false
+        override suspend fun write(text: String): Boolean {
+            if (hasField) told += "write $text"
+            return hasField
+        }
         override suspend fun open(link: String) { told += "open $link" }
         override suspend fun speak(sound: Flow<ByteArray>) = true
         override fun close() { told += "full close" }
@@ -419,5 +428,22 @@ class TvRepositoryTest {
         val again = tvs.open(tvs.found())
         assertEquals("bbbbbbbbbbb", again.state.value.playing?.video?.id)
         assertEquals(TvProgress.State.Paused, again.state.value.playing?.progress?.state)
+    }
+
+    @Test
+    fun `a text is only written where it's waited for`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        val control = tvs.open(tvs.found())
+        val full = ways.full!!
+        assertTrue(control.write("a"))
+        full.hasField = false
+        full.hasSearch = true
+        assertTrue("its search is opened", control.write("b"))
+        assertEquals(listOf("write a", "full Search", "write b"), told)
+        told.clear()
+        full.hasField = false
+        full.state.value = app("com.netflix.ninja")
+        assertFalse(control.write("c"))
+        assertEquals("the assistant isn't called", emptyList<String>(), told)
     }
 }

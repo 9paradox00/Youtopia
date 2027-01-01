@@ -450,9 +450,24 @@ class TvControl internal constructor(
         false
     }
 
-    fun write(text: String) {
-        val full = fullLink ?: return
-        job.child { quietly { full.write(text) } }
+    /**
+     * Has the app that's open there search for a [text]. SmartTube's search is opened for that, once more if it hasn't come.
+     * In another app that key may be for the assistant, so its search has to be open.
+     *
+     * @return whether the TV has taken it
+     */
+    suspend fun write(text: String): Boolean {
+        val full = fullLink ?: return false
+        return try {
+            if (full.write(text)) return true
+            if (full.state.value.app?.let(::isSmartTubeApp) != true) return false
+            full.press(TvKey.Search)
+            delay(SEARCH_OPENS_MS.milliseconds)
+            full.write(text)
+        } catch (e: IOException) {
+            Log.w(TAG, "Not written: ${e.safeDescription}")
+            false
+        }
     }
 
     /** See [FullLink.open]. */
@@ -504,6 +519,7 @@ class TvControl internal constructor(
 
         /** How long Android there has to tell what's open. */
         const val FULL_TOLD_MS = 4_000L
+        const val SEARCH_OPENS_MS = 1_000L
 
         /** One that's asleep has to wake up first. */
         const val TAKEN_MS = 25_000L

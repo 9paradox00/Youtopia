@@ -154,8 +154,9 @@ menus, opens apps, types, and turns the TV off by a timer. It takes Android TV o
 also works with the app closed, but the phone has to be at home then.
 
 The microphone of the full remote passes your voice to the TV's assistant. When SmartTube is open on the TV, the phone's own
-speech service (which may send the sound to its servers) turns it into text, and SmartTube gets the text. The app only listens
-while the microphone's sheet is open.
+speech service (which may send the sound to its servers) turns it into text, and SmartTube gets the text. It's the same in
+other apps if the assistant doesn't answer, but their search has to be open. A text that has nowhere to go stays on the phone,
+and can be sent again. The app only listens while the microphone's sheet is open.
 
 ## Touch feedback
 

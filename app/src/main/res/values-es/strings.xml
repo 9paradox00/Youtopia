@@ -416,4 +416,6 @@
     <string name="tv_full_code">Introduce el código que muestra el televisor</string>
     <string name="tv_full_wrong">Ese no es el código. El televisor mostrará otro.</string>
     <string name="tv_full_none">Este televisor no se puede controlar así: hace falta Android TV o Google TV.</string>
+    <string name="tv_not_written">No hay ninguna búsqueda abierta en el televisor y el texto sigue aquí. Abre una allí y envíalo otra vez.</string>
+    <string name="tv_heard">Se ha oído: «%1$s»</string>
 </resources>

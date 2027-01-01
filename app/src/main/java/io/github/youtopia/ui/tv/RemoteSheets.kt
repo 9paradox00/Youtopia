@@ -212,19 +212,30 @@ private fun FullLinking(control: TvControl, state: TvControl.State, onLinked: ()
 @Composable
 private fun Keyboard(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit) {
     val text = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
+    var isGoing by remember { mutableStateOf(false) }
+    var isRefused by remember { mutableStateOf(false) }
     // That's how its search is opened.
     LaunchedEffect(isInSmartTube) { if (isInSmartTube) control.press(TvKey.Search) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetHeading(stringResource(R.string.tv_keyboard))
-        if (!isInSmartTube) Hint(stringResource(R.string.tv_keyboard_hint))
-        val send = {
-            if (text.text.isNotBlank()) {
-                control.write(text.text.toString().trim())
-                onDone()
+        if (isRefused) Text(
+            stringResource(R.string.tv_not_written), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+        ) else if (!isInSmartTube) Hint(stringResource(R.string.tv_keyboard_hint))
+        val send: () -> Unit = {
+            if (text.text.isNotBlank() && !isGoing) {
+                isGoing = true
+                scope.launch {
+                    isRefused = !control.write(text.text.toString().trim())
+                    isGoing = false
+                    if (!isRefused) onDone()
+                }
             }
         }
         Field(text, stringResource(R.string.search), KeyboardType.Text, maxLength = 200, isCode = false, send)
-        Button(send.felt(), Modifier.align(Alignment.End).padding(end = 4.dp), enabled = text.text.isNotBlank()) { Text(stringResource(R.string.tv_send_text)) }
+        Button(send.felt(), Modifier.align(Alignment.End).padding(end = 4.dp), enabled = text.text.isNotBlank() && !isGoing) {
+            if (isGoing) SmallCassette() else Text(stringResource(R.string.tv_send_text))
+        }
     }
 }
 
@@ -266,10 +277,25 @@ private fun Voice(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit
     var attempt by remember { mutableIntStateOf(0) }
     // What there's to say about it if it hasn't worked.
     var outcome by remember { mutableStateOf<Int?>(null) }
+    // What the phone has understood. It stays until the TV has it.
+    var heard by remember { mutableStateOf<String?>(null) }
+    var writing by remember { mutableIntStateOf(0) }
     val done by rememberUpdatedState(onDone)
+    LaunchedEffect(writing) {
+        val text = heard?.takeIf { writing > 0 } ?: return@LaunchedEffect
+        outcome = null
+        if (!control.write(text)) {
+            outcome = R.string.tv_not_written
+            return@LaunchedEffect
+        }
+        // Long enough to be read.
+        delay(HEARD_MS.milliseconds)
+        done()
+    }
     LaunchedEffect(isAllowed, attempt) {
         if (!isAllowed) return@LaunchedEffect asking.launch(Manifest.permission.RECORD_AUDIO)
         outcome = null
+        heard = null
         haptic.play(Touch.On)
         val canPhone = SpeechRecognizer.isRecognitionAvailable(context)
         // SmartTube takes the button for itself, and opens its search.
@@ -287,7 +313,9 @@ private fun Voice(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit
                 outcome = R.string.tv_voice_nothing
                 return@LaunchedEffect
             }
-            control.write(text)
+            heard = text
+            writing++
+            return@LaunchedEffect
         }
         done()
     }
@@ -305,12 +333,15 @@ private fun Voice(control: TvControl, isInSmartTube: Boolean, onDone: () -> Unit
         Text(
             when {
                 outcome != null -> stringResource(outcome!!)
+                heard != null -> stringResource(R.string.tv_sending)
                 isAllowed -> stringResource(R.string.tv_voice_speak)
                 isDenied -> stringResource(R.string.tv_voice_not_allowed)
                 else -> ""
             },
             Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
         )
+        heard?.let { Hint(stringResource(R.string.tv_heard, it)) }
+        if (heard != null && outcome != null) Button({ writing++; Unit }.felt()) { Text(stringResource(R.string.tv_send_text)) }
     }
 }
 
@@ -351,6 +382,7 @@ private val COMMON_PARTS = setOf("com", "org", "net", "tv", "android", "androidt
 private const val SPEECH = 0.12f
 private const val QUIET_MS = 1_500L
 private const val LONGEST_SPEECH_MS = 15_000L
+private const val HEARD_MS = 900L
 private val MINUTES = listOf(15, 30, 45, 60, 90, 120)
 
 /** After those of the phone. */

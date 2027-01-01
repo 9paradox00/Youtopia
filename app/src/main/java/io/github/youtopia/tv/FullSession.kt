@@ -44,8 +44,12 @@ interface FullLink {
     suspend fun stay(): Nothing
     suspend fun press(key: TvKey)
 
-    /** Puts [text] where the TV waits for it, in place of what's there, and has it searched for. */
-    suspend fun write(text: String)
+    /**
+     * Puts [text] where the TV waits for it, in place of what's there, and has it searched for.
+     *
+     * @return false if it waits for none: then nothing is pressed either, or whatever is chosen on the screen would be opened
+     */
+    suspend fun write(text: String): Boolean
 
     /**
      * What [sound] there is goes to the TV's assistant, until that's over.
@@ -118,13 +122,15 @@ class FullSession private constructor(private val socket: SSLSocket) : FullLink 
         field.value = message.number(1) to message.text(2)
     }
 
-    override suspend fun write(text: String) {
+    override suspend fun write(text: String): Boolean {
         // What's there would stay before it. What's sent before the TV has done the last thing is lost.
         repeat(field.value.second.length.coerceAtMost(MAX_WRITTEN)) { press(TvKey.Delete) }
-        awaitField { it.isEmpty() }
+        // Otherwise it couldn't be told from the same text left there before.
+        if (!awaitField { it.isEmpty() }) return false
         put(text)
-        awaitField { text in it }
+        if (!awaitField { text.trim().lowercase() in it.lowercase() }) return false
         press(TvKey.Enter)
+        return true
     }
 
     /** By what number the TV has begun to listen. */
@@ -154,7 +160,7 @@ class FullSession private constructor(private val socket: SSLSocket) : FullLink 
 
     private suspend fun say(id: Int, sound: ByteArray) = tell { message(31) { number(1, id).bytes(2, sound) } }
 
-    private suspend fun awaitField(isSo: (String) -> Boolean) = withTimeoutOrNull(FIELD_MS.milliseconds) { field.first { isSo(it.second) } }
+    private suspend fun awaitField(isSo: (String) -> Boolean) = withTimeoutOrNull(FIELD_MS.milliseconds) { field.first { isSo(it.second) } } != null
 
     private suspend fun put(text: String) = tell {
         message(21) {

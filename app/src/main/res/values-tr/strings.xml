@@ -416,4 +416,6 @@
     <string name="tv_full_code">TV’nin gösterdiği kodu girin</string>
     <string name="tv_full_wrong">Kod bu değil. TV yeni bir kod gösterecek.</string>
     <string name="tv_full_none">Bu TV böyle kontrol edilemez: Android TV veya Google TV gerekir.</string>
+    <string name="tv_not_written">TV’de açık bir arama yok, metin hâlâ burada. TV’de bir arama açıp yeniden gönderin.</string>
+    <string name="tv_heard">Duyulan: “%1$s”</string>
 </resources>

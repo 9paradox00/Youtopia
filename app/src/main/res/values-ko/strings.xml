@@ -416,4 +416,6 @@
     <string name="tv_full_code">TV에 표시된 코드를 입력하세요</string>
     <string name="tv_full_wrong">코드가 올바르지 않습니다. TV에 새 코드가 표시됩니다.</string>
     <string name="tv_full_none">이 TV는 이 방법으로 제어할 수 없습니다. Android TV 또는 Google TV가 필요합니다.</string>
+    <string name="tv_not_written">TV에 검색이 열려 있지 않아 텍스트가 여기에 남아 있습니다. TV에서 검색을 열고 다시 보내세요.</string>
+    <string name="tv_heard">인식된 말: ‘%1$s’</string>
 </resources>
