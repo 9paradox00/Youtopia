@@ -90,13 +90,24 @@ class TvRepositoryTest {
         var link: FakeLink? = FakeLink()
         var full: FakeFull? = null
         var takesFull = false
-        override suspend fun near(waitMs: Int): List<NearTv> = if (isOffline) throw IOException() else there
+        val asked = mutableListOf<Pair<List<String?>, Boolean>>()
+        var wait: CompletableDeferred<Unit>? = null
+        override suspend fun near(waitMs: Int, addresses: List<InetAddress>, isEverywhere: Boolean): List<NearTv> {
+            asked += addresses.map { it.hostAddress } to isEverywhere
+            wait?.await()
+            return if (isOffline) throw IOException() else there
+        }
         override suspend fun open(tv: NearTv): Tv? = Tv("lounge", tv.name).also { told += "open" }
         override suspend fun link(code: String): Tv? = Tv("coded", "Bedroom").takeIf { code == "123" }
         override suspend fun isOn(tv: Tv) = tv.id == "coded"
         var connected = 0
         override suspend fun connect(tv: Tv): TvLink? = link.also { connected++ }
-        override suspend fun takesFull(address: InetAddress) = takesFull
+        /** Until this is done it doesn't answer. */
+        var reach: CompletableDeferred<Unit>? = null
+        override suspend fun takesFull(address: InetAddress): Boolean {
+            reach?.await()
+            return takesFull
+        }
         override suspend fun linkFull(address: InetAddress): FullRemote.Linking = throw IOException()
         override suspend fun connectFull(address: InetAddress, fingerprint: String): FullLink? = full
     }
@@ -138,10 +149,55 @@ class TvRepositoryTest {
     }
 
     @Test
+    fun `everywhere is only looked for who waits, and then at once`() = test { tvs ->
+        ways.wait = CompletableDeferred()
+        val first = tvs.look()
+        assertEquals(first, tvs.look())
+        val everywhere = tvs.look(isEverywhere = true)
+        assertTrue(first.isCancelled)
+        assertEquals(everywhere, tvs.look())
+        assertEquals(everywhere, tvs.look(isEverywhere = true))
+        assertTrue(tvs.state.value.isLooking)
+        ways.wait!!.complete(Unit)
+        everywhere.join()
+        assertFalse(tvs.state.value.isLooking)
+        assertEquals(listOf(false, false, true), ways.asked.map { it.second })
+        ways.asked.clear()
+        tvs.look().join()
+        val address = room.address.hostAddress
+        assertEquals("it's asked where it was", List(2) { listOf(address) to false }, ways.asked)
+    }
+
+    @Test
+    fun `its Android isn't forgotten when it isn't told`() = test { tvs ->
+        ways.there = listOf(room.copy(android = 8))
+        tvs.found()
+        ways.there = listOf(room.copy(android = null))
+        assertEquals(8, tvs.found().android)
+    }
+
+    @Test
     fun `isn't looked for without leave`() = runTest(UnconfinedTestDispatcher()) {
         val tvs = repository(backgroundScope, mayLook = false)
         tvs.look().join()
         assertEquals(emptyList<KnownTv>(), tvs.state.value.inReach)
+    }
+
+    @Test
+    fun `is looked for as soon as there's a network, even if that was begun without`() = runTest(UnconfinedTestDispatcher()) {
+        kept = """[{"id":"other","name":"Bedroom","isSmartTube":true,"address":"192.168.1.6","fingerprint":"print"}]"""
+        ways.reach = CompletableDeferred()
+        var isThere = false
+        // The network comes after both questions, and before those that haven't answered are asked for.
+        val tvs = TvRepository(backgroundScope, ways, { isThere }, { isThere }, kept, keep = { isThere = true }, about = { null }, now = { currentTime })
+        val blind = tvs.look()
+        assertTrue("it waits for the other one", blind.isActive)
+        val look = tvs.look()
+        assertTrue(blind.isCancelled)
+        ways.reach!!.complete(Unit)
+        look.join()
+        assertEquals("room", tvs.state.value.inReach.single().id)
+        assertFalse(tvs.state.value.isLooking)
     }
 
     @Test

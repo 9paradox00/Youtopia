@@ -99,19 +99,43 @@ class TvRepository(
     }.orEmpty()
     private var near = emptyMap<String, NearTv>()
     private var looking: Job? = null
+    private var isEverywhere = false
+
+    /** Whether there was a network to look in when that was begun. */
+    private var couldLook = false
+
+    /** How many times they've been looked for. */
+    private var looks = 0
 
     private val _control = MutableStateFlow<TvControl?>(null)
 
     /** Null unless the remote control is open, or a video is on its way. */
     val control: StateFlow<TvControl?> = _control.asStateFlow()
 
-    /** Looks for them anew. Those that are there stay until it's known that they're gone. */
-    fun look(): Job = looking?.takeIf { it.isActive } ?: scope.launch {
+    /**
+     * Looks for them anew. Those that are there stay until it's known that they're gone.
+     *
+     * @param isEverywhere whether to ask at every address of the home network: only for a user who's waiting for a TV
+     */
+    fun look(isEverywhere: Boolean = false): Job {
+        val running = looking?.takeIf { it.isActive }
+        val canLook = mayLook()
+        if (running != null) {
+            // One begun before the network was there finds nothing, however long it takes.
+            if ((this.isEverywhere || !isEverywhere) && (couldLook || !canLook)) return running
+            running.cancel()
+        }
+        this.isEverywhere = isEverywhere || running != null && this.isEverywhere
+        couldLook = canLook
+        return find(this.isEverywhere, ++looks).also { looking = it }
+    }
+
+    private fun find(isEverywhere: Boolean, look: Int): Job = scope.launch {
         _state.update { it.copy(isLooking = true) }
         try {
             val found = LinkedHashMap<String, NearTv>()
             for (wait in WAITS_MS) {
-                findNear(wait).forEach { found[it.id] = it }
+                findNear(wait, isEverywhere && wait == WAITS_MS.last()).forEach { found[it.id] = it }
                 near = near + found
                 learn(found.values)
                 // Those that are there already needn't wait for the others.
@@ -122,19 +146,20 @@ class TvRepository(
             val reached = coroutineScope { known.map { async { it.id.takeIf { _ -> it.id in found || isThere(it) } } }.awaitAll().filterNotNull().toSet() }
             _state.update { it.copy(inReach = known.filter { tv -> tv.id in reached }) }
         } finally {
-            _state.update { it.copy(isLooking = false) }
+            // Unless it's been begun anew.
+            if (look == looks) _state.update { it.copy(isLooking = false) }
         }
-    }.also { looking = it }
+    }
 
     private fun learn(found: Collection<NearTv>) = found.forEach { tv ->
         val old = known.find { it.id == tv.id }
-        val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android)
+        val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android ?: old?.android)
         // One that's just been seen isn't used yet.
         if (old == null) known += new else change(tv.id) { new }
     }
 
-    private suspend fun findNear(waitMs: Int): List<NearTv> = if (!mayLook()) emptyList() else try {
-        ways.near(waitMs)
+    private suspend fun findNear(waitMs: Int, isEverywhere: Boolean): List<NearTv> = if (!mayLook()) emptyList() else try {
+        ways.near(waitMs, known.mapNotNull { it.inetAddress }, isEverywhere)
     } catch (e: IOException) {
         Log.w(TAG, "Couldn't look: ${e.safeDescription}")
         emptyList()

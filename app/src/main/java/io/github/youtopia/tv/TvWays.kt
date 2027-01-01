@@ -9,8 +9,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** The ways there are to TVs. Any of them fails with an [IOException] where there's no network, or the TV doesn't answer. */
 interface TvWays {
-    /** Those in the home network that are on, and have answered in this time. The question may get lost now and then. */
-    suspend fun near(waitMs: Int): List<NearTv>
+    /**
+     * Those in the home network that are on, and have answered in this time. The question may get lost now and then, or every
+     * time.
+     *
+     * @param addresses where there has been one: it's asked there as well
+     * @param isEverywhere whether to ask at all the other addresses, too
+     */
+    suspend fun near(waitMs: Int, addresses: List<InetAddress>, isEverywhere: Boolean): List<NearTv>
 
     /** Opens YouTube, or SmartTube, on a [tv] nearby. @return where to connect to it from then on, null if it hasn't come */
     suspend fun open(tv: NearTv): Tv?
@@ -26,8 +32,9 @@ interface TvWays {
     suspend fun connectFull(address: InetAddress, fingerprint: String): FullLink?
 }
 
-class RealTvWays(private val finder: TvFinder, private val remote: TvRemote, private val full: FullRemote) : TvWays {
-    override suspend fun near(waitMs: Int) = finder.find(waitMs)
+class RealTvWays(private val finder: TvFinder, private val remote: TvRemote, private val full: FullRemote, private val neighbours: () -> List<InetAddress>) : TvWays {
+    override suspend fun near(waitMs: Int, addresses: List<InetAddress>, isEverywhere: Boolean) =
+        finder.find(waitMs, if (isEverywhere) (addresses + neighbours()).distinct() else addresses)
 
     override suspend fun open(tv: NearTv): Tv? {
         val code = UUID.randomUUID().toString()

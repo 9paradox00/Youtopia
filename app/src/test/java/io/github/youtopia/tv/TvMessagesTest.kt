@@ -4,6 +4,7 @@ import android.app.Application
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -67,6 +68,29 @@ class TvMessagesTest {
             assertEquals(NearTv("one", "TV (2024)", here, "http://127.0.0.1:$port/apps", isSmartTube = false), TvFinder().describe(here, answer(port)))
         }
         serve({ mapOf("/dd.xml" to description(it, "A printer", "Someone")) }) { port -> assertNull(TvFinder().describe(here, answer(port))) }
+    }
+
+    @Test
+    fun `SmartTube is found at its address without a question to all`() {
+        val youTube = "/apps/YouTube" to "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
+        // Nobody listens there.
+        val other = InetAddress.getByName("127.0.0.2")
+        serve({ mapOf("/dd.xml" to description(it, "TV (SmartTube)", "SmartTube"), youTube) }) { port ->
+            val found = runBlocking { TvFinder(port = port).direct(listOf(other, here)) }
+            assertEquals(listOf(NearTv("one", "TV", here, "http://127.0.0.1:$port/apps", isSmartTube = true)), found)
+        }
+        serve({ mapOf("/dd.xml" to description(it, "TV", "LG"), youTube) }) { port ->
+            assertEquals(emptyList<NearTv>(), runBlocking { TvFinder(port = port).direct(listOf(here)) })
+        }
+    }
+
+    @Test
+    fun `the neighbours are those of the same network`() {
+        fun of(address: String, prefix: Int) = neighbours(InetAddress.getByName(address), prefix).map { it.hostAddress }
+        assertEquals((1..254).filter { it != 14 }.map { "192.168.1.$it" }, of("192.168.1.14", 24))
+        assertEquals("not thousands of them", 253, of("10.0.7.200", 16).size)
+        assertEquals(listOf("192.168.1.129"), of("192.168.1.130", 30))
+        assertEquals(emptyList<String>(), of("192.168.1.130", 32))
     }
 
     @Test

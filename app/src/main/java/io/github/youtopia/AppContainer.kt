@@ -304,6 +304,7 @@ class AppContainer(val context: Context) {
                 TvFinder(homeNetwork::newSocket, homeNetwork::bind),
                 TvRemote(httpStack::open, Build.MODEL, id),
                 FullRemote({ identity }, Build.MODEL, homeNetwork::newSocket),
+                homeNetwork::neighbours,
             ),
             mayLook = { homeNetwork.isThere && homeNetwork.isAllowed },
             mayAsk = { homeNetwork.isThere },

@@ -11,6 +11,8 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import java.io.IOException
 import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.Socket
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +55,12 @@ class HomeNetwork(private val context: Context, scope: CoroutineScope) {
         awaitClose { connectivity.unregisterNetworkCallback(callback) }
     }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
+    /** The addresses of the others there. In a large network only the ones close to the phone's. */
+    fun neighbours(): List<InetAddress> = network.value
+        ?.let(context.getSystemService(ConnectivityManager::class.java)::getLinkProperties)
+        ?.linkAddresses?.firstOrNull { it.address is Inet4Address && it.address.isSiteLocalAddress }
+        ?.let { neighbours(it.address, it.prefixLength) }.orEmpty()
+
     fun newSocket(): Socket = Socket().also { socket -> bind { it.bindSocket(socket) } }
 
     fun bind(socket: DatagramSocket) = bind { it.bindSocket(socket) }
@@ -64,4 +72,15 @@ class HomeNetwork(private val context: Context, scope: CoroutineScope) {
         } catch (_: IOException) {
         }
     }
+}
+
+/** @param prefix how many bits of the IPv4 address [own] are the network's */
+internal fun neighbours(own: InetAddress, prefix: Int): List<InetAddress> {
+    val bytes = own.address
+    val size = 1 shl (32 - prefix.coerceIn(24, 32))
+    val last = bytes[3].toInt() and 0xFF
+    val first = last / size * size
+    // The first address is the network itself, and the last one is for everybody in it.
+    return (first + 1 until first + size - 1).filter { it != last }
+        .map { InetAddress.getByAddress(byteArrayOf(bytes[0], bytes[1], bytes[2], it.toByte())) }
 }

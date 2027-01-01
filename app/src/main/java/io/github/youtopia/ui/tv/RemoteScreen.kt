@@ -119,7 +119,7 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     }
     val current = control ?: return Box(Modifier.fillMaxSize().padding(contentPadding), Alignment.Center) {
         if (tvs.isLooking || hasTv) Cassette()
-        else CenteredMessage(stringResource(R.string.tv_none_hint), title = stringResource(R.string.tv_none)) { RetryButton { app.tvs.look() } }
+        else CenteredMessage(stringResource(R.string.tv_none_hint), title = stringResource(R.string.tv_none)) { RetryButton { app.tvs.look(isEverywhere = true) } }
     }
     val state by current.state.collectAsStateWithLifecycle()
     LaunchedEffect(current) { current.problems.collect { app.notices.tell(R.string.tv_not_sent) } }

@@ -95,7 +95,7 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
         val one = { app.tvs.state.value.inReach.singleOrNull()?.takeIf { isAtOnce && it.isSmartTube } }
         one()?.let { return@launch select(it) }
         isShown = true
-        app.tvs.look().join()
+        app.tvs.look(isEverywhere = true).join()
         one()?.let(select)
     }
     val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {

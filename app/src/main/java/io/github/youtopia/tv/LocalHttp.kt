@@ -16,12 +16,12 @@ internal class LocalAnswer(val status: Int, val headers: Map<String, String>, va
  */
 internal object LocalHttp {
     /** @param device where [url] has to be, or else it isn't asked */
-    fun ask(url: String, device: InetAddress, form: String? = null, newSocket: () -> Socket = ::Socket): LocalAnswer {
+    fun ask(url: String, device: InetAddress, form: String? = null, newSocket: () -> Socket = ::Socket, connectMs: Int = TIMEOUT_MS): LocalAnswer {
         val uri = try { URI(url) } catch (e: Exception) { throw IOException("Not an address", e) }
         if (uri.scheme != "http" || uri.host != device.hostAddress) throw IOException("Not on the device")
         return newSocket().use { socket ->
             socket.soTimeout = TIMEOUT_MS
-            socket.connect(InetSocketAddress(device, if (uri.port < 0) 80 else uri.port), TIMEOUT_MS)
+            socket.connect(InetSocketAddress(device, if (uri.port < 0) 80 else uri.port), connectMs)
             val body = form?.toByteArray()
             val head = buildString {
                 append(if (body == null) "GET " else "POST ").append(uri.rawPath.ifEmpty { "/" })
@@ -73,7 +73,7 @@ internal object LocalHttp {
         }
     }
 
-    private const val TIMEOUT_MS = 3_000
+    const val TIMEOUT_MS = 3_000
     private const val MAX_HEADERS = 100
     private const val MAX_LINE = 8 * 1024
     private const val MAX_BYTES = 256 * 1024

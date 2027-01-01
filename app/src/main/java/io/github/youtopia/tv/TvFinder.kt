@@ -12,6 +12,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * A TV in the home network that YouTube can be opened on.
@@ -27,22 +29,47 @@ data class NearTv(val id: String, val name: String, val address: InetAddress, va
  * Looks for TVs the way YouTube does: one question to the whole home network, which those that can be sent videos to answer
  * (DIAL, http://www.dial-multiscreen.org). SmartTube does as well once "Show in YouTube cast list" is on in its settings.
  *
+ * That question goes to everybody at once, and some routers and TVs lose all of those. So SmartTube is also asked directly, at
+ * the addresses it may be at: it's always at the same port there.
+ *
  * @param wifi binds a socket to the home network, for when there's another one as well
  */
-class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi: (DatagramSocket) -> Unit = {}) {
-    /** @param waitMs how long they're waited for */
-    suspend fun find(waitMs: Int): List<NearTv> = coroutineScope {
-        answers(waitMs).map { (address, answer) ->
+class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi: (DatagramSocket) -> Unit = {}, private val port: Int = SMART_TUBE_PORT) {
+    /**
+     * @param waitMs how long they're waited for
+     * @param addresses those to ask directly as well
+     */
+    suspend fun find(waitMs: Int, addresses: Collection<InetAddress> = emptyList()): List<NearTv> = coroutineScope {
+        val direct = async { direct(addresses) }
+        // Where everybody can't be asked at once, the others still can.
+        val answered = orNull { answers(waitMs) }.orEmpty().map { (address, answer) -> async { orNull { runInterruptible(Dispatchers.IO) { describe(address, answer) } } } }
+        // These have told more.
+        (answered.awaitAll().filterNotNull() + direct.await()).distinctBy { it.id }
+    }
+
+    /** SmartTube at any of the [addresses]. Most of them may be nobody's. */
+    internal suspend fun direct(addresses: Collection<InetAddress>): List<NearTv> = coroutineScope {
+        val places = Semaphore(AT_ONCE)
+        addresses.map { address ->
             async {
-                try {
-                    runInterruptible(Dispatchers.IO) { describe(address, answer) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: IOException) {
-                    null
+                places.withPermit {
+                    orNull {
+                        runInterruptible(Dispatchers.IO) {
+                            val found = "HTTP/1.1 200 OK\r\nLOCATION: http://${address.hostAddress}:$port/dd.xml\r\n\r\n"
+                            describe(address, found, CONNECT_MS)?.takeIf { it.isSmartTube }
+                        }
+                    }
                 }
             }
-        }.awaitAll().filterNotNull().distinctBy { it.id }
+        }.awaitAll().filterNotNull()
+    }
+
+    private suspend fun <T> orNull(ask: suspend () -> T?): T? = try {
+        ask()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IOException) {
+        null
     }
 
     private suspend fun answers(waitMs: Int): Map<InetAddress, String> = runInterruptible(Dispatchers.IO) {
@@ -69,10 +96,10 @@ class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi:
         found
     }
 
-    /** @param found what it has answered to the question */
-    internal fun describe(address: InetAddress, found: String): NearTv? {
+    /** @param found what it has answered to the question  @param connectMs how long to wait for it to be there at all */
+    internal fun describe(address: InetAddress, found: String, connectMs: Int = LocalHttp.TIMEOUT_MS): NearTv? {
         val location = found.header("location") ?: return null
-        val answer = LocalHttp.ask(location, address, newSocket = newSocket)
+        val answer = LocalHttp.ask(location, address, newSocket = newSocket, connectMs = connectMs)
         if (answer.status != 200) return null
         val apps = answer.headers["application-url"]?.trimEnd('/') ?: return null
         val id = answer.text.tag("UDN")?.removePrefix("uuid:")?.ifEmpty { null } ?: return null
@@ -91,6 +118,15 @@ class TvFinder(private val newSocket: () -> Socket = ::Socket, private val wifi:
 
     internal companion object {
         const val QUESTION = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: urn:dial-multiscreen-org:service:dial:1\r\n\r\n"
+
+        /** DialServer of SmartTube has it fixed, and the description at /dd.xml there. */
+        const val SMART_TUBE_PORT = 8765
+
+        /** As many as may wait on [Dispatchers.IO] with some left for others. */
+        const val AT_ONCE = 48
+
+        /** At home an answer takes less than a tenth of a second. */
+        const val CONNECT_MS = 400
 
         /** SmartTube puts its own name after that of the TV: "Living room (SmartTube)". */
         val OWN_NAME = Regex(""" \([^()]*\)$""")
