@@ -24,7 +24,9 @@ code=$(sed -n 's/.*versionCode = //p' $gradle)
 # Already there if publishing it has failed halfway.
 if [ "$current" != "$name" ]; then
     code=$((code + 1))
-    sed -i "s/versionCode = .*/versionCode = $code/; s/versionName = .*/versionName = \"$name\"/" $gradle
+    # The ending has to be there for the sed of a Mac.
+    sed -i.old "s/versionCode = .*/versionCode = $code/; s/versionName = .*/versionName = \"$name\"/" $gradle
+    rm $gradle.old
 fi
 
 work=$(mktemp -d)

@@ -7,7 +7,7 @@
 #   password.txt  its password
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
-out=$(realpath -m "${1:-Youtopia.apk}")
+out=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${1:-Youtopia.apk}")
 cd "$here/../.."
 key=${YOUTOPIA_KEY:-$PWD/../Youtopia-key}
 for file in release.p12 password.txt; do
