@@ -416,6 +416,7 @@
     <string name="tv_full_code">Введите код с экрана ТВ</string>
     <string name="tv_full_wrong">Код не тот. Телевизор покажет новый.</string>
     <string name="tv_full_none">Этим телевизором так управлять нельзя: нужен Android TV или Google TV.</string>
+    <string name="tv_watch_along">Смотреть вместе с ТВ</string>
     <string name="tv_not_written">Поиск на ТВ не открыт, текст остался здесь. Откройте поиск на ТВ и отправьте ещё раз.</string>
     <string name="tv_heard">Услышано: «%1$s»</string>
 </resources>

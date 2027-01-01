@@ -129,6 +129,8 @@ fun PlayerControls(
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
     onTv: (() -> Unit)?,
+    isHeardAlong: Boolean?,
+    onHearAlong: (Boolean) -> Unit,
     onSettings: () -> Unit,
     onFullscreen: () -> Unit,
     insets: WindowInsets,
@@ -165,7 +167,8 @@ fun PlayerControls(
                 when {
                     seeking.isRowOpen -> RowControls(seeking, chapters, sizes, insets)
                     !seeking.isActive -> UsualControls(
-                        player, state, sizes, insets, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onTv, onSettings,
+                        player, state, sizes, insets, heading, isLiked, next, nextAtMs, onStay, onLike, onSubtitles, onChat, onTv,
+                        isHeardAlong, onHearAlong, onSettings,
                     )
                     frames == null -> SeekingTo(position, seeking.isPrecise, chapters, Modifier.align(Alignment.Center).inMiddleOfPicture(insets))
                     else -> SeekingTo(position, frames, chapters, finger = bar.first + bar.second * position / duration)
@@ -236,6 +239,8 @@ private fun BoxScope.UsualControls(
     onSubtitles: () -> Unit,
     onChat: (() -> Unit)?,
     onTv: (() -> Unit)?,
+    isHeardAlong: Boolean?,
+    onHearAlong: (Boolean) -> Unit,
     onSettings: () -> Unit,
 ) {
     Row(
@@ -245,6 +250,10 @@ private fun BoxScope.UsualControls(
     ) {
         // Large text makes it higher than the buttons, which stay where they are.
         Box(Modifier.weight(1f).heightIn(min = sizes.corner), Alignment.CenterStart) { if (heading != null) Heading(heading) }
+        if (isHeardAlong != null) CornerButton(
+            ImageVector.vectorResource(if (isHeardAlong) Media3R.drawable.media3_icon_volume_up else Media3R.drawable.media3_icon_volume_off),
+            if (isHeardAlong) R.string.tv_mute else R.string.tv_unmute, sizes, { onHearAlong(!isHeardAlong) },
+        )
         if (onTv != null) CornerButton(ImageVector.vectorResource(R.drawable.ic_tv_send), R.string.send_to_tv, sizes, onTv)
         if (state.subtitles.isNotEmpty()) {
             val areShown = state.shownSubtitles != null

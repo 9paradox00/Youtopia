@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = controlFor(keyCode) != null || super.onKeyUp(keyCode, event)
 
     private fun controlFor(keyCode: Int) =
-        appContainer.tvs.control.value?.takeIf { it.isWanted && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) }
+        appContainer.tvs.control.value?.takeIf { it.isWanted && !appContainer.tvs.isHeardHere && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

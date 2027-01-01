@@ -205,8 +205,28 @@ class TvRepository(
         }
     }
 
+    /** Whether the remote control is open, and not only needed for [along]. */
+    private var isOpen = false
+
+    private var along: TvControl? = null
+
+    /** Whether the sound of that is heard on the phone, which its volume keys are for then. */
+    var isHeardHere = false
+
+    /**
+     * Keeps the phone connected, also once the remote control is closed, for a video to be watched on both.
+     *
+     * @param control null once that's over
+     */
+    fun keepAlong(control: TvControl?) {
+        along = control
+        isHeardHere = false
+        if (control == null && !isOpen) _control.value?.leave()
+    }
+
     /** Opens the remote control of a [tv]. */
     fun open(tv: KnownTv): TvControl {
+        isOpen = true
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
         return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, lastPlaying, onChange = { change -> change(tv.id, change) }).also { control ->
@@ -220,7 +240,9 @@ class TvRepository(
 
     /** The TV goes on playing. */
     fun close() {
-        _control.value?.leave()
+        isOpen = false
+        val control = _control.value ?: return
+        if (control !== along) control.leave()
     }
 
     /** Puts it first. */

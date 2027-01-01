@@ -416,6 +416,7 @@
     <string name="tv_full_code">Saisissez le code affiché par la télé</string>
     <string name="tv_full_wrong">Ce n’est pas le bon code. La télé en affichera un autre.</string>
     <string name="tv_full_none">Cette télé ne peut pas être commandée ainsi : il faut Android TV ou Google TV.</string>
+    <string name="tv_watch_along">Regarder en même temps que la télé</string>
     <string name="tv_not_written">Aucune recherche n’est ouverte sur la télé, le texte est toujours ici. Ouvrez-en une et envoyez-le à nouveau.</string>
     <string name="tv_heard">Entendu : « %1$s »</string>
 </resources>

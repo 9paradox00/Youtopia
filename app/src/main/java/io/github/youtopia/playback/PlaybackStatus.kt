@@ -125,6 +125,9 @@ object PlaybackCommands {
     /** From a screen: have these Shorts ready while nothing is open, see [prepareArgs]. */
     val PREPARE = SessionCommand("io.github.youtopia.PREPARE", Bundle.EMPTY)
 
+    /** From a screen: a TV leads, see [alongArgs]. */
+    val ALONG = SessionCommand("io.github.youtopia.ALONG", Bundle.EMPTY)
+
     /** From the notification shade: like the video, or take that back. */
     val LIKE = SessionCommand("io.github.youtopia.LIKE", Bundle.EMPTY)
 
@@ -144,6 +147,16 @@ object PlaybackCommands {
     fun queueArgs(change: QueueChange?): Bundle = bundleOf(CHANGE to change?.let { encodeToSavedState(it) })
     fun queueChange(args: Bundle): QueueChange? = args.getBundle(CHANGE)?.let { decodeFromSavedState<QueueChange>(it) }
     private const val CHANGE = "change"
+
+    /**
+     * @param isAlong whether a TV plays the same video, and this one only follows it: nothing is skipped or played next by itself
+     * @param isMuted whether the sound is only heard from there
+     */
+    fun alongArgs(isAlong: Boolean, isMuted: Boolean): Bundle = bundleOf(IS_ALONG to isAlong, IS_MUTED to isMuted)
+    fun isAlong(args: Bundle): Boolean = args.getBoolean(IS_ALONG)
+    fun isMuted(args: Bundle): Boolean = args.getBoolean(IS_MUTED)
+    private const val IS_ALONG = "along"
+    private const val IS_MUTED = "muted"
 
     fun prepareArgs(videos: List<Video>): Bundle = bundleOf(VIDEOS to encodeToSavedState(videos))
     fun toPrepare(args: Bundle): List<Video> = args.getBundle(VIDEOS)?.let { decodeFromSavedState<List<Video>>(it) }.orEmpty()

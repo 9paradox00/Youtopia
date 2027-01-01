@@ -18,7 +18,14 @@ class Volume(private val player: Player) {
             apply()
         }
 
+    /** While the sound comes from a TV that plays the same. */
+    var isMuted = false
+        set(value) {
+            field = value
+            apply()
+        }
+
     private fun apply() {
-        player.volume = ofVideo.coerceAtMost(1f) * fade
+        player.volume = if (isMuted) 0f else ofVideo.coerceAtMost(1f) * fade
     }
 }

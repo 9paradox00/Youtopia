@@ -416,6 +416,7 @@
     <string name="tv_full_code">टीवी पर दिखा कोड डालें</string>
     <string name="tv_full_wrong">यह सही कोड नहीं है। टीवी दूसरा कोड दिखाएगा।</string>
     <string name="tv_full_none">इस टीवी को ऐसे नियंत्रित नहीं किया जा सकता: Android TV या Google TV चाहिए।</string>
+    <string name="tv_watch_along">टीवी के साथ देखें</string>
     <string name="tv_not_written">टीवी पर खोज खुली नहीं है, टेक्स्ट अभी यहीं है। टीवी पर खोज खोलें और फिर से भेजें।</string>
     <string name="tv_heard">सुना गया: “%1$s”</string>
 </resources>

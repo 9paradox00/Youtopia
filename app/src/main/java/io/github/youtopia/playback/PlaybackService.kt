@@ -66,6 +66,10 @@ class PlaybackService : MediaSessionService() {
     private lateinit var tracker: WatchTracker
     private lateinit var sleepTimer: SleepTimer
     private lateinit var upNext: UpNext
+    private lateinit var volume: Volume
+
+    /** See [PlaybackCommands.alongArgs]. */
+    private val isAlong = MutableStateFlow(false)
     private lateinit var like: PlayingLike
 
     private val pauseUnseen = PauseUnseen(this, app()) { session?.player?.pause() }
@@ -141,7 +145,7 @@ class PlaybackService : MediaSessionService() {
             hasAccount = app.accounts.state.map { it?.selected != null },
             setLiked = app.marks::setLiked,
         )
-        val volume = Volume(player)
+        volume = Volume(player)
         playback = VideoPlayback(
             player, app.streams, app.quickStreams, app.youTube, app.downloads, app.settings.player, scope,
             onSkipped = { session.broadcastCustomCommand(PlaybackCommands.SKIPPED, PlaybackCommands.skippedArgs(it)) },
@@ -162,7 +166,7 @@ class PlaybackService : MediaSessionService() {
             .also(player::addListener)
         upNext = UpNext(
             hasNext = queue.next.map { it != null && !it.isChosen },
-            isEnabled = app.settings.player.map { it.autoplay },
+            isEnabled = combine(app.settings.player, isAlong) { settings, isAlong -> settings.autoplay && !isAlong },
             isSeen = ProcessLifecycleOwner.get().lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) },
             scope = scope,
             goOn = queue::goOn,
@@ -297,6 +301,7 @@ class PlaybackService : MediaSessionService() {
                         .add(PlaybackCommands.STAY)
                         .add(PlaybackCommands.QUEUE)
                         .add(PlaybackCommands.PREPARE)
+                        .add(PlaybackCommands.ALONG)
                         .add(PlaybackCommands.LIKE)
                         .build(),
                 )
@@ -323,6 +328,12 @@ class PlaybackService : MediaSessionService() {
                 PlaybackCommands.STAY.customAction -> upNext.stay()
                 PlaybackCommands.LIKE.customAction -> like.toggle()
                 PlaybackCommands.PREPARE.customAction -> ahead.prepare(PlaybackCommands.toPrepare(args))
+                PlaybackCommands.ALONG.customAction -> {
+                    isAlong.value = PlaybackCommands.isAlong(args)
+                    queue.isAlong = PlaybackCommands.isAlong(args)
+                    playback.isAlong = PlaybackCommands.isAlong(args)
+                    volume.isMuted = PlaybackCommands.isMuted(args)
+                }
                 PlaybackCommands.QUEUE.customAction -> PlaybackCommands.queueChange(args)?.let(queue::change) ?: queue.clearQueued()
                 else -> return super.onCustomCommand(session, controller, customCommand, args)
             }

@@ -502,4 +502,95 @@ class TvRepositoryTest {
         assertFalse(control.write("c"))
         assertEquals("the assistant isn't called", emptyList<String>(), told)
     }
+
+    @Test
+    fun `stays connected while a video is watched along with it`() = test { tvs ->
+        val control = tvs.opened()
+        tvs.keepAlong(control)
+        tvs.close()
+        advanceTimeBy(10_000)
+        assertEquals(control, tvs.control.value)
+        tvs.keepAlong(null)
+        advanceTimeBy(10_000)
+        assertNull(tvs.control.value)
+    }
+
+    private inner class FakePhone(private val scope: TestScope) : TvAlong.Phone {
+        val done = mutableListOf<String>()
+        private var fromMs = 0L
+        private var atMs = 0L
+        override var videoId: String? = null
+        override var isPlaying = false
+        override var isReady = true
+        override val positionMs get() = if (isPlaying) fromMs + scope.currentTime - atMs else fromMs
+        override fun open(video: Video, positionMs: Long) {
+            videoId = video.id
+            be(positionMs, isPlaying = true)
+            done += "open ${video.id} $positionMs"
+        }
+        override fun play() { be(positionMs, isPlaying = true); done += "play" }
+        override fun pause() { be(positionMs, isPlaying = false); done += "pause" }
+        override fun seekTo(positionMs: Long) { be(positionMs, isPlaying); done += "seek $positionMs" }
+        fun be(positionMs: Long, isPlaying: Boolean) {
+            fromMs = positionMs
+            atMs = scope.currentTime
+            this.isPlaying = isPlaying
+        }
+    }
+
+    @Test
+    fun `the phone follows the TV`() = test { tvs ->
+        val control = tvs.opened()
+        val events = ways.link!!.channel
+        events.send(playing("bbbbbbbbbbb", 10_000))
+        val phone = FakePhone(this)
+        val following = backgroundScope.launch { TvAlong(control, phone) { currentTime }.follow() }
+        advanceTimeBy(20_000)
+        assertEquals(listOf("open bbbbbbbbbbb 10000"), phone.done)
+        events.send(TvEvent.Progress(TvProgress(TvProgress.State.Paused, 30_000, 100_000)))
+        assertEquals("pause", phone.done[1])
+        assertFalse(phone.isPlaying)
+        events.send(TvEvent.Progress(TvProgress(TvProgress.State.Playing, 60_000, 100_000)))
+        assertEquals("seek 60000", phone.done.last())
+        assertTrue(phone.isPlaying)
+        events.send(playing("ccccccccccc", 0))
+        assertEquals("open ccccccccccc 0", phone.done.last())
+        phone.videoId = "another"
+        advanceTimeBy(2_000)
+        assertFalse(following.isActive)
+        assertEquals("open ccccccccccc 0", phone.done.last())
+    }
+
+    @Test
+    fun `a pause on the phone is the user's, and it catches up after it`() = test { tvs ->
+        val control = tvs.opened()
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        val phone = FakePhone(this)
+        backgroundScope.launch { TvAlong(control, phone) { currentTime }.follow() }
+        advanceTimeBy(2_000)
+        phone.be(phone.positionMs, isPlaying = false)
+        advanceTimeBy(10_000)
+        assertFalse(phone.isPlaying)
+        phone.be(phone.positionMs, isPlaying = true)
+        advanceTimeBy(1_500)
+        assertEquals("seek", phone.done.last().substringBefore(' '))
+        assertEquals(control.state.value.playing!!.positionMs(currentTime), phone.positionMs)
+    }
+
+    @Test
+    fun `the phone stops once the TV shows something else, and for good once it's left`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        val phone = FakePhone(this)
+        val following = backgroundScope.launch { TvAlong(control, phone) { currentTime }.follow() }
+        ways.full!!.state.value = app("com.netflix.ninja")
+        assertFalse(phone.isPlaying)
+        ways.full!!.state.value = app("org.smarttube.stable")
+        assertTrue(phone.isPlaying)
+        tvs.close()
+        advanceTimeBy(3_000)
+        assertFalse(phone.isPlaying)
+        assertFalse(following.isActive)
+    }
 }

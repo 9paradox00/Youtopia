@@ -55,7 +55,7 @@ fun isRemoteSideways(): Boolean = windowRoom().run { width > height && isWide }
 /** The keys in even rows on the left, the pad at its full height under the right thumb, and the volume between them. */
 @Composable
 internal fun SidewaysRemote(
-    state: TvControl.State, control: TvControl, contentPadding: PaddingValues, onTakeBack: () -> Unit, onSheet: (RemoteSheet) -> Unit,
+    state: TvControl.State, control: TvControl, contentPadding: PaddingValues, onTakeBack: () -> Unit, onAlong: () -> Unit, onSheet: (RemoteSheet) -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
     val isLow = windowRoom().height < LowHeight
@@ -79,7 +79,7 @@ internal fun SidewaysRemote(
                     TvName(state, onSheet, Modifier.weight(1f), sidePadding = 4.dp)
                     PowerKey(state, { control.press(TvKey.Power) }, onSheet)
                 }
-                NowOnTv(state, control)
+                NowOnTv(state, control, onAlong)
                 PlayerStrip(state, control, height = 56.dp)
                 Tiles(state, control, height = if (isLow) 54.dp else 72.dp, onTakeBack, onSheet)
             }

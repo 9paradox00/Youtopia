@@ -416,6 +416,7 @@
     <string name="tv_full_code">テレビに表示されたコードを入力</string>
     <string name="tv_full_wrong">コードが違います。テレビに新しいコードが表示されます。</string>
     <string name="tv_full_none">このテレビはこの方法では操作できません。Android TV または Google TV が必要です。</string>
+    <string name="tv_watch_along">テレビと一緒に見る</string>
     <string name="tv_not_written">テレビで検索が開いていないため、テキストはここに残っています。テレビで検索を開いてもう一度送信してください。</string>
     <string name="tv_heard">聞き取った内容: 「%1$s」</string>
 </resources>

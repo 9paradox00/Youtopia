@@ -38,6 +38,7 @@ import io.github.youtopia.appContainer
 import io.github.youtopia.data.Channel
 import io.github.youtopia.data.Playlist
 import io.github.youtopia.data.Video
+import io.github.youtopia.tv.TvControl
 import io.github.youtopia.ui.account.AccountViewModel
 import io.github.youtopia.ui.common.Avatar
 import io.github.youtopia.ui.common.CenteredMessage
@@ -109,6 +110,7 @@ fun HomeScreen(
     onRemoteOpened: () -> Unit,
     onRemoteShown: (Boolean) -> Unit,
     onTakeBack: (Video, positionMs: Long) -> Unit,
+    onAlong: (TvControl) -> Unit,
     accountViewModel: AccountViewModel = appViewModel { app, _ -> AccountViewModel(app.accounts, app.settings, app.look) },
 ) {
     val accounts by accountViewModel.state.collectAsStateWithLifecycle()
@@ -205,6 +207,7 @@ fun HomeScreen(
                         modifier = Modifier.glassContent(),
                     ) else if (tab == Tab.Remote) RemoteScreen(
                         isInFront, padding, onSheet = { remoteSheet = it }, onTakeBack = { video, positionMs -> onTakeBack(video, positionMs) },
+                        onAlong = onAlong,
                     ) else if (tab == Tab.Downloads) DownloadList(
                         downloads = downloaded,
                         onClick = { onVideoClick(it.video) },

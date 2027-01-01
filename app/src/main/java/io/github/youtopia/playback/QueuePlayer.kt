@@ -42,6 +42,9 @@ class QueuePlayer(
     private val _around = MutableStateFlow(Around())
     val around: StateFlow<Around> = _around.asStateFlow()
 
+    /** Whether it's up to a TV what comes next. */
+    var isAlong = false
+
     init {
         val handler = Handler(player.applicationLooper)
         player.addListener(object : Player.Listener {
@@ -54,7 +57,7 @@ class QueuePlayer(
 
     /** What the user has chosen is played in a row. Before what's only suggested it's up to [UpNext]. */
     private fun goOnWithChosen() {
-        if (player.playbackState == STATE_ENDED && player.playWhenReady && queue.isNextChosen) goOn()
+        if (player.playbackState == STATE_ENDED && player.playWhenReady && queue.isNextChosen && !isAlong) goOn()
     }
 
     /** Plays the next video, if there's any. */

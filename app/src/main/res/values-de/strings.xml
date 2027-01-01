@@ -416,6 +416,7 @@
     <string name="tv_full_code">Gib den Code vom Fernseher ein</string>
     <string name="tv_full_wrong">Das ist nicht der Code. Der Fernseher zeigt einen neuen.</string>
     <string name="tv_full_none">Dieser Fernseher lässt sich so nicht steuern: Nötig ist Android TV oder Google TV.</string>
+    <string name="tv_watch_along">Zusammen mit dem Fernseher ansehen</string>
     <string name="tv_not_written">Auf dem Fernseher ist keine Suche offen, der Text ist noch hier. Öffne dort eine Suche und sende ihn noch einmal.</string>
     <string name="tv_heard">Verstanden: „%1$s“</string>
 </resources>

@@ -155,6 +155,7 @@ fun VideoScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val details by viewModel.details.collectAsStateWithLifecycle()
     val related by viewModel.related.collectAsStateWithLifecycle()
+    val isHeardAlong by viewModel.isHeardAlong.collectAsStateWithLifecycle()
     val storyboard by viewModel.storyboard.collectAsStateWithLifecycle()
     val isMinimized by viewModel.isMinimized.collectAsStateWithLifecycle()
     val playerState = player?.let { rememberPlayerUiState(it) }
@@ -417,6 +418,8 @@ fun VideoScreen(
                         onSubtitles = viewModel::setShowSubtitles,
                         onChat = { isChatOpen = !isChatOpen }.takeIf { chat != null && canChatBeside },
                         onTv = { isTvOpen = true }.takeIf { canSendToTv },
+                        isHeardAlong = isHeardAlong,
+                        onHearAlong = viewModel::hearAlong,
                         onSettings = { areSettingsOpen = true },
                         onFullscreen = fullscreen.set,
                         onMinimize = { viewModel.setMinimized(true) },

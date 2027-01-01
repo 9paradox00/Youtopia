@@ -416,6 +416,7 @@
     <string name="tv_full_code">Nhập mã hiển thị trên TV</string>
     <string name="tv_full_wrong">Mã không đúng. TV sẽ hiện mã khác.</string>
     <string name="tv_full_none">Không thể điều khiển TV này theo cách đó: cần Android TV hoặc Google TV.</string>
+    <string name="tv_watch_along">Xem cùng TV</string>
     <string name="tv_not_written">TV chưa mở phần tìm kiếm nên văn bản vẫn ở đây. Hãy mở tìm kiếm trên TV rồi gửi lại.</string>
     <string name="tv_heard">Nghe được: “%1$s”</string>
 </resources>

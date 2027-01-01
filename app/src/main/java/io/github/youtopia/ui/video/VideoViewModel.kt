@@ -59,6 +59,9 @@ import io.github.youtopia.playback.VideoItems
 import io.github.youtopia.playback.Voice
 import io.github.youtopia.settings.PlayerSettings
 import io.github.youtopia.settings.SettingsRepository
+import io.github.youtopia.tv.TvAlong
+import io.github.youtopia.tv.TvControl
+import io.github.youtopia.tv.TvRepository
 import io.github.youtopia.ui.common.Notices
 import io.github.youtopia.ui.downloads.DownloadOptionsLoader
 import io.github.youtopia.ui.downloads.OptionsState
@@ -114,6 +117,7 @@ class VideoViewModel(
     recommendations: Recommendations,
     private val isOnline: Flow<Boolean>,
     private val notices: Notices,
+    private val tvs: TvRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _video = MutableStateFlow(saved.get<Bundle>(VIDEO)?.let { decodeFromSavedState<Video>(it) })
@@ -367,6 +371,78 @@ class VideoViewModel(
         }
     }
 
+    private var along: Job? = null
+    private val _isHeardAlong = MutableStateFlow<Boolean?>(null)
+
+    /** While the same plays on a TV, see [openAlong]: whether the sound is heard here as well. Null if it doesn't. */
+    val isHeardAlong: StateFlow<Boolean?> = _isHeardAlong.asStateFlow()
+
+    /**
+     * Shows here what the TV plays, which goes on there, until another video is opened. If the app there isn't on the screen
+     * any more, its last video is opened like any other.
+     */
+    fun openAlong(control: TvControl) {
+        val state = control.state.value
+        val playing = state.playing ?: return
+        if (!state.isAppSeen) return open(playing.video, playing.positionMs(SystemClock.elapsedRealtime()), playlist = null)
+        endAlong()
+        tvs.keepAlong(control)
+        hearAlong(false)
+        along = viewModelScope.launch {
+            TvAlong(control, phone, SystemClock::elapsedRealtime).follow()
+            endAlong()
+        }
+    }
+
+    /** With the sound of both there's an echo, so it's off at first. */
+    fun hearAlong(isHeard: Boolean) {
+        _isHeardAlong.value = isHeard
+        tvs.isHeardHere = isHeard
+        tellAlong()
+    }
+
+    private fun endAlong() {
+        if (_isHeardAlong.value == null) return
+        _isHeardAlong.value = null
+        tvs.keepAlong(null)
+        tellAlong()
+        along?.cancel()
+        along = null
+    }
+
+    private fun tellAlong(controller: Player? = _player.value) {
+        val isHeard = _isHeardAlong.value
+        (controller as? MediaController)?.sendCustomCommand(PlaybackCommands.ALONG, PlaybackCommands.alongArgs(isAlong = isHeard != null, isMuted = isHeard == false))
+    }
+
+    private val phone = object : TvAlong.Phone {
+        override val videoId get() = _video.value?.id
+        override val isPlaying get() = _player.value?.playWhenReady ?: true
+        override val isReady get() = _player.value?.playbackState.let { it == Player.STATE_READY || it == Player.STATE_ENDED }
+        override val positionMs get() = _player.value?.currentPosition ?: 0
+
+        override fun open(video: Video, positionMs: Long) {
+            // The next one there doesn't make the small window large.
+            val wasMinimized = isMinimized.value && along != null
+            this@VideoViewModel.open(video, shorts = null, startMs = positionMs, isAlong = true)
+            if (wasMinimized) setMinimized(true)
+            // It may be the one that was paused here.
+            _player.value?.play()
+        }
+
+        override fun play() {
+            _player.value?.play()
+        }
+
+        override fun pause() {
+            _player.value?.pause()
+        }
+
+        override fun seekTo(positionMs: Long) {
+            _player.value?.seekTo(positionMs)
+        }
+    }
+
     private suspend fun goOnWith(playlist: Playlist, videoId: String) {
         val controller = _player.filterNotNull().first()
         val pager = FeedPager(viewModelScope, continuesShorts = true)
@@ -462,7 +538,8 @@ class VideoViewModel(
         _player.value?.let(::play)
     }
 
-    private fun open(video: Video, shorts: List<Video>?, playlist: PlayingList? = null, startMs: Long? = null) {
+    private fun open(video: Video, shorts: List<Video>?, playlist: PlayingList? = null, startMs: Long? = null, isAlong: Boolean = false) {
+        if (!isAlong) endAlong()
         this.startMs = startMs
         setShorts(shorts)
         setPlaylist(playlist)
@@ -586,6 +663,7 @@ class VideoViewModel(
     val isLeftForTv: StateFlow<Boolean> = _isLeftForTv.asStateFlow()
 
     fun leaveForTv() {
+        endAlong()
         _player.value?.pause()
         setMinimized(true)
         _isLeftForTv.value = true
@@ -598,6 +676,7 @@ class VideoViewModel(
 
     /** Stops the video. */
     fun close() {
+        endAlong()
         setShorts(null)
         setPlaylist(null)
         setVideo(null)
@@ -832,6 +911,7 @@ class VideoViewModel(
             _status.value = PlaybackStatus.from(controller.sessionExtras)
             controller.addListener(itemListener)
             updateLoaded(controller)
+            tellAlong(controller)
             play(controller)
             _player.value = controller
         }

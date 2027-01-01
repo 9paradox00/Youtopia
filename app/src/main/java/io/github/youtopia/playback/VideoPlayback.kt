@@ -83,6 +83,14 @@ class VideoPlayback(
 
     private var settings = PlayerSettings()
     private val skipper = SponsorSkipper(player, onSkipped)
+
+    /** Whether a TV plays the same and leads: then nothing is skipped here that isn't skipped there. */
+    var isAlong = false
+        set(value) {
+            if (field == value) return
+            field = value
+            applySegments()
+        }
     private var videoId: String? = null
     private var segmentsJob: Job? = null
     /** All that SponsorBlock users have marked in the current video, null until it's known. */
@@ -343,7 +351,7 @@ class VideoPlayback(
     private fun applySegments() {
         val skipped = marked.orEmpty().filter { it.category in settings.skipCategories }
         _status.update { it.copy(segments = skipped) }
-        skipper.setSegments(skipped)
+        skipper.setSegments(if (isAlong) emptyList() else skipped)
     }
 
     private fun handleError(error: PlaybackException) {

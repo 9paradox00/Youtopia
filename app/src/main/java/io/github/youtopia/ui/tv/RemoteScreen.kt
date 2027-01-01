@@ -105,9 +105,10 @@ enum class RemoteSheet { Tvs, Full, Keyboard, Voice, Apps, Sleep, Subtitles }
  *
  * @param isInFront whether nothing is over it
  * @param onTakeBack goes on with the video on the phone
+ * @param onAlong shows it on the phone as well, while it goes on on the TV
  */
 @Composable
-fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (RemoteSheet) -> Unit, onTakeBack: (Video, positionMs: Long) -> Unit) {
+fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (RemoteSheet) -> Unit, onTakeBack: (Video, positionMs: Long) -> Unit, onAlong: (TvControl) -> Unit) {
     val app = LocalContext.current.appContainer
     val control by app.tvs.control.collectAsStateWithLifecycle()
     val tvs by app.tvs.state.collectAsStateWithLifecycle()
@@ -125,12 +126,12 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
     LaunchedEffect(current) { current.problems.collect { app.notices.tell(R.string.tv_not_sent) } }
 
     val takeBack: () -> Unit = { current.takeBack()?.let { (video, positionMs) -> onTakeBack(video, positionMs) } }
-    if (isRemoteSideways()) return SidewaysRemote(state, current, contentPadding, takeBack, onSheet)
+    if (isRemoteSideways()) return SidewaysRemote(state, current, contentPadding, takeBack, { onAlong(current) }, onSheet)
     Box(Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 16.dp, vertical = 4.dp), Alignment.TopCenter) {
         val isLow = windowRoom().height < LowHeight
         val strip = if (isLow) 48.dp else 56.dp
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize(), Arrangement.spacedBy(if (isLow) 10.dp else 14.dp)) {
-            NowOnTv(state, current)
+            NowOnTv(state, current) { onAlong(current) }
             ExtraStrip(state, strip, takeBack, onSheet)
             Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 UprightVolume(state, current, Modifier.width(44.dp).fillMaxHeight())
@@ -185,11 +186,15 @@ val KnownTv.appName: String get() = if (isSmartTube) SMART_TUBE else "YouTube"
 private fun TvControl.State.orFull(sheet: RemoteSheet) = if (full != null) sheet else RemoteSheet.Full
 
 @Composable
-internal fun NowOnTv(state: TvControl.State, control: TvControl) {
+internal fun NowOnTv(state: TvControl.State, control: TvControl, onAlong: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val playing = state.playing?.takeIf { state.isOn }
     val isAway = state.isOn && !state.isAppSeen && state.connection != TvControl.Connection.Coming
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().clip(panelShape(14.dp))
+            .clickable(playing != null, stringResource(R.string.tv_watch_along), Role.Button, onClick = onAlong.felt(Touch.Press)).padding(horizontal = 4.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
         // With large text there's no room for it beside what's said of the TV.
         if (playing != null || LocalDensity.current.fontScale < LARGE_TEXT) Box(
             Modifier.width(118.dp).aspectRatio(16f / 9).clip(panelShape(14.dp)).background(colors.onSurface.copy(alpha = 0.08f)),
