@@ -39,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,28 +74,22 @@ import java.io.IOException
 import kotlinx.coroutines.launch
 
 /**
- * Which TV to use. If there's only one with SmartTube, it's the one, without a question.
- *
- * @param isAtOnce whether that's so: not if the list itself is what has been asked for
+ * Which TV to use. It's always asked, also while there's only one: another may not have answered yet, and somebody may be
+ * watching this one.
  */
 @Composable
-fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: () -> Unit, isAtOnce: Boolean = true) {
+fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: () -> Unit) {
     val app = LocalContext.current.appContainer
     val context = LocalContext.current
     val state by app.tvs.state.collectAsStateWithLifecycle()
     var isLinking by remember { mutableStateOf(false) }
     var isAllowed by remember { mutableStateOf(app.homeNetwork.isAllowed) }
-    // Not to be seen if there's nothing to ask.
+    // Not before Android has asked its own question.
     var isShown by remember { mutableStateOf(false) }
-    val select by rememberUpdatedState(onSelect)
-    val scope = rememberCoroutineScope()
 
-    fun look() = scope.launch {
-        val one = { app.tvs.state.value.inReach.singleOrNull()?.takeIf { isAtOnce && it.isSmartTube } }
-        one()?.let { return@launch select(it) }
+    fun look() {
         isShown = true
-        app.tvs.look(isEverywhere = true).join()
-        one()?.let(select)
+        app.tvs.look(isEverywhere = true)
     }
     val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         isAllowed = it
@@ -115,7 +108,7 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
             if (isLinking) {
                 LinkByCode { tv ->
                     isLinking = false
-                    select(tv)
+                    onSelect(tv)
                 }
                 return@Column
             }
