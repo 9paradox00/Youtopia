@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toRect
@@ -373,28 +375,24 @@ fun PlayerOverlay(
             )
         }
         if (areControlsVisible && !isSeeking && state?.isEnded != true && hints.note == null) {
-            // At the top in full screen there's the title.
-            val place = if (isFullscreen) {
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(bottom = sizes.bar + ControlsPadding * 3)
-            } else {
-                Modifier.align(Alignment.TopCenter).padding(ControlsPadding)
-            }
             // Without the picture there are no codes in it.
-            if (codes.isNotEmpty()) {
-                // Below the buttons in the corners, which leave too little room between them.
-                if (isFullscreen || qrButtonHeight() <= sizes.roomBelowCorners) {
-                    QrButton(codes, onCodes, place.padding(top = if (isFullscreen) 0.dp else sizes.corner + ControlsPadding).widthIn(max = maxWidth * 0.7f))
+            val isForCodes = codes.isNotEmpty()
+            if (isFullscreen || labelHeight() <= sizes.roomBelowCorners) {
+                // At the top in full screen there's the title. Otherwise the buttons in the corners leave too little room between them.
+                val place = if (isFullscreen) {
+                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(insets).padding(bottom = sizes.bar + ControlsPadding * 3)
                 } else {
-                    // Over a low picture, or with large text, it'd cover the button in the middle.
-                    QrIconButton(onCodes, sizes.corner, Modifier.align(Alignment.TopEnd).padding(top = sizes.belowCorners, end = ControlsPadding))
+                    Modifier.align(Alignment.TopCenter).padding(top = sizes.belowCorners)
                 }
-            } else if (onPicture != null) GlassButtonSurface(onPicture, place, style = GlassStyles.Clear) {
-                Text(
-                    stringResource(R.string.show_picture),
-                    // Clear glass alone wouldn't keep it readable over a bright picture.
-                    Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelLarge,
+                if (isForCodes) QrButton(codes, onCodes, place.widthIn(max = maxWidth * 0.7f))
+                else if (onPicture != null) PictureButton(onPicture, place)
+            } else {
+                // Over a low picture, or with large text, it'd cover the button in the middle.
+                val place = Modifier.align(Alignment.TopEnd).padding(top = sizes.belowCorners, end = ControlsPadding)
+                if (isForCodes) QrIconButton(onCodes, sizes.corner, place)
+                else if (onPicture != null) GlassIconButton(
+                    ImageVector.vectorResource(R.drawable.ic_visibility), stringResource(R.string.show_picture), onPicture, place,
+                    size = sizes.corner, iconSize = sizes.corner * 0.54f, style = GlassStyles.Clear, tint = Color.White,
                 )
             }
         }
@@ -420,6 +418,18 @@ fun PlayerOverlay(
             )
         }
     }
+}
+
+/** Only the sound is played until then. */
+@Composable
+private fun PictureButton(onClick: () -> Unit, modifier: Modifier) = GlassButtonSurface(onClick, modifier, style = GlassStyles.Clear) {
+    Text(
+        stringResource(R.string.show_picture),
+        // Clear glass alone wouldn't keep it readable over a bright picture.
+        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 16.dp, vertical = LabelPadding),
+        color = Color.White,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 @Composable

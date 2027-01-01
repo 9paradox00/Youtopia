@@ -52,7 +52,7 @@ fun QrButton(codes: List<QrCode>, onClick: () -> Unit, modifier: Modifier = Modi
 ) {
     Row(
         // Clear glass alone wouldn't keep it readable over a bright picture.
-        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(start = 12.dp, end = 16.dp, top = QrPadding, bottom = QrPadding),
+        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(start = 12.dp, end = 16.dp, top = LabelPadding, bottom = LabelPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -75,12 +75,12 @@ fun QrIconButton(onClick: () -> Unit, size: Dp, modifier: Modifier = Modifier) =
     size = size, iconSize = size * 0.54f, style = GlassStyles.Clear, tint = Color.White,
 )
 
-/** How high the [QrButton] is: the text grows with the user's settings. */
+/** How high the [QrButton] is, and any other with a word over the picture: the text grows with the user's settings. */
 @Composable
-fun qrButtonHeight(): Dp = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }.coerceAtLeast(QrIconSize) + QrPadding * 2
+fun labelHeight(): Dp = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }.coerceAtLeast(QrIconSize) + LabelPadding * 2
 
 private val QrIconSize = 20.dp
-private val QrPadding = 8.dp
+internal val LabelPadding = 8.dp
 
 /** Shows the whole of what the [codes] say before it's opened: nobody can read them with their own eyes. */
 @Composable
