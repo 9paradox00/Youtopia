@@ -95,6 +95,8 @@ fun BoxScope.RemoteSheets(sheet: RemoteSheet?, onSheet: (RemoteSheet?) -> Unit) 
             close()
         },
         onDismiss = close,
+        canManage = true,
+        current = control?.tv?.id,
     )
     if (control == null) return
     val state by control.state.collectAsStateWithLifecycle()

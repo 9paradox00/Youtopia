@@ -416,6 +416,8 @@
     <string name="tv_full_code">أدخل الرمز الذي يعرضه التلفزيون</string>
     <string name="tv_full_wrong">هذا ليس الرمز الصحيح. سيعرض التلفزيون رمزًا آخر.</string>
     <string name="tv_full_none">لا يمكن التحكم في هذا التلفزيون بهذه الطريقة: يلزم Android TV أو Google TV.</string>
+    <string name="tv_rename">إعادة تسمية التلفزيون</string>
+    <string name="tv_rename_hint">اتركه فارغًا لاستعادة اسمه الأصلي: %1$s</string>
     <string name="tv_watch_along">المشاهدة مع التلفزيون</string>
     <string name="tv_not_written">لا يوجد بحث مفتوح على التلفزيون، والنص ما زال هنا. افتح البحث هناك ثم أرسله مرة أخرى.</string>
     <string name="tv_heard">سُمع: \"%1$s\"</string>

@@ -419,6 +419,8 @@
     <string name="tv_full_code">Enter the code the TV shows</string>
     <string name="tv_full_wrong">That’s not the code. The TV will show another one.</string>
     <string name="tv_full_none">This TV can’t be controlled like that: it takes Android TV or Google TV.</string>
+    <string name="tv_rename">Rename the TV</string>
+    <string name="tv_rename_hint">Leave it empty to have its own name back: %1$s</string>
     <string name="tv_watch_along">Watch along with the TV</string>
     <string name="tv_not_written">The TV has no search open, so the text is still here. Open a search there and send it again.</string>
     <string name="tv_heard">Heard: “%1$s”</string>

@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
  * @property android see [NearTv.android]
  * @property fingerprint for the [FullRemote], null if that isn't linked
  * @property apps those that have been seen open there, the last one first
+ * @property ownName what the user calls it, null for the [name] it has given itself
  */
 @Serializable
 data class KnownTv(
@@ -38,7 +39,11 @@ data class KnownTv(
     val android: Int? = null,
     val fingerprint: String? = null,
     val apps: List<String> = emptyList(),
+    val ownName: String? = null,
 ) {
+    /** What to call it on the screen. */
+    val title: String get() = ownName ?: name
+
     /** Whether [app] is the one that videos are sent to there. */
     internal fun isOwnApp(app: String): Boolean = if (isSmartTube) isSmartTubeApp(app) else app == YOUTUBE_APP
 
@@ -187,6 +192,13 @@ class TvRepository(
         return tv
     }
 
+    /** @param name what to call it from now on. Blank for the name it has given itself. */
+    fun rename(tv: KnownTv, name: String) {
+        val own = name.trim().takeIf { it.isNotEmpty() && it != tv.name }
+        // The remote control has a copy of its own.
+        _control.value?.takeIf { it.tv.id == tv.id }?.change { it.copy(ownName = own) } ?: change(tv.id) { it.copy(ownName = own) }
+    }
+
     fun forget(tv: KnownTv) {
         if (_control.value?.tv?.id == tv.id) close()
         known = known.filter { it.id != tv.id }
@@ -263,7 +275,7 @@ class TvRepository(
     }
 
     /** Those of someone else's network that have never been used aren't worth it. */
-    private fun keepThem() = keep(Json.encodeToString(known.filter { it.lounge != null || it.fingerprint != null }.take(MAX_KEPT)))
+    private fun keepThem() = keep(Json.encodeToString(known.filter { it.lounge != null || it.fingerprint != null || it.ownName != null }.take(MAX_KEPT)))
 
     private companion object {
         const val TAG = "Tv"

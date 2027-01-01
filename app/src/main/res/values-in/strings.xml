@@ -416,6 +416,8 @@
     <string name="tv_full_code">Masukkan kode yang ditampilkan TV</string>
     <string name="tv_full_wrong">Kodenya salah. TV akan menampilkan kode lain.</string>
     <string name="tv_full_none">TV ini tidak dapat dikendalikan seperti itu: perlu Android TV atau Google TV.</string>
+    <string name="tv_rename">Ganti nama TV</string>
+    <string name="tv_rename_hint">Kosongkan untuk kembali ke nama aslinya: %1$s</string>
     <string name="tv_watch_along">Tonton bersama TV</string>
     <string name="tv_not_written">Tidak ada pencarian yang terbuka di TV, teksnya masih di sini. Buka pencarian di TV lalu kirim lagi.</string>
     <string name="tv_heard">Terdengar: “%1$s”</string>

@@ -416,6 +416,8 @@
     <string name="tv_full_code">Введіть код з екрана ТБ</string>
     <string name="tv_full_wrong">Код не той. Телевізор покаже новий.</string>
     <string name="tv_full_none">Цим телевізором так керувати не можна: потрібен Android TV або Google TV.</string>
+    <string name="tv_rename">Перейменувати телевізор</string>
+    <string name="tv_rename_hint">Залиште порожнім, щоб повернути його власну назву: %1$s</string>
     <string name="tv_watch_along">Дивитися разом із ТБ</string>
     <string name="tv_not_written">Пошук на ТБ не відкрито, текст залишився тут. Відкрийте пошук на ТБ і надішліть ще раз.</string>
     <string name="tv_heard">Почуто: «%1$s»</string>

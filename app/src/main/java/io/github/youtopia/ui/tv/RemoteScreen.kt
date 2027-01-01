@@ -164,7 +164,7 @@ internal fun TvName(state: TvControl.State?, onSheet: (RemoteSheet) -> Unit, mod
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            state?.tv?.name ?: stringResource(R.string.remote), Modifier.weight(1f, fill = false),
+            state?.tv?.title ?: stringResource(R.string.remote), Modifier.weight(1f, fill = false),
             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
         )
         Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -28,8 +28,12 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -76,13 +81,17 @@ import kotlinx.coroutines.launch
 /**
  * Which TV to use. It's always asked, also while there's only one: another may not have answered yet, and somebody may be
  * watching this one.
+ *
+ * @param canManage whether the TVs can be renamed as well
+ * @param current the id of the one that's used now
  */
 @Composable
-fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: () -> Unit) {
+fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: () -> Unit, canManage: Boolean = false, current: String? = null) {
     val app = LocalContext.current.appContainer
     val context = LocalContext.current
     val state by app.tvs.state.collectAsStateWithLifecycle()
     var isLinking by remember { mutableStateOf(false) }
+    var renamed by remember { mutableStateOf<KnownTv?>(null) }
     var isAllowed by remember { mutableStateOf(app.homeNetwork.isAllowed) }
     // Not before Android has asked its own question.
     var isShown by remember { mutableStateOf(false) }
@@ -98,6 +107,7 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
     LaunchedEffect(visible) {
         isShown = false
         isLinking = false
+        renamed = null
         if (!visible) return@LaunchedEffect
         isAllowed = app.homeNetwork.isAllowed
         if (!isAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) asking.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else look()
@@ -112,12 +122,23 @@ fun BoxScope.TvSheet(visible: Boolean, onSelect: (KnownTv) -> Unit, onDismiss: (
                 }
                 return@Column
             }
+            renamed?.let { tv ->
+                Renaming(tv) {
+                    app.tvs.rename(tv, it)
+                    renamed = null
+                }
+                return@Column
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SheetHeading(stringResource(R.string.tv_choose)) }
                 if (state.isLooking) SmallCassette(Modifier.padding(end = 12.dp))
             }
             state.inReach.forEach { tv ->
-                TvRow(R.drawable.ic_tv, tv.name, if (tv.isSmartTube) SMART_TUBE else stringResource(R.string.tv_youtube_ads)) { onSelect(tv) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val app = if (tv.isSmartTube) SMART_TUBE else stringResource(R.string.tv_youtube_ads)
+                    TvRow(R.drawable.ic_tv, tv.title, app, Modifier.weight(1f), isCurrent = tv.id == current) { onSelect(tv) }
+                    if (canManage) IconButton({ renamed = tv }.felt()) { Icon(Icons.Default.Edit, stringResource(R.string.tv_rename), Modifier.size(22.dp)) }
+                }
             }
             if (state.inReach.isEmpty()) Hint(
                 when {
@@ -141,8 +162,8 @@ internal fun Hint(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-internal fun TvRow(icon: Int, title: String, note: String?, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clip(panelShape(16.dp)).clickable(role = Role.Button, onClick = onClick.felt())
+internal fun TvRow(icon: Int, title: String, note: String?, modifier: Modifier = Modifier, isCurrent: Boolean = false, onClick: () -> Unit) = Row(
+    modifier.fillMaxWidth().semantics { if (isCurrent) selected = true }.clip(panelShape(16.dp)).clickable(role = Role.Button, onClick = onClick.felt())
         .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(14.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -152,6 +173,18 @@ internal fun TvRow(icon: Int, title: String, note: String?, onClick: () -> Unit)
         Text(title, style = MaterialTheme.typography.bodyLarge)
         if (note != null) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
+    if (isCurrent) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+}
+
+/** @param onDone is given what to call it, or nothing for the name it has by itself */
+@Composable
+private fun Renaming(tv: KnownTv, onDone: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val text = rememberTextFieldState(tv.title)
+    val done = { onDone(text.text.toString()) }
+    SheetHeading(stringResource(R.string.tv_rename))
+    Field(text, tv.name, KeyboardType.Text, maxLength = 40, isCode = false, done)
+    Hint(stringResource(R.string.tv_rename_hint, tv.name))
+    Button(done.felt(), Modifier.align(Alignment.End).padding(end = 4.dp)) { Text(stringResource(R.string.save)) }
 }
 
 @Composable

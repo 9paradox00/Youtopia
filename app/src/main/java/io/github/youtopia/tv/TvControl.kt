@@ -502,7 +502,7 @@ class TvControl internal constructor(
         Unit
     }
 
-    private fun change(change: (KnownTv) -> KnownTv) {
+    internal fun change(change: (KnownTv) -> KnownTv) {
         _state.update { it.copy(tv = change(it.tv)) }
         onChange(change)
     }

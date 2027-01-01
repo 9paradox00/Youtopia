@@ -149,6 +149,8 @@ A tap on the video at the top of the remote opens it on the phone, while the TV 
 pauses, seeks and goes to the next video. The sound on the phone is off at first, and a button in the corner of the player turns
 it on. To end it, close the video or open another one.
 
+A tap on the TV's name opens a list, where another TV can be chosen. The pencil there renames a TV.
+
 If another app is open on the TV, the remote leaves it there: the last video stays paused, and “Open” brings SmartTube back. Only
 the full remote knows which app is open. Without it, SmartTube left in the background with a video may come to the front when the
 remote is opened.

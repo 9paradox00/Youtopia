@@ -504,6 +504,21 @@ class TvRepositoryTest {
     }
 
     @Test
+    fun `is called what the user calls it`() = test { tvs ->
+        val tv = tvs.found()
+        tvs.rename(tv, "  Grandma's ")
+        assertEquals("Grandma's", tvs.found().title)
+        val again = repository(backgroundScope)
+        assertEquals("Grandma's", again.found().title)
+        val control = again.open(again.found())
+        again.rename(control.tv, "")
+        assertEquals("Living room", control.state.value.tv.title)
+        assertEquals("Living room", again.found().title)
+        again.rename(control.tv, "Living room")
+        assertNull("it goes on with the TV's own name", control.tv.ownName)
+    }
+
+    @Test
     fun `stays connected while a video is watched along with it`() = test { tvs ->
         val control = tvs.opened()
         tvs.keepAlong(control)
