@@ -61,6 +61,7 @@ import io.github.youtopia.playback.phoneLanguages
 import io.github.youtopia.tv.FullRemote
 import io.github.youtopia.tv.TvControl
 import io.github.youtopia.tv.TvKey
+import io.github.youtopia.tv.isSmartTubeApp
 import io.github.youtopia.tv.loudness
 import io.github.youtopia.tv.microphone
 import io.github.youtopia.tv.recognizeSpeech
@@ -332,7 +333,7 @@ private val TvControl.State.isInSmartTube get() = full?.app?.let(::appName) == S
 /** The TV only tells the ids. Null for what isn't an app to open, like the home screen. */
 internal fun appName(id: String): String? = when {
     id in APP_NAMES -> APP_NAMES[id]
-    "smarttube" in id || "smartyoutubetv" in id || id == "com.teamsmart.videomanager.tv" -> SMART_TUBE
+    isSmartTubeApp(id) -> SMART_TUBE
     NOT_APPS.any { it in id } -> null
     // Like "Player" of "com.some.player".
     else -> id.split('.').lastOrNull { it !in COMMON_PARTS && it.length > 2 }?.replaceFirstChar { it.titlecase(Locale.ROOT) }

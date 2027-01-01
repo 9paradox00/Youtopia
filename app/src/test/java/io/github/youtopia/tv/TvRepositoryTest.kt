@@ -4,9 +4,9 @@ import android.app.Application
 import io.github.youtopia.data.Video
 import java.io.IOException
 import java.net.InetAddress
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -63,7 +63,11 @@ class TvRepositoryTest {
 
     private inner class FakeFull : FullLink {
         override val state = MutableStateFlow(FullState(volume = 3, maxVolume = 10, app = "org.smarttube.stable"))
-        override suspend fun stay(): Nothing = awaitCancellation()
+        val lost = CompletableDeferred<Unit>()
+        override suspend fun stay(): Nothing {
+            lost.await()
+            throw IOException()
+        }
         override suspend fun press(key: TvKey) { told += "full $key" }
         override suspend fun write(text: String) { told += "write $text" }
         override suspend fun open(link: String) { told += "open $link" }
@@ -81,7 +85,8 @@ class TvRepositoryTest {
         override suspend fun open(tv: NearTv): Tv? = Tv("lounge", tv.name).also { told += "open" }
         override suspend fun link(code: String): Tv? = Tv("coded", "Bedroom").takeIf { code == "123" }
         override suspend fun isOn(tv: Tv) = tv.id == "coded"
-        override suspend fun connect(tv: Tv): TvLink? = link
+        var connected = 0
+        override suspend fun connect(tv: Tv): TvLink? = link.also { connected++ }
         override suspend fun takesFull(address: InetAddress) = takesFull
         override suspend fun linkFull(address: InetAddress): FullRemote.Linking = throw IOException()
         override suspend fun connectFull(address: InetAddress, fingerprint: String): FullLink? = full
@@ -98,6 +103,18 @@ class TvRepositoryTest {
     private suspend fun TvRepository.found(): KnownTv {
         look().join()
         return state.value.inReach.first()
+    }
+
+    /** With the app there on the screen. */
+    private suspend fun TvRepository.opened(): TvControl = open(found()).also { it.openApp() }
+
+    private fun app(id: String?, isOn: Boolean = true) = FullState(isOn = isOn, volume = 3, maxVolume = 10, app = id)
+
+    /** One that has been linked in full before, and then shows [app]. */
+    private suspend fun TestScope.linked(app: String?): TvRepository {
+        kept = """[{"id":"room","name":"Living room","isSmartTube":true,"lounge":"lounge","address":"192.168.1.5","fingerprint":"print","apps":["com.netflix.ninja"]}]"""
+        ways.full = FakeFull().apply { state.value = app(app) }
+        return repository(backgroundScope)
     }
 
     private fun playing(id: String, positionMs: Long = 0, state: TvProgress.State = TvProgress.State.Playing) = TvEvent.NowPlaying(id, TvProgress(state, positionMs, 100_000))
@@ -170,7 +187,7 @@ class TvRepositoryTest {
 
     @Test
     fun `the position goes on by itself, and a pause stops it at once`() = test { tvs ->
-        val control = tvs.open(tvs.found())
+        val control = tvs.opened()
         ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
         assertEquals("Looked up bbbbbbbbbbb", control.state.value.playing?.video?.title)
         advanceTimeBy(5_000)
@@ -185,7 +202,7 @@ class TvRepositoryTest {
 
     @Test
     fun `takes it back to the phone`() = test { tvs ->
-        val control = tvs.open(tvs.found())
+        val control = tvs.opened()
         ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
         advanceTimeBy(3_000)
         val (back, positionMs) = control.takeBack()!!
@@ -196,7 +213,7 @@ class TvRepositoryTest {
 
     @Test
     fun `the last thing told arrives, even if the remote control is left at once`() = test { tvs ->
-        val control = tvs.open(tvs.found())
+        val control = tvs.opened()
         ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
         slowMs = 500
         control.takeBack()
@@ -208,7 +225,7 @@ class TvRepositoryTest {
 
     @Test
     fun `is as loud as before once unmuted, even if the remote control was left meanwhile`() = test { tvs ->
-        val control = tvs.open(tvs.found())
+        val control = tvs.opened()
         ways.link!!.channel.send(TvEvent.Volume(80, isMuted = false))
         control.toggleMute()
         assertEquals("volume 0", told.last())
@@ -223,7 +240,7 @@ class TvRepositoryTest {
 
     @Test
     fun `an ad is skipped once it can be, and doesn't move the video`() = test { tvs ->
-        val control = tvs.open(tvs.found())
+        val control = tvs.opened()
         val events = ways.link!!.channel
         events.send(playing("bbbbbbbbbbb", 10_000, TvProgress.State.Paused))
         events.send(TvEvent.Ad(isOn = true, canSkip = false))
@@ -295,5 +312,112 @@ class TvRepositoryTest {
         assertEquals(listOf("kitchen", "room"), tvs.state.value.inReach.map { it.id })
         tvs.look().join()
         assertEquals(listOf("kitchen", "room"), tvs.state.value.inReach.map { it.id })
+    }
+
+    @Test
+    fun `opening the remote control leaves the TV as it is`() = test { tvs ->
+        val control = tvs.open(tvs.found())
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<String>(), told)
+        assertEquals(TvControl.Connection.Absent, control.state.value.connection)
+        control.openApp()
+        assertEquals(listOf("open"), told)
+        assertEquals(TvControl.Connection.There, control.state.value.connection)
+    }
+
+    @Test
+    fun `isn't connected to while it shows another app`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("com.netflix.ninja")
+        val control = tvs.open(tvs.found())
+        advanceTimeBy(60_000)
+        assertEquals(0, ways.connected)
+        assertTrue(control.state.value.takesArrows)
+        control.press(TvKey.Home)
+        control.playPause()
+        assertEquals(listOf("full Home", "full PlayPause"), told)
+        // Opened there by its own remote control.
+        ways.full!!.state.value = app("org.smarttube.stable")
+        advanceTimeBy(100)
+        assertEquals(1, ways.connected)
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        assertEquals("bbbbbbbbbbb", control.state.value.playing?.video?.id)
+        assertEquals(listOf("full Home", "full PlayPause"), told)
+    }
+
+    @Test
+    fun `isn't connected to on the home screen either, nor while it's off`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked(null)
+        tvs.open(tvs.found())
+        advanceTimeBy(60_000)
+        ways.full!!.state.value = app("org.smarttube.stable", isOn = false)
+        advanceTimeBy(60_000)
+        assertEquals(0, ways.connected)
+    }
+
+    @Test
+    fun `the last video stays paused while another app is open`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        advanceTimeBy(5_000)
+        ways.full!!.state.value = app("com.netflix.ninja")
+        advanceTimeBy(5_000)
+        // Told of what goes on behind it.
+        ways.link!!.channel.send(TvEvent.Progress(TvProgress(TvProgress.State.Playing, 20_000, 100_000)))
+        val left = control.state.value.playing!!
+        assertEquals(TvProgress.State.Paused, left.progress.state)
+        assertEquals(15_000L, left.positionMs(currentTime))
+        told.clear()
+        control.playPause()
+        control.next()
+        control.seekTo(0)
+        assertEquals(listOf("full PlayPause"), told)
+        assertEquals(15_000L, control.takeBack()!!.second)
+        assertEquals("nothing is paused there", listOf("full PlayPause"), told)
+        ways.full!!.state.value = app("org.smarttube.stable")
+        assertEquals("as it's there now", TvProgress.State.Playing, control.state.value.playing?.progress?.state)
+    }
+
+    @Test
+    fun `nothing is told to the app while Android there is being connected to anew`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        val full = ways.full!!
+        full.state.value = app("com.netflix.ninja")
+        ways.full = FakeFull().apply { state.value = app("com.netflix.ninja") }
+        full.lost.complete(Unit)
+        assertNull(control.state.value.full)
+        assertFalse(control.state.value.isAppSeen)
+        control.playPause()
+        control.next()
+        control.press(TvKey.Up)
+        assertEquals(emptyList<String>(), told)
+        advanceTimeBy(5_000)
+        control.playPause()
+        assertEquals(listOf("full PlayPause"), told)
+    }
+
+    @Test
+    fun `a home screen without a name is another app as well`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        val control = tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        ways.full!!.state.value = app(null)
+        control.playPause()
+        assertEquals(listOf("full PlayPause"), told)
+    }
+
+    @Test
+    fun `the last video is known when the remote control is opened again`() = runTest(UnconfinedTestDispatcher()) {
+        val tvs = linked("org.smarttube.stable")
+        tvs.open(tvs.found())
+        ways.link!!.channel.send(playing("bbbbbbbbbbb", 10_000))
+        tvs.close()
+        advanceTimeBy(1_000)
+        ways.full!!.state.value = app("com.netflix.ninja")
+        val again = tvs.open(tvs.found())
+        assertEquals("bbbbbbbbbbb", again.state.value.playing?.video?.id)
+        assertEquals(TvProgress.State.Paused, again.state.value.playing?.progress?.state)
     }
 }

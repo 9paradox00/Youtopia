@@ -188,6 +188,7 @@ private fun TvControl.State.orFull(sheet: RemoteSheet) = if (full != null) sheet
 internal fun NowOnTv(state: TvControl.State, control: TvControl) {
     val colors = MaterialTheme.colorScheme
     val playing = state.playing?.takeIf { state.isOn }
+    val isAway = state.isOn && !state.isAppSeen && state.connection != TvControl.Connection.Coming
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         // With large text there's no room for it beside what's said of the TV.
         if (playing != null || LocalDensity.current.fontScale < LARGE_TEXT) Box(
@@ -207,15 +208,15 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl) {
                     !state.isOn -> stringResource(R.string.tv_off)
                     playing != null -> playing.video.title
                     state.connection == TvControl.Connection.Coming -> stringResource(R.string.tv_connecting)
-                    state.connection == TvControl.Connection.Absent -> stringResource(R.string.tv_app_closed, state.tv.appName)
+                    isAway -> stringResource(R.string.tv_app_closed, state.tv.appName)
                     else -> stringResource(R.string.tv_nothing_on)
                 },
                 maxLines = if (playing != null) 2 else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
             )
-            if (playing != null) TvTime(playing, control, note = if (state.isAdOn) stringResource(R.string.tv_ad) else playing.video.channelName ?: playing.video.author)
+            if (playing != null) TvTime(playing, control, state.isAppSeen, note = if (state.isAdOn) stringResource(R.string.tv_ad) else playing.video.channelName ?: playing.video.author)
         }
         if (state.isSending) SmallCassette()
-        else if (state.connection == TvControl.Connection.Absent && state.isOn) GlassPill(control::openApp) { Text(stringResource(R.string.tv_open_app)) }
+        else if (isAway) GlassPill(control::openApp) { Text(stringResource(R.string.tv_open_app)) }
     }
 }
 
@@ -224,7 +225,7 @@ internal class RemoteKey(val icon: Int, val text: Int, val label: Int = text, va
 
 /** What an ordinary remote control doesn't have. */
 internal fun extraKeys(state: TvControl.State, onSheet: (RemoteSheet) -> Unit) = listOf(
-    RemoteKey(R.drawable.ic_subtitles, R.string.subtitles, isEnabled = state.playing != null && state.isOn) { onSheet(RemoteSheet.Subtitles) },
+    RemoteKey(R.drawable.ic_subtitles, R.string.subtitles, isEnabled = state.playing != null && state.isAppSeen) { onSheet(RemoteSheet.Subtitles) },
     RemoteKey(R.drawable.ic_apps, R.string.tv_apps, R.string.tv_label_apps) { onSheet(state.orFull(RemoteSheet.Apps)) },
     RemoteKey(R.drawable.ic_moon, R.string.tv_sleep, R.string.tv_label_sleep) { onSheet(state.orFull(RemoteSheet.Sleep)) },
 )
@@ -242,8 +243,8 @@ internal fun tvKeys(state: TvControl.State, control: TvControl, onSheet: (Remote
 
 /** On both sides of the one that plays and pauses. */
 internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<RemoteKey>, List<RemoteKey>> {
-    val isThere = state.connection == TvControl.Connection.There
-    val isPlaying = state.playing != null
+    val isThere = state.isAppSeen
+    val isPlaying = isThere && state.playing != null
     return listOf(
         RemoteKey(Media3R.drawable.media3_icon_previous, R.string.previous_video, isEnabled = isThere && state.hasPrevious, onClick = control::previous),
         RemoteKey(Media3R.drawable.media3_icon_skip_back_10, R.string.tv_back_10, isEnabled = isPlaying) { control.seekBy(-SEEK_MS) },
@@ -254,11 +255,11 @@ internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<R
 }
 
 internal val TvControl.State.showsPause get() = playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
-internal val TvControl.State.canPlay get() = playing != null || full != null
+internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null
 
 /** Goes on by itself: the TV only tells of changes. */
 @Composable
-private fun TvTime(playing: TvControl.Playing, control: TvControl, note: String?) {
+private fun TvTime(playing: TvControl.Playing, control: TvControl, isSeekable: Boolean, note: String?) {
     var positionMs by remember { mutableLongStateOf(playing.positionMs(SystemClock.elapsedRealtime())) }
     var soughtMs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(playing) {
@@ -277,7 +278,8 @@ private fun TvTime(playing: TvControl.Playing, control: TvControl, note: String?
             shownMs.toFloat() / durationMs, stringResource(R.string.playback_position), formatTime(shownMs), Modifier.fillMaxWidth().height(TimeHeight),
             onChange = { soughtMs = (it * durationMs).toLong() },
             onDone = {
-                soughtMs?.let {
+                // Nothing there would be sought, and it'd only seem to.
+                if (isSeekable) soughtMs?.let {
                     control.seekTo(it)
                     positionMs = it
                 }

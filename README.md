@@ -145,6 +145,10 @@ The Remote tab appears when there's a TV in the network, and goes when there isn
 touchpad, seeking, the volume and subtitles. While it's open, the phone's volume keys change the volume of the TV. "Go on here"
 takes the video back to the phone at the same second, and pauses the TV. The phone is only connected while the remote is open.
 
+If another app is open on the TV, the remote leaves it there: the last video stays paused, and “Open” brings SmartTube back. Only
+the full remote knows which app is open. Without it, SmartTube left in the background with a video may come to the front when the
+remote is opened.
+
 The full remote is linked once by a code the TV shows, and replaces the TV's own: it turns the TV on and off, moves through
 menus, opens apps, types, and turns the TV off by a timer. It takes Android TV or Google TV; Fire TV hasn't got it. The timer
 also works with the app closed, but the phone has to be at home then.

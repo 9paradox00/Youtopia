@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -44,6 +45,8 @@ class TvControl internal constructor(
     private val now: () -> Long,
     /** By the ids of the TVs: how loud they were before they were muted. Outlives the remote control. */
     private val beforeMute: MutableMap<String, Float>,
+    /** The same way: what was on the last time it was known. */
+    private val lastPlaying: MutableMap<String, Playing>,
     private val onChange: ((KnownTv) -> KnownTv) -> Unit,
 ) {
     enum class Connection { Coming, There, Absent }
@@ -55,19 +58,25 @@ class TvControl internal constructor(
             val passed = if (progress.state == TvProgress.State.Playing) now - atMs else 0
             return (progress.positionMs + passed).let { if (progress.durationMs > 0) it.coerceAtMost(progress.durationMs) else it }
         }
+
+        /** As it was left at the time of [now]. */
+        internal fun paused(now: Long) = if (progress.state == TvProgress.State.Paused) this else copy(progress = progress.copy(state = TvProgress.State.Paused, positionMs = positionMs(now)), atMs = now)
     }
 
     /**
      * @property connection to YouTube or SmartTube
      * @property full what Android there tells, null if it isn't connected
+     * @property lastFull the last it has told, also while it's being connected to anew
      * @property canLinkFull whether it could be
      * @property isSending whether a video is on its way
+     * @property playing what's on, or while the app there isn't to be seen, what was on before, paused
      * @property volume from 0 to 1, null if it isn't known
      */
     data class State(
         val tv: KnownTv,
         val connection: Connection = Connection.Coming,
         val full: FullState? = null,
+        val lastFull: FullState? = null,
         val canLinkFull: Boolean = false,
         val isSending: Boolean = false,
         val playing: Playing? = null,
@@ -78,10 +87,16 @@ class TvControl internal constructor(
         val hasNext: Boolean = true,
     ) {
         val isOn: Boolean get() = full?.isOn != false
+
+        /**
+         * Whether YouTube, or SmartTube, is what the TV shows, as far as that's known: only the full remote tells of other
+         * apps. If it isn't, it mustn't be told anything: SmartTube comes to the front for almost all of it.
+         */
+        val isAppSeen: Boolean get() = connection == Connection.There && tv.isOwnAppOpen(lastFull)
         val takesArrows: Boolean get() = full != null || connection == Connection.There && tv.takesArrows
     }
 
-    private val _state = MutableStateFlow(State(tv))
+    private val _state = MutableStateFlow(State(tv, playing = lastPlaying[tv.id]))
     val state: StateFlow<State> = _state.asStateFlow()
     val tv: KnownTv get() = _state.value.tv
     private val _problems = Channel<Problem>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -101,6 +116,12 @@ class TvControl internal constructor(
     private var fullLink: FullLink? = null
     private var toSend: Pair<Video, Long>? = null
     private var isToOpen = false
+
+    /** What the TV has told of, also while it shows another app. */
+    private var told: Playing? = null
+    private var wasAppSeen = false
+
+    private var hasOpenedItself = false
     private var connecting: Job? = null
     private var sending: Job? = null
     private var leaving: Job? = null
@@ -109,6 +130,8 @@ class TvControl internal constructor(
     internal val job: Job = scope.launch(start = CoroutineStart.LAZY) {
         connecting = launch { stayConnected() }
         linkingFull = launch { stayFull() }
+        // Either may be begun anew, and between the two there would be nothing left to keep it.
+        awaitCancellation()
     }
 
     init {
@@ -118,16 +141,19 @@ class TvControl internal constructor(
 
     private suspend fun stayConnected() {
         while (true) {
+            untilWelcome()
             try {
                 val link = connect()
                 if (link != null) coroutineScope {
                     this@TvControl.link = link
-                    _state.update { it.copy(connection = Connection.There) }
+                    become { it.copy(connection = Connection.There) }
+                    // Asked for while it was being connected to.
+                    if (isToOpen) openApp()
                     val sent = launch { sendWaiting() }
                     val asked = launch {
                         // SmartTube doesn't tell it anew after a phone that was cut off. Asked, it also shows it on the TV.
                         delay(VOLUME_TOLD_MS.milliseconds)
-                        if (tv.isSmartTube && state.value.volume == null) tell { it.changeVolume(0) }
+                        if (tv.isSmartTube && state.value.isAppSeen && state.value.volume == null) tell { it.changeVolume(0) }
                     }
                     link.events.collect(::take)
                     sent.cancel()
@@ -141,22 +167,64 @@ class TvControl internal constructor(
                 // While it's being cancelled as well.
                 withContext(NonCancellable) { left?.close() }
             }
-            _state.update { it.copy(connection = Connection.Absent, playing = null, isAdOn = false) }
+            become { it.copy(connection = Connection.Absent, isAdOn = false) }
+            told = null
             delay(AGAIN_MS.milliseconds)
         }
     }
 
+    /**
+     * Waits while the TV shows another app. YouTube has each TV that's connected to tell what's on, and SmartTube comes to
+     * the front for that, in the middle of whatever is watched there.
+     */
+    private suspend fun untilWelcome() {
+        if (tv.fingerprint != null && _state.value.lastFull == null) withTimeoutOrNull(FULL_TOLD_MS.milliseconds) {
+            state.first { toSend != null || it.full != null && (!it.full.isOn || it.full.app != null) }
+        }
+        if (isWelcome()) return
+        become { it.copy(connection = Connection.Absent, isAdOn = false) }
+        state.first { isWelcome() }
+    }
+
+    private fun isWelcome(): Boolean = toSend != null || isToOpen || tv.isOwnAppOpen(_state.value.lastFull)
+
+    /** The user has the app come to the front. What Android there has told before won't be so then, and it may not tell anew. */
+    private fun forgetLastFull() = _state.update { if (it.full == null) it.copy(lastFull = null) else it }
+
+    /** All that decides whether the app is seen goes through here, and so does what the TV has [told]. */
+    private fun become(change: (State) -> State) {
+        val state = change(_state.value)
+        val isSeen = state.isAppSeen
+        val told = told
+        val last = state.playing
+        // What goes on behind another app isn't watched.
+        val shown = if (isSeen || told != null && (wasAppSeen || told.video.id != last?.video?.id || told.progress.state == TvProgress.State.Paused)) told else last
+        wasAppSeen = isSeen
+        _state.value = state.copy(playing = if (isSeen) shown else shown?.paused(now()))
+    }
+
+    private fun tellOf(playing: Playing?) {
+        told = playing
+        become { it }
+    }
+
     /** @return null if the app on the TV isn't open, and can't be opened from here */
     private suspend fun connect(): TvLink? {
-        tv.lounge?.let { lounge ->
+        val near = near()
+        // Connected to, it'd still stay behind another app.
+        val isToOpen = isToOpen && near != null
+        this.isToOpen = false
+        if (!isToOpen) tv.lounge?.let { lounge ->
             val link = ways.connect(Tv(lounge, tv.name))
             if (link?.isTvThere == true) return link
             link?.close()
         }
-        // Not by itself once it's known: the TV may be busy with something else.
-        val near = near() ?: return null
-        if (toSend == null && !isToOpen && tv.lounge != null) return null
-        isToOpen = false
+        // Not by itself: the TV may be busy with something else. Unless it's there already, and only has to tell where to find it.
+        if (near == null) return null
+        if (toSend == null && !isToOpen) {
+            if (tv.lounge != null || hasOpenedItself || _state.value.full?.let { it.isOn && it.app?.let(tv::isOwnApp) == true } != true) return null
+            hasOpenedItself = true
+        }
         val opened = ways.open(near) ?: return null
         change { it.copy(lounge = opened.id) }
         return ways.connect(opened)
@@ -165,10 +233,8 @@ class TvControl internal constructor(
     private fun take(event: TvEvent) {
         when (event) {
             is TvEvent.NowPlaying -> takeVideo(event)
-            is TvEvent.Progress -> _state.update { state ->
-                // An ad has a time of its own.
-                if (event.progress.state == TvProgress.State.Ad) state else state.copy(playing = state.playing?.copy(progress = event.progress, atMs = now()))
-            }
+            // An ad has a time of its own.
+            is TvEvent.Progress -> if (event.progress.state != TvProgress.State.Ad) tellOf(told?.copy(progress = event.progress, atMs = now()))
             is TvEvent.Volume -> _state.update { if (it.full.let { full -> full != null && full.maxVolume > 0 }) it else it.copy(volume = event.percent / 100f, isMuted = event.isMuted) }
             is TvEvent.Neighbours -> _state.update { it.copy(hasPrevious = event.hasPrevious, hasNext = event.hasNext) }
             is TvEvent.Ad -> {
@@ -180,10 +246,10 @@ class TvControl internal constructor(
     }
 
     private fun takeVideo(event: TvEvent.NowPlaying) {
-        val id = event.videoId ?: return _state.update { it.copy(playing = null) }
+        val id = event.videoId ?: return tellOf(null)
         val progress = event.progress ?: TvProgress(TvProgress.State.Loading, 0, 0)
-        val old = _state.value.playing?.video?.takeIf { it.id == id } ?: toSend?.first?.takeIf { it.id == id }
-        _state.update { it.copy(playing = Playing(old ?: Video(id, title = ""), progress, now())) }
+        val old = (told ?: _state.value.playing)?.video?.takeIf { it.id == id } ?: toSend?.first?.takeIf { it.id == id }
+        tellOf(Playing(old ?: Video(id, title = ""), progress, now()))
         if (id == toSend?.first?.id) {
             toSend = null
             _state.update { it.copy(isSending = false) }
@@ -192,6 +258,7 @@ class TvControl internal constructor(
         }
         if (old?.title.isNullOrBlank()) job.child {
             val video = about(id) ?: return@child
+            told?.takeIf { it.video.id == id }?.let { told = it.copy(video = video) }
             _state.update { if (it.playing?.video?.id == id) it.copy(playing = it.playing.copy(video = video)) else it }
         }
     }
@@ -199,16 +266,20 @@ class TvControl internal constructor(
     /** Opens SmartTube, or YouTube, on the TV. */
     fun openApp() {
         isToOpen = true
+        forgetLastFull()
         if (_state.value.full?.isOn == false) press(TvKey.WakeUp)
         // It's connected even with another app over it.
         val near = near()
-        if (link != null && near != null) job.child { quietly { ways.open(near) } } else hurry()
+        if (link != null && near != null) {
+            isToOpen = false
+            job.child { quietly { ways.open(near) } }
+        } else hurry()
     }
 
     /** Rather than to wait until it's tried again. */
     private fun hurry() {
         if (_state.value.connection != Connection.Absent) return
-        _state.update { it.copy(connection = Connection.Coming) }
+        become { it.copy(connection = Connection.Coming) }
         connecting?.cancel()
         connecting = job.child { stayConnected() }
     }
@@ -224,12 +295,13 @@ class TvControl internal constructor(
 
     internal fun send(video: Video, positionMs: Long) {
         toSend = video to positionMs
+        forgetLastFull()
         _state.update { it.copy(isSending = true) }
         sending?.cancel()
         sending = job.child {
             if (fullLink?.state?.value?.isOn == false) press(TvKey.WakeUp)
-            hurry()
-            launch { sendWaiting() }
+            // Otherwise it's sent as soon as it's connected to.
+            if (link != null) launch { sendWaiting() } else hurry()
             val isTaken = withTimeoutOrNull(TAKEN_MS.milliseconds) { state.first { !it.isSending } } != null
             if (isTaken) return@child
             toSend = null
@@ -241,6 +313,7 @@ class TvControl internal constructor(
     /** Leaves once there's nothing more to send. */
     internal fun leave() {
         isWanted = false
+        _state.value.playing?.let { lastPlaying[tv.id] = it.paused(now()) }
         leaving?.cancel()
         leaving = scope.launch {
             state.first { !it.isSending }
@@ -264,6 +337,7 @@ class TvControl internal constructor(
                 if (full == null) {
                     // It has been forgotten there.
                     change { it.copy(fingerprint = null) }
+                    become { it.copy(lastFull = null) }
                     continue
                 }
                 fullLink = full
@@ -276,15 +350,16 @@ class TvControl internal constructor(
                 Log.w(TAG, "Lost Android: ${e.safeDescription}")
             } finally {
                 fullLink = null
-                _state.update { it.copy(full = null) }
+                become { it.copy(full = null) }
             }
             delay(AGAIN_MS.milliseconds)
         }
     }
 
     private fun takeFull(full: FullState) {
-        _state.update {
-            if (full.maxVolume > 0) it.copy(full = full, volume = full.volume.toFloat() / full.maxVolume, isMuted = full.isMuted) else it.copy(full = full)
+        become {
+            val state = it.copy(full = full, lastFull = full)
+            if (full.maxVolume > 0) state.copy(volume = full.volume.toFloat() / full.maxVolume, isMuted = full.isMuted) else state
         }
         val app = full.app ?: return
         if (tv.apps.firstOrNull() != app) change { known -> known.copy(apps = (listOf(app) + known.apps.filter { it != app }).take(MAX_APPS)) }
@@ -302,21 +377,21 @@ class TvControl internal constructor(
 
     fun press(key: TvKey) {
         val full = fullLink
-        if (full != null) job.child { quietly { full.press(key) } } else tell { it.press(key) }
+        if (full != null) job.child { quietly { full.press(key) } } else if (_state.value.isAppSeen) tell { it.press(key) }
     }
 
     fun playPause() {
-        val playing = _state.value.playing ?: return press(TvKey.PlayPause)
+        val playing = _state.value.playing?.takeIf { _state.value.isAppSeen } ?: return press(TvKey.PlayPause)
         val isPlaying = playing.progress.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
         // Not to wait for the TV to say so.
-        become(playing, playing.progress.copy(state = if (isPlaying) TvProgress.State.Paused else TvProgress.State.Playing, positionMs = playing.positionMs(now())))
+        tellOf(playing, playing.progress.copy(state = if (isPlaying) TvProgress.State.Paused else TvProgress.State.Playing, positionMs = playing.positionMs(now())))
         tell { if (isPlaying) it.pause() else it.play() }
     }
 
     fun seekTo(positionMs: Long) {
-        val playing = _state.value.playing ?: return
+        val playing = _state.value.playing?.takeIf { _state.value.isAppSeen } ?: return
         val to = positionMs.coerceIn(0, playing.progress.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE)
-        become(playing, playing.progress.copy(positionMs = to))
+        tellOf(playing, playing.progress.copy(positionMs = to))
         tell { it.seekTo(to) }
     }
 
@@ -324,15 +399,19 @@ class TvControl internal constructor(
         seekTo((_state.value.playing ?: return).positionMs(now()) + ms)
     }
 
-    private fun become(playing: Playing, progress: TvProgress) = _state.update { it.copy(playing = playing.copy(progress = progress, atMs = now())) }
+    private fun tellOf(playing: Playing, progress: TvProgress) = tellOf(playing.copy(progress = progress, atMs = now()))
 
-    fun next() = tell { it.next() }
+    fun next() {
+        if (_state.value.isAppSeen) tell { it.next() }
+    }
 
-    fun previous() = tell { it.previous() }
+    fun previous() {
+        if (_state.value.isAppSeen) tell { it.previous() }
+    }
 
     /** @param language like "en", null for none */
     fun setSubtitles(language: String?) {
-        val videoId = _state.value.playing?.video?.id ?: return
+        val videoId = _state.value.takeIf { it.isAppSeen }?.playing?.video?.id ?: return
         tell { it.setSubtitles(videoId, language) }
     }
 
@@ -382,12 +461,13 @@ class TvControl internal constructor(
         job.child { quietly { full.open(link) } }
     }
 
-    /** What's on, and where it is now, for the phone to go on with. The TV stops. */
+    /** What's on, and where it is now, for the phone to go on with. The TV stops, unless it's busy with something else already. */
     fun takeBack(): Pair<Video, Long>? {
         val playing = _state.value.playing ?: return null
         val position = playing.positionMs(now())
+        if (!_state.value.isAppSeen) return playing.video to position
         tell { it.pause() }
-        become(playing, playing.progress.copy(state = TvProgress.State.Paused, positionMs = position))
+        tellOf(playing, playing.progress.copy(state = TvProgress.State.Paused, positionMs = position))
         return playing.video to position
     }
 
@@ -421,6 +501,9 @@ class TvControl internal constructor(
         const val AGAIN_MS = 2_000L
         const val VOLUME_TOLD_MS = 1_500L
         const val TOLD_MS = 3_000L
+
+        /** How long Android there has to tell what's open. */
+        const val FULL_TOLD_MS = 4_000L
 
         /** One that's asleep has to wake up first. */
         const val TAKEN_MS = 25_000L

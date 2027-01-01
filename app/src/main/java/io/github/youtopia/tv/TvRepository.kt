@@ -39,6 +39,12 @@ data class KnownTv(
     val fingerprint: String? = null,
     val apps: List<String> = emptyList(),
 ) {
+    /** Whether [app] is the one that videos are sent to there. */
+    internal fun isOwnApp(app: String): Boolean = if (isSmartTube) isSmartTubeApp(app) else app == YOUTUBE_APP
+
+    /** Whether the TV shows it, as far as [full] tells. Some TVs never tell of their apps. */
+    internal fun isOwnAppOpen(full: FullState?): Boolean = full == null || full.isOn && (full.app?.let(::isOwnApp) ?: apps.isEmpty())
+
     /** YouTube on a TV takes the arrows, SmartTube only where Android still lets it. */
     val takesArrows: Boolean get() = !isSmartTube || android != null && android < NO_ARROWS_SINCE
 
@@ -47,6 +53,10 @@ data class KnownTv(
 }
 
 private const val NO_ARROWS_SINCE = 13
+private const val YOUTUBE_APP = "com.google.android.youtube.tv"
+
+/** There are several builds of it. */
+fun isSmartTubeApp(id: String): Boolean = "smarttube" in id || "smartyoutubetv" in id || id == "com.teamsmart.videomanager.tv"
 
 /**
  * The TVs there are, and the one that's being controlled.
@@ -79,6 +89,7 @@ class TvRepository(
 
     /** All of them, the last used first. */
     private val beforeMute = mutableMapOf<String, Float>()
+    private val lastPlaying = mutableMapOf<String, TvControl.Playing>()
     private var known: List<KnownTv> = kept?.let {
         try {
             Json.decodeFromString<List<KnownTv>>(it)
@@ -173,7 +184,7 @@ class TvRepository(
     fun open(tv: KnownTv): TvControl {
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
-        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, onChange = { change -> change(tv.id, change) }).also { control ->
+        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, lastPlaying, onChange = { change -> change(tv.id, change) }).also { control ->
             _control.value = control
             control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
         }
