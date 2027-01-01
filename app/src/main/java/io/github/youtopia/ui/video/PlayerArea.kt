@@ -376,8 +376,13 @@ fun PlayerOverlay(
             }
             // Without the picture there are no codes in it.
             if (codes.isNotEmpty()) {
-                // The buttons in the corners take their room, at most three of them.
-                QrButton(codes, onCodes, place.widthIn(max = maxWidth - (sizes.corner + 8.dp) * 6))
+                // Below the buttons in the corners, which leave too little room between them.
+                if (isFullscreen || qrButtonHeight() <= sizes.roomBelowCorners) {
+                    QrButton(codes, onCodes, place.padding(top = if (isFullscreen) 0.dp else sizes.corner + ControlsPadding).widthIn(max = maxWidth * 0.7f))
+                } else {
+                    // Over a low picture, or with large text, it'd cover the button in the middle.
+                    QrIconButton(onCodes, sizes.corner, Modifier.align(Alignment.TopEnd).padding(top = sizes.belowCorners, end = ControlsPadding))
+                }
             } else if (onPicture != null) GlassButtonSurface(onPicture, place, style = GlassStyles.Clear) {
                 Text(
                     stringResource(R.string.show_picture),

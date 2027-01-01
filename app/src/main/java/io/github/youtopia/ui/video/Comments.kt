@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.youtopia.R
 import io.github.youtopia.data.Comment
@@ -87,6 +88,7 @@ import io.github.youtopia.ui.glass.sheetGlass
 import io.github.youtopia.ui.glass.dragDown
 import io.github.youtopia.ui.glass.rememberRise
 import io.github.youtopia.ui.glass.rememberSheetDrag
+import io.github.youtopia.ui.theme.reading
 import io.github.youtopia.ui.touch.Touch
 import io.github.youtopia.ui.touch.felt
 import io.github.youtopia.ui.touch.play
@@ -102,10 +104,10 @@ fun CommentsCard(pager: CommentsPager, count: String?, onClick: () -> Unit, modi
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(withCount(stringResource(R.string.comments), count), style = MaterialTheme.typography.titleSmall)
+            Text(withCount(stringResource(R.string.comments), count), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val first = state.comments.firstOrNull()
-                if (first != null) Avatar(first.authorPhotoUrl, contentDescription = null, size = 24.dp)
+                if (first != null) Avatar(first.authorPhotoUrl, contentDescription = null, size = 28.dp)
                 Text(
                     text = when {
                         first != null -> first.text
@@ -113,7 +115,7 @@ fun CommentsCard(pager: CommentsPager, count: String?, onClick: () -> Unit, modi
                         else -> (state.status as? FeedStatus.Failed)?.error?.message() ?: "…"
                     },
                     color = if (first != null) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.reading,
                     // As many lines before it's loaded, or else what's under it would move.
                     minLines = 2,
                     maxLines = 2,
@@ -339,7 +341,7 @@ private fun CommentRow(
             ) {
                 Text(
                     linkedText(comment.text),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.reading,
                     maxLines = if (isExpanded) Int.MAX_VALUE else 5,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (!isExpanded) isLong = it.hasVisualOverflow },
@@ -372,7 +374,7 @@ private fun CommentRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            LikeIcon(isLiked, 16.dp)
+                            LikeIcon(isLiked, 20.dp)
                             if (count != null) Text(count, style = MaterialTheme.typography.labelMedium)
                         }
                     }
@@ -393,7 +395,7 @@ private fun TextAction(text: String, color: Color, onClick: () -> Unit) = Text(
     text,
     Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick.felt()).padding(horizontal = 10.dp, vertical = 8.dp),
     color = color,
-    style = MaterialTheme.typography.labelLarge,
+    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
 )
 
 private fun Map<Mark, Boolean>.isLiked(comment: Comment) = this[Mark.CommentLike(comment.id)] ?: comment.isLiked
@@ -415,6 +417,6 @@ private fun Modifier.fadingLine(): Modifier {
 }
 
 private val RowPadding = 16.dp
-private val AvatarSize = 32.dp
+private val AvatarSize = 36.dp
 private val AvatarGap = 12.dp
 private const val LOAD_MORE_AHEAD = 6

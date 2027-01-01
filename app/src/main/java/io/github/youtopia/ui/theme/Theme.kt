@@ -27,6 +27,7 @@ fun DarkTheme(content: @Composable () -> Unit) {
         MaterialExpressiveTheme(
             colorScheme = remember(context, system) { colors(context, isDark = true) },
             motionScheme = MaterialTheme.motionScheme,
+            typography = AppTypography,
             content = content,
         )
     }
@@ -37,7 +38,7 @@ fun DarkTheme(content: @Composable () -> Unit) {
 fun AppTheme(isLight: Boolean = false, reduceTransparency: Boolean = false, content: @Composable () -> Unit) {
     val colors = colors(LocalContext.current, isDark = !isLight)
     CompositionLocalProvider(LocalConfiguration provides configuration(isLight)) {
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive()) {
+        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = AppTypography) {
             GlassSettings(reduceTransparency, content)
         }
     }

@@ -69,7 +69,7 @@ internal fun ExtraStrip(state: TvControl.State, height: Dp, onTakeBack: () -> Un
         val style = MaterialTheme.typography.labelLarge
         Text(
             stringResource(R.string.tv_take_back), color = color, maxLines = 1, style = style,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize),
+            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = style.fontSize),
         )
     }
     Divider()

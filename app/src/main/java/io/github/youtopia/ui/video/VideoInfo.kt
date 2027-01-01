@@ -139,10 +139,10 @@ fun VideoHeading(
                     video.title,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = TitleLineHeight, fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = TitleLineHeight, fontWeight = FontWeight.Medium),
                 )
                 remember(video, details) { viewsAndAge(video, details) }?.let {
-                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                 }
             }
             // In the middle of the first line, however many there are and however large the text is.
@@ -425,7 +425,7 @@ fun MoreLabel(isExpanded: Boolean, modifier: Modifier = Modifier) = Text(
 
 /** With 6 dp over the avatar and under it. */
 private val ChannelRowHeight = 52.dp
-private val TitleLineHeight = 24.sp
+private val TitleLineHeight = 25.sp
 
 /** Makes an icon alone as wide as it's high. */
 private val IconPadding = 9.dp

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -188,7 +189,8 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl) {
     val colors = MaterialTheme.colorScheme
     val playing = state.playing?.takeIf { state.isOn }
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        Box(
+        // With large text there's no room for it beside what's said of the TV.
+        if (playing != null || LocalDensity.current.fontScale < LARGE_TEXT) Box(
             Modifier.width(118.dp).aspectRatio(16f / 9).clip(panelShape(14.dp)).background(colors.onSurface.copy(alpha = 0.08f)),
             Alignment.Center,
         ) {
@@ -208,7 +210,7 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl) {
                     state.connection == TvControl.Connection.Absent -> stringResource(R.string.tv_app_closed, state.tv.appName)
                     else -> stringResource(R.string.tv_nothing_on)
                 },
-                maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
+                maxLines = if (playing != null) 2 else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
             )
             if (playing != null) TvTime(playing, control, note = if (state.isAdOn) stringResource(R.string.tv_ad) else playing.video.channelName ?: playing.video.author)
         }
@@ -360,7 +362,7 @@ internal fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteShe
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(ImageVector.vectorResource(R.drawable.ic_touch), contentDescription = null, Modifier.size(32.dp), tint = color)
             Text(
-                stringResource(if (moves) R.string.tv_pad_hint else R.string.tv_pad_player_hint), color = color,
+                stringResource(if (moves) R.string.tv_pad_hint else R.string.tv_pad_player_hint), Modifier.padding(horizontal = 16.dp), color = color,
                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium.run { copy(lineHeight = fontSize * 1.7f) },
             )
         }
@@ -421,6 +423,7 @@ private fun VolumeIcon(icon: Int, text: Int, tint: Color, onClick: () -> Unit) =
 internal val LowHeight = 700.dp
 private val TimeHeight = 22.dp
 internal const val DISABLED = 0.35f
+private const val LARGE_TEXT = 1.3f
 private const val SEEK_MS = 10_000L
 private val PowerOnDark = Color(0xFFFFB4AB)
 private val PowerOnLight = Color(0xFFBA1A1A)

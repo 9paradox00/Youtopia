@@ -16,11 +16,17 @@ class ControlSizes(playerHeight: Dp) {
 
     val play = lerp(50.dp, 68.dp, part)
     val anotherVideo = lerp(38.dp, 50.dp, part)
-    val corner = lerp(36.dp, 44.dp, part)
+    val corner = lerp(48.dp, 52.dp, part)
     val like = lerp(42.dp, 52.dp, part)
     val bar = lerp(36.dp, 44.dp, part)
     val between = lerp(24.dp, 36.dp, part)
     /** Of the picture of the next video, once this one is over. */
     val nextPicture = (playerHeight * 0.26f).coerceIn(48.dp, 104.dp)
     val frameRow = (playerHeight * 0.24f).coerceIn(44.dp, 96.dp)
+
+    /** From the top to below the buttons in the corners. */
+    val belowCorners = ControlsPadding * 2 + corner
+
+    /** What there is between them and the button in the middle. */
+    val roomBelowCorners = (playerHeight - play) / 2 - ControlsPadding - belowCorners
 }

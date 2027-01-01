@@ -283,9 +283,11 @@ private fun NavigationItem(item: GlassNavigationItem, isSelected: Boolean, modif
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(item.icon, contentDescription = null, Modifier.size(24.dp), tint = color)
-        val style = MaterialTheme.typography.labelMedium
+        val style = MaterialTheme.typography.labelSmall
         Text(
             text = item.label,
+            // That's how far the round ends reach in where it stands.
+            modifier = Modifier.padding(horizontal = 6.dp),
             color = color,
             // The capsule doesn't grow with the font size.
             autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = style.fontSize),

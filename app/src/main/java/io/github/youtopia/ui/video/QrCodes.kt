@@ -28,15 +28,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import io.github.youtopia.R
 import io.github.youtopia.data.QrCode
 import io.github.youtopia.data.TextLink
 import io.github.youtopia.ui.glass.GlassButtonSurface
 import io.github.youtopia.ui.glass.GlassGroup
+import io.github.youtopia.ui.glass.GlassIconButton
 import io.github.youtopia.ui.glass.GlassSheet
 import io.github.youtopia.ui.glass.GlassStyles
 import io.github.youtopia.ui.touch.felt
@@ -48,12 +52,12 @@ fun QrButton(codes: List<QrCode>, onClick: () -> Unit, modifier: Modifier = Modi
 ) {
     Row(
         // Clear glass alone wouldn't keep it readable over a bright picture.
-        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(start = 12.dp, end = 16.dp, top = QrPadding, bottom = QrPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val name = stringResource(R.string.qr_code)
-        Icon(ImageVector.vectorResource(R.drawable.ic_qr_code), contentDescription = name, Modifier.size(20.dp), tint = Color.White)
+        Icon(ImageVector.vectorResource(R.drawable.ic_qr_code), contentDescription = name, Modifier.size(QrIconSize), tint = Color.White)
         Text(
             codes.singleOrNull()?.site ?: name,
             color = Color.White,
@@ -63,6 +67,20 @@ fun QrButton(codes: List<QrCode>, onClick: () -> Unit, modifier: Modifier = Modi
         )
     }
 }
+
+/** The same without a word, for where there's no room for one. */
+@Composable
+fun QrIconButton(onClick: () -> Unit, size: Dp, modifier: Modifier = Modifier) = GlassIconButton(
+    ImageVector.vectorResource(R.drawable.ic_qr_code), stringResource(R.string.qr_code), onClick, modifier,
+    size = size, iconSize = size * 0.54f, style = GlassStyles.Clear, tint = Color.White,
+)
+
+/** How high the [QrButton] is: the text grows with the user's settings. */
+@Composable
+fun qrButtonHeight(): Dp = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }.coerceAtLeast(QrIconSize) + QrPadding * 2
+
+private val QrIconSize = 20.dp
+private val QrPadding = 8.dp
 
 /** Shows the whole of what the [codes] say before it's opened: nobody can read them with their own eyes. */
 @Composable
