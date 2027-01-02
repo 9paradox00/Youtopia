@@ -182,8 +182,8 @@ class TvRepository(
         }
         this.network = network
         if (network == null || !isOpen) return
-        // Somebody is waiting for one, or they've been looked for before the app was told of the network it has come back to.
-        if (isNew && _control.value == null || !couldLook) look()
+        // They may also have been looked for before the app was told of the network it has come back to.
+        if (isNew || !couldLook) look()
     }
 
     private fun find(isEverywhere: Boolean, look: Int): Job = scope.launch {
@@ -214,6 +214,7 @@ class TvRepository(
         val new = (old ?: KnownTv(tv.id, tv.name, tv.isSmartTube)).copy(name = tv.name, address = tv.address.hostAddress, android = tv.android ?: old?.android)
         // One that's just been seen isn't used yet.
         if (old == null) known += new else change(tv.id) { new }
+        _control.value?.takeIf { it.tv.id == tv.id }?.onFound(new)
     }
 
     private suspend fun findNear(waitMs: Int, isEverywhere: Boolean): List<NearTv> = if (!mayLook()) emptyList() else try {
@@ -292,15 +293,41 @@ class TvRepository(
     }
 
     /**
-     * Opens the remote control of the last used TV as soon as it's found, or of another saved one if it isn't there. Until
-     * it's cancelled: one may be found later, or the one that's used forgotten. Ends with [close].
+     * Opens the remote control of the last used TV, whether it's there or not: it can be renamed and forgotten all the same. If
+     * it isn't found, but another saved one is, that one's opened instead. Until it's cancelled: the one that's used may be
+     * forgotten. Ends with [close].
      */
     suspend fun openSaved(): Nothing {
         isOpen = true
-        _control.value?.let { open(it.tv) }
+        val before = _control.value?.let { open(it.tv) }
+        var guessed = if (before == null) _state.value.saved.firstOrNull()?.let(::open) else null
         look(isEverywhere = _state.value.inReach.isEmpty())
-        combine(_control, _state, ::Pair).collect { (control, state) -> if (control == null) state.toOpen()?.let(::open) }
+        coroutineScope {
+            launch { awaitUsed() }
+            combine(_control, _state, ::Pair).collect { (control, state) ->
+                if (control == null) (state.toOpen() ?: state.saved.firstOrNull())?.let(::open)
+                else if (guessed != null && !state.isLooking) {
+                    val isMissing = control === guessed && state.inReach.none { it.id == control.tv.id }
+                    guessed = null
+                    if (isMissing) state.toOpen()?.let(::open)
+                }
+            }
+        }
         awaitCancellation()
+    }
+
+    /** SmartTube only answers while it runs, and the TV may close it by itself: then it's found as soon as it's opened there. */
+    private suspend fun awaitUsed(): Nothing {
+        while (true) {
+            delay(AWAITED_EVERY_MS.milliseconds)
+            val control = _control.value ?: continue
+            if (control.tv.id in near || control.state.value.connection == TvControl.Connection.There || looking?.isActive == true) continue
+            val found = findNear(WAITS_MS.first(), isEverywhere = false)
+            if (found.isEmpty() || looking?.isActive == true) continue
+            near = near + found.associateBy { it.id }
+            learn(found)
+            _state.update { it.copy(inReach = known.filter { tv -> tv.id in near || it.inReach.any { old -> old.id == tv.id } }) }
+        }
     }
 
     private fun State.toOpen(): KnownTv? = inReach.firstOrNull { tv -> saved.any { it.id == tv.id } }?.takeIf { it.id == saved.first().id || !isLooking }
@@ -356,6 +383,7 @@ class TvRepository(
         const val TAG = "Tv"
         const val MAX_KEPT = 20
         const val NETWORK_TOLD_MS = 2_000L
+        const val AWAITED_EVERY_MS = 3_000L
         val WAITS_MS = listOf(500, 1_500)
     }
 }

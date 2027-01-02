@@ -371,6 +371,7 @@
     <string name="tv_connecting">कनेक्ट हो रहा है…</string>
     <string name="tv_app_closed">टीवी पर %1$s खुला नहीं है</string>
     <string name="tv_not_connected">%1$s से अभी कनेक्ट नहीं है</string>
+    <string name="tv_unavailable">टीवी पर %1$s बंद है या उपलब्ध नहीं है</string>
     <string name="tv_ask">देखें कि टीवी पर क्या चल रहा है</string>
     <string name="tv_off">टीवी बंद है</string>
     <string name="tv_nothing_on">कुछ नहीं चल रहा</string>

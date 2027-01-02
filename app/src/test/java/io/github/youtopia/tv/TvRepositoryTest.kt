@@ -41,7 +41,8 @@ class TvRepositoryTest {
     private var kept: String? = null
     private var slowMs = 0L
 
-    private inner class FakeLink(override val isTvThere: Boolean = true) : TvLink {
+    /** @param answers whether SmartTube is really there to tell how loud it is */
+    private inner class FakeLink(override val isTvThere: Boolean = true, private val answers: Boolean = true) : TvLink {
         val channel = Channel<TvEvent>(Channel.UNLIMITED)
         override val events = channel.receiveAsFlow().takeWhile { it != TvEvent.Gone }
         override suspend fun play(videoId: String, positionMs: Long) { told += "play $videoId $positionMs" }
@@ -54,7 +55,9 @@ class TvRepositoryTest {
         override suspend fun next() { told += "next" }
         override suspend fun previous() { told += "previous" }
         override suspend fun setVolume(percent: Int) { told += "volume $percent" }
-        override suspend fun changeVolume(by: Int) { if (by != 0) told += "volume by $by" }
+        override suspend fun changeVolume(by: Int) {
+            if (by != 0) told += "volume by $by" else if (answers) channel.send(TvEvent.Volume(40, isMuted = false))
+        }
         override suspend fun skipAd() { told += "skip" }
         override suspend fun setSubtitles(videoId: String, language: String?) { told += "subtitles $videoId $language" }
         override suspend fun press(key: TvKey) { told += "press $key" }
@@ -229,14 +232,14 @@ class TvRepositoryTest {
     }
 
     @Test
-    fun `the last used opens as soon as it's found, and another once it isn't`() = runTest(UnconfinedTestDispatcher()) {
+    fun `the last used opens at once, and another instead if only that one is found`() = runTest(UnconfinedTestDispatcher()) {
         kept = saved("room", "kitchen")
         for ((there, opened) in listOf(near("kitchen", "room") to "room", near("kitchen") to "kitchen")) {
             ways.there = there
             val tvs = repository(backgroundScope)
             ways.wait = CompletableDeferred()
             val opening = backgroundScope.launch { tvs.openSaved() }
-            assertNull(tvs.control.value)
+            assertEquals("room", tvs.control.value?.tv?.id)
             ways.wait!!.complete(Unit)
             assertEquals(opened, tvs.control.value?.tv?.id)
             opening.cancel()
@@ -254,7 +257,7 @@ class TvRepositoryTest {
         ways.onAsked = { if (isSecond) ways.wait = CompletableDeferred() else isSecond = true }
         backgroundScope.launch { tvs.openSaved() }
         assertEquals(listOf("kitchen"), tvs.state.value.inReach.map { it.id })
-        assertNull(tvs.control.value)
+        assertEquals("room", tvs.control.value?.tv?.id)
         ways.there = near("room")
         ways.wait!!.complete(Unit)
         assertEquals("room", tvs.control.value?.tv?.id)
@@ -303,10 +306,10 @@ class TvRepositoryTest {
         assertTrue(tvs.state.value.inReach.isEmpty())
         ways.there = emptyList()
         backgroundScope.launch { tvs.openSaved() }
-        assertNull(tvs.control.value)
+        assertTrue(tvs.state.value.inReach.isEmpty())
         ways.there = near("room")
         tvs.onNetwork("home")
-        assertEquals("room", tvs.control.value?.tv?.id)
+        assertEquals("room", tvs.state.value.inReach.single().id)
     }
 
     /** The network is only told a moment after the app has come back, and it's the same one. */
@@ -316,14 +319,13 @@ class TvRepositoryTest {
         ways.there = near("room")
         var isThere = false
         val tvs = TvRepository(backgroundScope, ways, { isThere }, { isThere }, kept, keep = {}, about = { null }, now = { currentTime })
-        repeat(3) { time ->
+        repeat(3) {
             val opening = backgroundScope.launch { tvs.openSaved() }
             assertTrue("it isn't said to be missing", tvs.state.value.isLooking)
-            assertEquals("known from before", time > 0, tvs.control.value != null)
+            assertEquals("room", tvs.control.value?.tv?.id)
             advanceTimeBy(100)
             isThere = true
             tvs.onNetwork("home")
-            assertEquals("room", tvs.control.value?.tv?.id)
             assertEquals("room", tvs.state.value.inReach.single().id)
             assertFalse(tvs.state.value.isLooking)
             opening.cancel()
@@ -334,13 +336,136 @@ class TvRepositoryTest {
     }
 
     @Test
-    fun `it's told that there's no TV if no network comes`() = runTest(UnconfinedTestDispatcher()) {
+    fun `a TV that isn't there can be seen, asked and forgotten, and it's found once SmartTube is opened on it`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room")
+        ways.there = emptyList()
+        ways.link = FakeLink(isTvThere = false)
+        val tvs = repository(backgroundScope)
+        val opening = backgroundScope.launch { tvs.openSaved() }
+        advanceTimeBy(20_000)
+        val control = tvs.control.value!!
+        val problems = mutableListOf<TvControl.Problem>()
+        backgroundScope.launch { control.problems.collect { problems += it } }
+        assertTrue(control.state.value.isUnknown)
+        assertEquals("nothing is said before something's wanted", emptyList<TvControl.Problem>(), problems)
+        control.ask()
+        control.playPause()
+        control.openApp()
+        advanceTimeBy(20_000)
+        assertTrue(problems.isNotEmpty() && problems.all { it == TvControl.Problem.Closed })
+        assertTrue("it can be asked again", control.state.value.isUnknown)
+        assertFalse("open" in told || "play" in told)
+        ways.there = listOf(room)
+        ways.link = FakeLink()
+        advanceTimeBy(5_000)
+        assertEquals("room", tvs.state.value.inReach.single().id)
+        assertEquals("where it's been found", room.address.hostAddress, control.state.value.tv.address)
+        assertEquals("it isn't connected to by itself", TvControl.Connection.Absent, control.state.value.connection)
+        val asked = ways.asked.size
+        advanceTimeBy(20_000)
+        assertEquals("no more once it's there", asked, ways.asked.size)
+        tvs.forget(control.tv)
+        assertNull(tvs.control.value)
+        assertEquals("[]", kept)
+        opening.cancel()
+    }
+
+    @Test
+    fun `SmartTube is closed if it doesn't answer, whatever YouTube says`() = runTest(UnconfinedTestDispatcher()) {
+        val control = forgotten()
+        ways.link = FakeLink(answers = false)
+        val problems = mutableListOf<TvControl.Problem>()
+        backgroundScope.launch { control.problems.collect { problems += it } }
+        ways.there = emptyList()
+        control.ask()
+        assertTrue(control.state.value.isAsking)
+        advanceTimeBy(3_000)
+        assertTrue("it may be slow", control.state.value.isAsking)
+        advanceTimeBy(10_000)
+        assertFalse(control.state.value.isAsking)
+        assertEquals(listOf(TvControl.Problem.Closed), problems)
+        assertEquals(TvControl.Connection.Absent, control.state.value.connection)
+        assertEquals(listOf("close"), told)
+        assertEquals("it isn't asked again by itself", 2, ways.connected)
+    }
+
+    @Test
+    fun `a connection that was left isn't gone on with if SmartTube has been closed since then`() {
+        for (isUsed in listOf(false, true)) runTest(UnconfinedTestDispatcher()) {
+            told.clear()
+            ways.resumed = 0
+            ways.link = FakeLink()
+            val tvs = left()
+            ways.link = FakeLink(answers = false)
+            val control = tvs.open(tvs.found())
+            val problems = mutableListOf<TvControl.Problem>()
+            backgroundScope.launch { control.problems.collect { problems += it } }
+            if (isUsed) control.playPause()
+            advanceTimeBy(20_000)
+            assertTrue(control.state.value.isUnknown)
+            assertEquals("bbbbbbbbbbb", control.state.value.playing?.video?.id)
+            assertEquals("only who wants something is told", if (isUsed) listOf(TvControl.Problem.Closed) else emptyList(), problems)
+            assertEquals(1, ways.resumed)
+        }
+    }
+
+    @Test
+    fun `the last video can still be played after the remote control was left with none open`() = runTest(UnconfinedTestDispatcher()) {
+        kept = """[{"id":"room","name":"Living room","isSmartTube":true,"lounge":"lounge","last":{"video":{"id":"bbbbbbbbbbb","title":"B"},"positionMs":50000,"durationMs":100000}}]"""
+        val tvs = repository(backgroundScope)
+        tvs.open(tvs.found()).ask()
+        ways.link!!.channel.send(TvEvent.NowPlaying(null, null))
+        tvs.close()
+        advanceTimeBy(10_000)
+        ways.link = FakeLink()
+        val control = tvs.open(tvs.found())
+        advanceTimeBy(10_000)
+        assertEquals(1, ways.resumed)
+        assertEquals("bbbbbbbbbbb", control.state.value.playing?.video?.id)
+        control.playPause()
+        assertEquals("play bbbbbbbbbbb 50000", told.last())
+    }
+
+    @Test
+    fun `each wish is answered if SmartTube is closed`() {
+        for (wish in listOf(TvControl::ask, TvControl::playPause, TvControl::openApp)) runTest(UnconfinedTestDispatcher()) {
+            kept = saved("room")
+            ways.there = emptyList()
+            ways.link = FakeLink(isTvThere = false)
+            val tvs = repository(backgroundScope)
+            backgroundScope.launch { tvs.openSaved() }
+            advanceTimeBy(5_000)
+            val control = tvs.control.value!!
+            val problems = mutableListOf<TvControl.Problem>()
+            backgroundScope.launch { control.problems.collect { problems += it } }
+            wish(control)
+            advanceTimeBy(10_000)
+            assertEquals(listOf(TvControl.Problem.Closed), problems)
+        }
+    }
+
+    @Test
+    fun `it's told that the full remote can be linked also if the TV is only found later`() = runTest(UnconfinedTestDispatcher()) {
+        kept = saved("room")
+        ways.there = emptyList()
+        val tvs = repository(backgroundScope)
+        backgroundScope.launch { tvs.openSaved() }
+        advanceTimeBy(5_000)
+        assertFalse(tvs.control.value!!.state.value.canLinkFull)
+        ways.takesFull = true
+        ways.there = listOf(room)
+        advanceTimeBy(5_000)
+        assertTrue(tvs.control.value!!.state.value.canLinkFull)
+    }
+
+    @Test
+    fun `the remote control is there without any network as well`() = runTest(UnconfinedTestDispatcher()) {
         kept = saved("room")
         val tvs = TvRepository(backgroundScope, ways, { false }, { false }, kept, keep = {}, about = { null }, now = { currentTime })
         backgroundScope.launch { tvs.openSaved() }
         advanceTimeBy(3_000)
         assertFalse(tvs.state.value.isLooking)
-        assertNull(tvs.control.value)
+        assertEquals("room", tvs.control.value?.tv?.id)
     }
 
     @Test
@@ -752,14 +877,14 @@ class TvRepositoryTest {
 
     @Test
     fun `asked while no video is open there, the last one can be played`() {
-        // SmartTube may tell that there's none, or nothing at all.
+        // SmartTube may tell that there's none, or only how loud it is.
         for (isTold in listOf(true, false)) runTest(UnconfinedTestDispatcher()) {
             told.clear()
             ways.hasForgotten = false
             ways.link = FakeLink()
             val control = forgotten()
             control.ask()
-            if (isTold) ways.link!!.channel.send(TvEvent.NowPlaying(null, null))
+            ways.link!!.channel.send(if (isTold) TvEvent.NowPlaying(null, null) else TvEvent.Volume(40, isMuted = false))
             advanceTimeBy(5_000)
             assertEquals(emptyList<String>(), told)
             assertEquals("bbbbbbbbbbb", control.state.value.playing?.video?.id)

@@ -71,6 +71,7 @@ class TvControl internal constructor(
      * @property playing what's on, or while the app there isn't to be seen, what was on before, paused
      * @property volume from 0 to 1, null if it isn't known
      * @property isNothingOpen whether no video was open there when the TV was asked. Then it's the last one that can be played.
+     * @property isAsking whether the TV is being asked, and hasn't answered yet
      */
     data class State(
         val tv: KnownTv,
@@ -86,6 +87,7 @@ class TvControl internal constructor(
         val hasPrevious: Boolean = true,
         val hasNext: Boolean = true,
         val isNothingOpen: Boolean = false,
+        val isAsking: Boolean = false,
     ) {
         val isOn: Boolean get() = full?.isOn != false
 
@@ -111,7 +113,8 @@ class TvControl internal constructor(
     /** For one listener. */
     val problems: Flow<Problem> = _problems.receiveAsFlow()
 
-    enum class Problem { NotSent }
+    /** [Closed] is the app there, or it can't be reached. */
+    enum class Problem { NotSent, Closed }
 
     /** Whether to stay connected once there's nothing more to send. */
     internal var isWanted = true
@@ -129,6 +132,19 @@ class TvControl internal constructor(
 
     /** Whether the user wants to know what's on, see [ask]. */
     private var isToAsk = false
+        set(value) {
+            field = value
+            _state.update { it.copy(isAsking = value) }
+        }
+
+    /** Whether it's the connection from before that goes on, see [resume]. */
+    private var isResumed = false
+
+    /** Whether the TV has told anything since it was connected to. */
+    private var isHeard = false
+
+    /** Whether it has been told anything since then. */
+    private var isUsed = false
 
     /** When it was paused there as it was asked. If it plays a moment later, that's only since SmartTube came to the front. */
     private var foundPausedAtMs: Long? = null
@@ -158,11 +174,16 @@ class TvControl internal constructor(
     private suspend fun stayConnected() {
         while (true) {
             untilWelcome()
+            var isWished = isToAsk || isToPlay || isToOpen
+            var wasThere = false
             var isOver = false
             try {
                 val link = connect()
                 if (link != null) coroutineScope {
                     this@TvControl.link = link
+                    wasThere = true
+                    isHeard = false
+                    isUsed = false
                     become { it.copy(connection = Connection.There) }
                     // Asked for while it was being connected to.
                     if (isToOpen) openApp()
@@ -173,20 +194,28 @@ class TvControl internal constructor(
                     val sent = launch { sendWaiting() }
                     val asked = launch {
                         // SmartTube doesn't tell it anew after a phone that was cut off. Asked, it also shows it on the TV.
-                        delay(VOLUME_TOLD_MS.milliseconds)
-                        if (tv.isSmartTube && state.value.isAppSeen && state.value.volume == null) tell { it.changeVolume(0) }
+                        if (!isResumed) delay(VOLUME_TOLD_MS.milliseconds)
+                        if (tv.isSmartTube && state.value.isAppSeen && (isResumed || state.value.volume == null)) quietly { link.changeVolume(0) }
                     }
                     val awaited = launch {
                         // With no video open SmartTube may not tell anything.
                         delay(FIRST_TOLD_MS.milliseconds)
-                        if (isToPlay || isToAsk) takeVideo(TvEvent.NowPlaying(videoId = null, progress = null))
+                        if (isToPlay || isToAsk && isHeard) takeVideo(TvEvent.NowPlaying(videoId = null, progress = null))
+                        delay(SILENT_MS.milliseconds)
+                        if (isToAsk && isHeard) takeVideo(TvEvent.NowPlaying(videoId = null, progress = null))
+                        if (isHeard || !isToAsk && !isResumed) return@launch
+                        // YouTube takes the app there to be open for a while after it was closed.
+                        wasThere = false
+                        isWished = isWished || isUsed
+                        isOver = true
+                        throw IOException("It doesn't answer")
                     }
                     link.events.collect(::take)
                     isOver = true
                     sent.cancel()
                     asked.cancel()
                     awaited.cancel()
-                } else if (isToAsk) _state.update { it.copy(isNothingOpen = true) }
+                }
             } catch (e: IOException) {
                 Log.w(TAG, "Lost: ${e.safeDescription}")
             } finally {
@@ -197,6 +226,11 @@ class TvControl internal constructor(
                     // While it's being cancelled as well.
                     else withContext(NonCancellable) { left.close() }
                 }
+            }
+            if (isWished && !wasThere) {
+                // Where it can be opened from here, that's what Play does next.
+                _state.update { it.copy(isNothingOpen = isToAsk && near() != null) }
+                _problems.trySend(Problem.Closed)
             }
             become { it.copy(connection = Connection.Absent, isAdOn = false) }
             told = null
@@ -235,10 +269,11 @@ class TvControl internal constructor(
         val link = ways.resume(left.session)
         change { it.copy(left = null) }
         if (link == null) return null
+        isResumed = true
         // The clock begins anew with the phone.
         val atMs = left.atMs.coerceAtMost(now())
         told = tv.last?.let { last -> left.state?.let { Playing(last.video, TvProgress(it, last.positionMs, last.durationMs), atMs) } }
-        _state.update { it.copy(volume = left.volume, isMuted = left.isMuted, hasPrevious = left.hasPrevious, hasNext = left.hasNext) }
+        _state.update { it.copy(volume = left.volume, isMuted = left.isMuted, hasPrevious = left.hasPrevious, hasNext = left.hasNext, isNothingOpen = told == null) }
         return link
     }
 
@@ -264,6 +299,7 @@ class TvControl internal constructor(
 
     /** @return null if the app on the TV isn't open, and can't be opened from here */
     private suspend fun connect(): TvLink? {
+        isResumed = false
         val near = near()
         // Connected to anew, the app there also comes to the front if nobody else can open it.
         tv.left?.takeIf { !isToOpen || near != null }?.let { left ->
@@ -290,6 +326,7 @@ class TvControl internal constructor(
     }
 
     private fun take(event: TvEvent) {
+        isHeard = true
         when (event) {
             is TvEvent.NowPlaying -> takeVideo(event)
             // An ad has a time of its own.
@@ -425,6 +462,15 @@ class TvControl internal constructor(
             withTimeoutOrNull(TOLD_MS.milliseconds) { telling?.join() }
             job.cancelAndJoin()
         }
+    }
+
+    /** The TV has answered. It may be at another address than before, or not have been there until now. */
+    internal fun onFound(found: KnownTv) {
+        val isMoved = found.address != tv.address
+        _state.update { it.copy(tv = it.tv.copy(name = found.name, address = found.address, android = found.android)) }
+        if (!isMoved && (tv.fingerprint != null || _state.value.canLinkFull)) return
+        linkingFull?.cancel()
+        linkingFull = job.child { stayFull() }
     }
 
     private suspend fun stayFull() {
@@ -619,6 +665,7 @@ class TvControl internal constructor(
 
     private fun tell(command: suspend (TvLink) -> Unit) {
         val link = link ?: return
+        isUsed = true
         telling = job.child { quietly { command(link) } }
     }
 
@@ -648,6 +695,9 @@ class TvControl internal constructor(
 
         /** How long SmartTube may take to come to the front and play. */
         const val COMES_MS = 4_000L
+
+        /** How long it's waited for anything to be told, after what an open video takes. */
+        const val SILENT_MS = 1_500L
 
         /** How long Android there has to tell what's open. */
         const val FULL_TOLD_MS = 4_000L

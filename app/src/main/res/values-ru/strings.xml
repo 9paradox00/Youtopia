@@ -371,6 +371,7 @@
     <string name="tv_connecting">Подключаюсь…</string>
     <string name="tv_app_closed">%1$s на ТВ не открыт</string>
     <string name="tv_not_connected">%1$s пока не подключён</string>
+    <string name="tv_unavailable">%1$s на ТВ закрыт или недоступен</string>
     <string name="tv_ask">Узнать, что идёт на ТВ</string>
     <string name="tv_off">Телевизор выключен</string>
     <string name="tv_nothing_on">Ничего не играет</string>

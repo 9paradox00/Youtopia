@@ -129,11 +129,22 @@ fun RemoteScreen(isInFront: Boolean, contentPadding: PaddingValues, onSheet: (Re
         isNew = false
     }
     val current = control ?: return Box(Modifier.fillMaxSize().padding(contentPadding), Alignment.Center) {
-        if (tvs.isLooking || isNew) Cassette()
+        if (tvs.isLooking || isNew || tvs.saved.isNotEmpty()) Cassette()
         else CenteredMessage(stringResource(R.string.tv_none_hint), title = stringResource(R.string.tv_none)) { RetryButton { app.tvs.look(isEverywhere = true) } }
     }
     val state by current.state.collectAsStateWithLifecycle()
-    LaunchedEffect(current) { current.problems.collect { app.notices.tell(R.string.tv_not_sent) } }
+    val notSent = stringResource(R.string.tv_not_sent)
+    val closed by rememberUpdatedState(stringResource(R.string.tv_unavailable, state.tv.appName))
+    LaunchedEffect(current) {
+        current.problems.collect {
+            app.notices.tell(
+                when (it) {
+                    TvControl.Problem.NotSent -> notSent
+                    TvControl.Problem.Closed -> closed
+                },
+            )
+        }
+    }
 
     val takeBack: () -> Unit = { current.takeBack()?.let { (video, positionMs) -> onTakeBack(video, positionMs) } }
     if (isRemoteSideways()) return SidewaysRemote(state, current, contentPadding, takeBack, { onAlong(current) }, onSheet)
@@ -276,8 +287,7 @@ internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<R
 }
 
 internal val TvControl.State.showsPause get() = playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
-internal fun TvControl.askOrPlay() = if (state.value.isUnknown) ask() else playPause()
-internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null || isWaiting || isNothingOpen && connection == TvControl.Connection.There
+internal val TvControl.State.canPlay get() = !isAsking && (playing != null && isAppSeen || full != null || isWaiting || isNothingOpen && connection == TvControl.Connection.There)
 
 /** Goes on by itself: the TV only tells of changes. */
 @Composable
@@ -379,7 +389,8 @@ internal fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteShe
                 Way.Right -> control.seekBy(SEEK_MS)
             }
         },
-        onTap = { if (moves) control.press(TvKey.Select) else control.askOrPlay() },
+        // To ask may bring SmartTube to the front, and here it's easily touched by chance.
+        onTap = { if (moves) control.press(TvKey.Select) else if (!state.isUnknown) control.playPause() },
         modifier.heightIn(min = 120.dp),
     ) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant

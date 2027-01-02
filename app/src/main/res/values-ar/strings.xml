@@ -371,6 +371,7 @@
     <string name="tv_connecting">جارٍ الاتصال…</string>
     <string name="tv_app_closed">%1$s غير مفتوح على التلفزيون</string>
     <string name="tv_not_connected">لم يتم الاتصال بـ %1$s بعد</string>
+    <string name="tv_unavailable">%1$s مغلق على التلفزيون أو يتعذر الوصول إليه</string>
     <string name="tv_ask">معرفة ما يُعرض على التلفزيون</string>
     <string name="tv_off">التلفزيون مطفأ</string>
     <string name="tv_nothing_on">لا شيء قيد التشغيل</string>

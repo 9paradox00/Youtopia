@@ -371,6 +371,7 @@
     <string name="tv_connecting">Conectando…</string>
     <string name="tv_app_closed">%1$s no está abierto en el televisor</string>
     <string name="tv_not_connected">Aún sin conexión con %1$s</string>
+    <string name="tv_unavailable">%1$s está cerrado en la TV o no está disponible</string>
     <string name="tv_ask">Ver qué se reproduce en la TV</string>
     <string name="tv_off">El televisor está apagado</string>
     <string name="tv_nothing_on">No se está reproduciendo nada</string>

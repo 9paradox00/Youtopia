@@ -38,6 +38,7 @@ import androidx.media3.session.R as Media3R
 import io.github.youtopia.R
 import io.github.youtopia.tv.TvControl
 import io.github.youtopia.ui.common.LeftToRight
+import io.github.youtopia.ui.common.SmallCassette
 import io.github.youtopia.ui.glass.GlassSurface
 import io.github.youtopia.ui.glass.keyGlass
 import io.github.youtopia.ui.touch.Touch
@@ -106,10 +107,11 @@ private fun RowScope.PlayPill(state: TvControl.State, control: TvControl) {
     Box(
         Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(CircleShape)
             .background(if (state.canPlay) colors.primary else colors.onSurface.copy(alpha = 0.08f))
-            .clickable(state.canPlay, role = Role.Button, onClick = { control.askOrPlay() }.felt(Touch.Key)),
+            .clickable(state.canPlay, role = Role.Button, onClick = { if (state.isUnknown) control.ask() else control.playPause() }.felt(Touch.Key)),
         Alignment.Center,
     ) {
-        AnimatedContent(state.showsPause.takeUnless { state.isUnknown }, label = "play") {
+        if (state.isAsking) SmallCassette()
+        else AnimatedContent(state.showsPause.takeUnless { state.isUnknown }, label = "play") {
             val (icon, text) = when (it) {
                 true -> ImageVector.vectorResource(Media3R.drawable.media3_icon_pause) to R.string.pause
                 false -> ImageVector.vectorResource(Media3R.drawable.media3_icon_play) to R.string.play

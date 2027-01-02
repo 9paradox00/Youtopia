@@ -371,6 +371,7 @@
     <string name="tv_connecting">Bağlanıyor…</string>
     <string name="tv_app_closed">%1$s TV’de açık değil</string>
     <string name="tv_not_connected">%1$s henüz bağlı değil</string>
+    <string name="tv_unavailable">%1$s TV\'de kapalı veya ulaşılamıyor</string>
     <string name="tv_ask">TV\'de ne oynadığını öğren</string>
     <string name="tv_off">TV kapalı</string>
     <string name="tv_nothing_on">Hiçbir şey oynatılmıyor</string>
