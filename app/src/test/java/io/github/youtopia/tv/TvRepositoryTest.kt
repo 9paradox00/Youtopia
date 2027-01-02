@@ -4,6 +4,7 @@ import android.app.Application
 import io.github.youtopia.data.Video
 import java.io.IOException
 import java.net.InetAddress
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,7 +43,7 @@ class TvRepositoryTest {
     private var slowMs = 0L
 
     /** @param answers whether SmartTube is really there to tell how loud it is */
-    private inner class FakeLink(override val isTvThere: Boolean = true, private val answers: Boolean = true) : TvLink {
+    private inner class FakeLink(override val isTvThere: Boolean = true, private val answers: Boolean = true, private val volumeSteps: Int? = null, var step: Int = 0, private val takesZero: Boolean = false) : TvLink {
         val channel = Channel<TvEvent>(Channel.UNLIMITED)
         override val events = channel.receiveAsFlow().takeWhile { it != TvEvent.Gone }
         override suspend fun play(videoId: String, positionMs: Long) { told += "play $videoId $positionMs" }
@@ -54,9 +55,20 @@ class TvRepositoryTest {
         override suspend fun seekTo(positionMs: Long) { told += "seek $positionMs" }
         override suspend fun next() { told += "next" }
         override suspend fun previous() { told += "previous" }
-        override suspend fun setVolume(percent: Int) { told += "volume $percent" }
+
+        var slowVolumeMs = 0L
+
+        /** With [volumeSteps] as SmartTube does it: what was asked for is told, also if Android has refused it. */
+        override suspend fun setVolume(percent: Int) {
+            told += "volume $percent"
+            if (volumeSteps == null) return
+            delay(slowVolumeMs)
+            val wanted = (volumeSteps / 100.0 * percent).toInt()
+            if (wanted > 0 || takesZero) step = wanted
+            channel.send(TvEvent.Volume(percent, isMuted = false))
+        }
         override suspend fun changeVolume(by: Int) {
-            if (by != 0) told += "volume by $by" else if (answers) channel.send(TvEvent.Volume(40, isMuted = false))
+            if (by != 0) told += "volume by $by" else if (answers) channel.send(TvEvent.Volume(volumeSteps?.let { kotlin.math.ceil(step / (it / 100.0)).toInt() } ?: 40, isMuted = false))
         }
         override suspend fun skipAd() { told += "skip" }
         override suspend fun setSubtitles(videoId: String, language: String?) { told += "subtitles $videoId $language" }
@@ -554,6 +566,69 @@ class TvRepositoryTest {
         advanceTimeBy(1_000)
         assertEquals("pause", told.last())
         assertNull(tvs.control.value)
+    }
+
+    @Test
+    fun `it's as quiet as it gets if Android doesn't let SmartTube turn the sound off`() {
+        for ((steps, least) in listOf(100 to 1, 60 to 2, 30 to 4, 25 to 4, 15 to 7)) test { tvs ->
+            val link = FakeLink(volumeSteps = steps, step = steps / 2)
+            ways.link = link
+            val control = tvs.opened()
+            advanceTimeBy(5_000)
+            val before = control.state.value.volume!!
+            control.toggleMute()
+            advanceTimeBy(5_000)
+            assertEquals("the least there is of $steps", 1, link.step)
+            assertEquals(least, (control.state.value.volume!! * 100).roundToInt())
+            assertTrue(control.state.value.isSilent)
+            told.clear()
+            control.stepVolume(isUp = false)
+            advanceTimeBy(5_000)
+            assertEquals("it isn't tried again", listOf("volume $least"), told)
+            assertEquals(1, link.step)
+            control.toggleMute()
+            advanceTimeBy(5_000)
+            assertEquals(before, control.state.value.volume!!, 0.001f)
+            assertFalse(control.state.value.isSilent)
+        }
+    }
+
+    @Test
+    fun `it's known how loud it is also if it's turned down again and again`() = test { tvs ->
+        val link = FakeLink(volumeSteps = 100, step = 7)
+        link.slowVolumeMs = 300
+        ways.link = link
+        val control = tvs.opened()
+        advanceTimeBy(5_000)
+        repeat(8) {
+            control.stepVolume(isUp = false)
+            advanceTimeBy(100)
+        }
+        advanceTimeBy(10_000)
+        assertEquals(1, link.step)
+        assertEquals(0.01f, control.state.value.volume)
+        control.stepVolume(isUp = true)
+        advanceTimeBy(5_000)
+        assertEquals(6, link.step)
+    }
+
+    @Test
+    fun `the sound is off where SmartTube may turn it off, and another volume chosen meanwhile counts`() = test { tvs ->
+        val link = FakeLink(volumeSteps = 100, step = 30, takesZero = true)
+        ways.link = link
+        val control = tvs.opened()
+        advanceTimeBy(5_000)
+        told.clear()
+        control.setVolume(0f)
+        advanceTimeBy(5_000)
+        assertEquals(listOf("volume 0"), told)
+        assertEquals(0f, control.state.value.volume)
+        assertEquals(0f, control.state.value.lowestVolume)
+        control.setVolume(0f)
+        control.setVolume(0.5f)
+        advanceTimeBy(5_000)
+        assertEquals(50, link.step)
+        assertEquals(0.5f, control.state.value.volume)
     }
 
     @Test

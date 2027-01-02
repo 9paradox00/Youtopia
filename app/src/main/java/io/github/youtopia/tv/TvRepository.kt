@@ -125,6 +125,7 @@ class TvRepository(
     data class State(val inReach: List<KnownTv> = emptyList(), val isLooking: Boolean = false, val saved: List<KnownTv> = emptyList())
 
     private val beforeMute = mutableMapOf<String, Float>()
+    private val lowestVolumes = mutableMapOf<String, Float>()
 
     /** All of them, the last used first. */
     private var known: List<KnownTv> = kept?.let {
@@ -337,7 +338,7 @@ class TvRepository(
         isOpen = true
         _control.value?.let { if (it.tv.id == tv.id && it.job.isActive) return it.apply { isWanted = true } else it.leave() }
         use(tv.id)
-        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, onChange = { change -> change(tv.id, change) }).also { control ->
+        return TvControl(known.first { it.id == tv.id }, scope, ways, { near[tv.id] }, about, now, beforeMute, lowestVolumes, onChange = { change -> change(tv.id, change) }).also { control ->
             _control.value = control
             control.job.invokeOnCompletion { _control.update { if (it === control) null else it } }
         }

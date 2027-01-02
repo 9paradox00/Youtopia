@@ -46,6 +46,8 @@ class TvControl internal constructor(
     private val now: () -> Long,
     /** By the ids of the TVs: how loud they were before they were muted. Outlives the remote control. */
     private val beforeMute: MutableMap<String, Float>,
+    /** By the ids of the TVs as well, see [State.lowestVolume]. */
+    private val lowestVolumes: MutableMap<String, Float>,
     private val onChange: ((KnownTv) -> KnownTv) -> Unit,
 ) {
     enum class Connection { Coming, There, Absent }
@@ -70,6 +72,7 @@ class TvControl internal constructor(
      * @property isSending whether a video is on its way
      * @property playing what's on, or while the app there isn't to be seen, what was on before, paused
      * @property volume from 0 to 1, null if it isn't known
+     * @property lowestVolume the least the app there can set: Android may keep 0 to itself, see [silence]
      * @property isNothingOpen whether no video was open there when the TV was asked. Then it's the last one that can be played.
      * @property isAsking whether the TV is being asked, and hasn't answered yet
      */
@@ -82,6 +85,7 @@ class TvControl internal constructor(
         val isSending: Boolean = false,
         val playing: Playing? = null,
         val volume: Float? = null,
+        val lowestVolume: Float = 0f,
         val isMuted: Boolean = false,
         val isAdOn: Boolean = false,
         val hasPrevious: Boolean = true,
@@ -90,6 +94,7 @@ class TvControl internal constructor(
         val isAsking: Boolean = false,
     ) {
         val isOn: Boolean get() = full?.isOn != false
+        val isSilent: Boolean get() = isMuted || volume != null && volume <= lowestVolume
 
         /**
          * Whether YouTube, or SmartTube, is what the TV shows, as far as that's known: only the full remote tells of other
@@ -105,7 +110,7 @@ class TvControl internal constructor(
         val takesArrows: Boolean get() = full != null || connection == Connection.There && tv.takesArrows
     }
 
-    private val _state = MutableStateFlow(State(tv, playing = tv.last?.let { Playing(it.video, TvProgress(TvProgress.State.Paused, it.positionMs, it.durationMs), atMs = 0) }))
+    private val _state = MutableStateFlow(State(tv, lowestVolume = lowestVolumes[tv.id] ?: 0f, playing = tv.last?.let { Playing(it.video, TvProgress(TvProgress.State.Paused, it.positionMs, it.durationMs), atMs = 0) }))
     val state: StateFlow<State> = _state.asStateFlow()
     val tv: KnownTv get() = _state.value.tv
     private val _problems = Channel<Problem>(capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -334,7 +339,7 @@ class TvControl internal constructor(
                 tellOf(told?.copy(progress = event.progress, atMs = now()))
                 keepPaused()
             }
-            is TvEvent.Volume -> _state.update { if (it.full.let { full -> full != null && full.maxVolume > 0 }) it else it.copy(volume = event.percent / 100f, isMuted = event.isMuted) }
+            is TvEvent.Volume -> heardVolumes?.trySend(event.percent) ?: _state.update { if (it.full.let { full -> full != null && full.maxVolume > 0 }) it else it.copy(volume = event.percent / 100f, isMuted = event.isMuted) }
             is TvEvent.Neighbours -> _state.update { it.copy(hasPrevious = event.hasPrevious, hasNext = event.hasNext) }
             is TvEvent.Ad -> {
                 _state.update { it.copy(isAdOn = event.isOn) }
@@ -590,15 +595,64 @@ class TvControl internal constructor(
     fun setVolume(volume: Float) {
         val full = fullLink
         val told = _state.value.full
+        // It's on its way there. Begun anew, it couldn't tell which of the answers is which.
+        if (volume == 0f && silencing?.isActive == true) return
+        silencing?.cancel()
         if (link != null) {
-            _state.update { it.copy(volume = volume) }
-            return tell { it.setVolume((volume * 100).roundToInt()) }
+            val wanted = if (told != null && told.maxVolume > 0) volume else volume.coerceAtLeast(_state.value.lowestVolume)
+            _state.update { it.copy(volume = wanted) }
+            val percent = (wanted * 100).roundToInt()
+            if (percent == 0 && tv.isSmartTube) {
+                tell(::silence)
+                silencing = telling
+            } else tell { it.setVolume(percent) }
+            return
         }
         if (full == null || told == null || told.maxVolume <= 0) return
         _state.update { it.copy(volume = volume) }
         // There are only the buttons.
         val steps = (volume * told.maxVolume).roundToInt() - told.volume
         job.child { quietly { repeat(kotlin.math.abs(steps)) { full.press(if (steps > 0) TvKey.VolumeUp else TvKey.VolumeDown) } } }
+    }
+
+    private var silencing: Job? = null
+
+    /** What the TV tells while it's being silenced, which isn't shown. */
+    private var heardVolumes: Channel<Int>? = null
+
+    /**
+     * For Android on a TV no volume is the same as "Do not disturb", which it doesn't let SmartTube turn on. The volume stays
+     * what it was then, but SmartTube tells that it's 0. So it's asked for the real one, and for the least it can set.
+     */
+    private suspend fun silence(link: TvLink) {
+        val heard = Channel<Int>(Channel.UNLIMITED)
+        heardVolumes = heard
+        /** @return how loud it is then, null if that isn't told */
+        suspend fun set(percent: Int): Int? {
+            link.setVolume(percent)
+            link.changeVolume(0)
+            return withTimeoutOrNull(TOLD_MS.milliseconds) {
+                do { val echo = heard.receive() } while (echo != percent)
+                heard.receive()
+            }
+        }
+        try {
+            val before = set(0) ?: return
+            if (before == 0) return
+            val full = _state.value.full
+            if (full != null && full.maxVolume > 0) {
+                _state.update { it.copy(volume = full.volume.toFloat() / full.maxVolume) }
+                if (!full.isMuted) fullLink?.press(TvKey.Mute)
+                return
+            }
+            _state.update { it.copy(volume = before / 100f) }
+            val least = LEAST_VOLUMES.filter { it < before }.firstNotNullOfOrNull { percent -> set(percent)?.takeIf { it < before } }
+                ?: before.takeIf { it <= LEAST_VOLUMES.last() } ?: return
+            lowestVolumes[tv.id] = least / 100f
+            _state.update { it.copy(volume = least / 100f, lowestVolume = least / 100f) }
+        } finally {
+            if (heardVolumes === heard) heardVolumes = null
+        }
     }
 
     /** The buttons at the side of the phone. */
@@ -610,10 +664,12 @@ class TvControl internal constructor(
 
     fun toggleMute() {
         if (fullLink != null) return press(TvKey.Mute)
-        val volume = _state.value.volume ?: return
-        val id = _state.value.tv.id
-        if (volume > 0) beforeMute[id] = volume
-        setVolume(if (volume > 0) 0f else beforeMute[id] ?: SOME_VOLUME)
+        val state = _state.value
+        val volume = state.volume ?: return
+        if (!state.isSilent) {
+            beforeMute[tv.id] = volume
+            setVolume(0f)
+        } else setVolume(beforeMute[tv.id]?.takeIf { it > state.lowestVolume } ?: SOME_VOLUME)
     }
 
     /** @return whether the TV has listened, see [FullLink.speak] */
@@ -706,6 +762,9 @@ class TvControl internal constructor(
         /** One that's asleep has to wake up first. */
         const val TAKEN_MS = 25_000L
         const val VOLUME_STEP = 0.05f
+
+        /** In percent, the first step of a TV with 100 of them, 60, 30 or 25, and 15. */
+        val LEAST_VOLUMES = listOf(1, 2, 4, 7)
         const val MAX_APPS = 12
     }
 }

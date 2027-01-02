@@ -416,8 +416,6 @@ internal fun UprightVolume(state: TvControl.State, control: TvControl, modifier:
         MuteIcon(state, control)
     }
 
-private val TvControl.State.isSilent get() = isMuted || volume == 0f
-
 @Composable
 private fun VolumeSlider(state: TvControl.State, control: TvControl, modifier: Modifier) {
     var chosen by remember { mutableStateOf<Float?>(null) }
