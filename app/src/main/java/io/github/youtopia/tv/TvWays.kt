@@ -26,6 +26,9 @@ interface TvWays {
     suspend fun isOn(tv: Tv): Boolean
     suspend fun connect(tv: Tv): TvLink?
 
+    /** See [TvRemote.resume]. */
+    suspend fun resume(left: LeftSession): TvLink?
+
     /** See [FullRemote]. */
     suspend fun takesFull(address: InetAddress): Boolean
     suspend fun linkFull(address: InetAddress): FullRemote.Linking
@@ -53,6 +56,7 @@ class RealTvWays(private val finder: TvFinder, private val remote: TvRemote, pri
     override suspend fun link(code: String) = remote.link(code)
     override suspend fun isOn(tv: Tv) = remote.isOn(tv)
     override suspend fun connect(tv: Tv) = remote.connect(tv)
+    override suspend fun resume(left: LeftSession) = remote.resume(left)
     override suspend fun takesFull(address: InetAddress) = full.isThere(address)
     override suspend fun linkFull(address: InetAddress) = full.link(address)
     override suspend fun connectFull(address: InetAddress, fingerprint: String) = full.connect(address, fingerprint)

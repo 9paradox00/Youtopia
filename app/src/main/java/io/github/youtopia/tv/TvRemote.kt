@@ -55,6 +55,9 @@ class TvRemote(private val open: (url: String) -> HttpURLConnection, private val
         return TvSession(open, common = mapOf("name" to name, "loungeIdToken" to token, "device" to "REMOTE_CONTROL", "app" to "youtube-desktop", "VER" to "8", "v" to "2"), answer.text)
     }
 
+    /** Goes on with a connection that was [left], without the TV noticing. @return null if that's over */
+    suspend fun resume(left: LeftSession): TvSession? = TvSession(open, left).takeIf { it.isAlive() }
+
     /** It's only good for a while, so it's asked for each time. */
     private suspend fun token(tv: Tv): String? {
         val screens = post("$LOUNGE/pairing/get_lounge_token_batch", mapOf("screen_ids" to tv.id)).json().optJSONArray("screens")

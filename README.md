@@ -154,8 +154,10 @@ A tap on the TV's name opens a list, where another TV can be chosen. The pencil 
 tab goes with the last one.
 
 If another app is open on the TV, the remote leaves it there: the last video stays paused, and “Open” brings SmartTube back. Only
-the full remote knows which app is open. Without it, the phone only connects to SmartTube once you tap Play or “Open”: connecting
-alone would bring it to the front. If a video was on the screen and playing, the same tap pauses it.
+the full remote knows which app is open. Without it, the phone goes on with its last connection to SmartTube for a minute or so
+after the remote was left. Later than that it doesn't know what's on, and there's a refresh button in place of Play. It finds that
+out without pausing anything, but brings SmartTube to the front if something else is open, which is why the phone doesn't do it by
+itself.
 
 The full remote is linked once by a code the TV shows, and replaces the TV's own: it turns the TV on and off, moves through
 menus, opens apps, types, and turns the TV off by a timer. It takes Android TV or Google TV; Fire TV hasn't got it. The timer

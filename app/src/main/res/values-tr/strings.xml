@@ -371,6 +371,7 @@
     <string name="tv_connecting">Bağlanıyor…</string>
     <string name="tv_app_closed">%1$s TV’de açık değil</string>
     <string name="tv_not_connected">%1$s henüz bağlı değil</string>
+    <string name="tv_ask">TV\'de ne oynadığını öğren</string>
     <string name="tv_off">TV kapalı</string>
     <string name="tv_nothing_on">Hiçbir şey oynatılmıyor</string>
     <string name="tv_ad">Reklam oynuyor. YouTube izin verir vermez atlanacak.</string>

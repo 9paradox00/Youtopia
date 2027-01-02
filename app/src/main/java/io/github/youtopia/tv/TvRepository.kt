@@ -28,6 +28,23 @@ import kotlinx.serialization.json.Json
 data class LastVideo(val video: Video, val positionMs: Long, val durationMs: Long)
 
 /**
+ * A connection to a TV that was left open, and how it was there. What was on is the [KnownTv.last] one.
+ *
+ * @property state null if nothing was on
+ * @property atMs when that was, see [TvControl]
+ */
+@Serializable
+data class LeftLink(
+    val session: LeftSession,
+    val state: TvProgress.State?,
+    val atMs: Long,
+    val volume: Float?,
+    val isMuted: Boolean,
+    val hasPrevious: Boolean,
+    val hasNext: Boolean,
+)
+
+/**
  * A TV this phone knows.
  *
  * @property lounge where YouTube has it, see [Tv.id]. Null until it's been connected to.
@@ -37,6 +54,7 @@ data class LastVideo(val video: Video, val positionMs: Long, val durationMs: Lon
  * @property apps those that have been seen open there, the last one first
  * @property ownName what the user calls it, null for the [name] it has given itself
  * @property last what was on the last time it was known
+ * @property left what to go on with if nobody else can tell what the TV shows: connecting anew would have SmartTube come to the front
  */
 @Serializable
 data class KnownTv(
@@ -50,6 +68,7 @@ data class KnownTv(
     val apps: List<String> = emptyList(),
     val ownName: String? = null,
     val last: LastVideo? = null,
+    val left: LeftLink? = null,
 ) {
     /** What to call it on the screen. */
     val title: String get() = ownName ?: name

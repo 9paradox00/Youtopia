@@ -223,12 +223,18 @@ internal fun NowOnTv(state: TvControl.State, control: TvControl, onAlong: () -> 
                     !state.isOn -> stringResource(R.string.tv_off)
                     playing != null -> playing.video.title
                     state.connection == TvControl.Connection.Coming -> stringResource(R.string.tv_connecting)
-                    isAway -> stringResource(if (state.isWaiting) R.string.tv_not_connected else R.string.tv_app_closed, state.tv.appName)
+                    isAway -> stringResource(if (state.isUnknown) R.string.tv_not_connected else R.string.tv_app_closed, state.tv.appName)
                     else -> stringResource(R.string.tv_nothing_on)
                 },
                 maxLines = if (playing != null) 2 else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
             )
-            if (playing != null) TvTime(playing, control, state.isAppSeen, note = if (state.isAdOn) stringResource(R.string.tv_ad) else playing.video.channelName ?: playing.video.author)
+            if (playing != null) TvTime(playing, control, state.isAppSeen, note = when {
+                state.isAdOn -> stringResource(R.string.tv_ad)
+                // It may not be so there any more.
+                state.isUnknown -> stringResource(R.string.tv_not_connected, state.tv.appName)
+                state.isWaiting -> stringResource(R.string.tv_app_closed, state.tv.appName)
+                else -> playing.video.channelName ?: playing.video.author
+            })
         }
         if (state.isSending) SmallCassette()
         else if (isAway) GlassPill(control::openApp) { Text(stringResource(R.string.tv_open_app)) }
@@ -270,7 +276,8 @@ internal fun playerKeys(state: TvControl.State, control: TvControl): Pair<List<R
 }
 
 internal val TvControl.State.showsPause get() = playing?.progress?.state.let { it == TvProgress.State.Playing || it == TvProgress.State.Loading }
-internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null || isWaiting
+internal fun TvControl.askOrPlay() = if (state.value.isUnknown) ask() else playPause()
+internal val TvControl.State.canPlay get() = playing != null && isAppSeen || full != null || isWaiting || isNothingOpen && connection == TvControl.Connection.There
 
 /** Goes on by itself: the TV only tells of changes. */
 @Composable
@@ -372,7 +379,7 @@ internal fun Pad(state: TvControl.State, control: TvControl, onSheet: (RemoteShe
                 Way.Right -> control.seekBy(SEEK_MS)
             }
         },
-        onTap = { if (moves) control.press(TvKey.Select) else control.playPause() },
+        onTap = { if (moves) control.press(TvKey.Select) else control.askOrPlay() },
         modifier.heightIn(min = 120.dp),
     ) {
         val color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -371,6 +371,7 @@
     <string name="tv_connecting">Connexion…</string>
     <string name="tv_app_closed">%1$s n’est pas ouvert sur la télé</string>
     <string name="tv_not_connected">Pas encore connecté à %1$s</string>
+    <string name="tv_ask">Voir ce qui passe sur la TV</string>
     <string name="tv_off">La télé est éteinte</string>
     <string name="tv_nothing_on">Aucune lecture en cours</string>
     <string name="tv_ad">Une publicité est en cours. Elle sera passée dès que YouTube le permettra.</string>

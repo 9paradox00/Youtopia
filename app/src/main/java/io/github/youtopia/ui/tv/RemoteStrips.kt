@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -97,22 +99,23 @@ private fun RowScope.StripKey(key: RemoteKey) = Box(
     Icon(ImageVector.vectorResource(key.icon), stringResource(key.text), Modifier.size(26.dp), tint = color)
 }
 
-/** The one that's needed the most, in the colour of the app. */
+/** The one that's needed the most, in the colour of the app. While it isn't known what's on, it's to find that out. */
 @Composable
 private fun RowScope.PlayPill(state: TvControl.State, control: TvControl) {
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier.weight(1f).fillMaxHeight().padding(vertical = 5.dp).clip(CircleShape)
             .background(if (state.canPlay) colors.primary else colors.onSurface.copy(alpha = 0.08f))
-            .clickable(state.canPlay, role = Role.Button, onClick = control::playPause.felt(Touch.Key)),
+            .clickable(state.canPlay, role = Role.Button, onClick = { control.askOrPlay() }.felt(Touch.Key)),
         Alignment.Center,
     ) {
-        AnimatedContent(state.showsPause, label = "play") {
-            Icon(
-                ImageVector.vectorResource(if (it) Media3R.drawable.media3_icon_pause else Media3R.drawable.media3_icon_play),
-                stringResource(if (it) R.string.pause else R.string.play), Modifier.size(30.dp),
-                tint = if (state.canPlay) colors.onPrimary else colors.onSurface.copy(alpha = DISABLED),
-            )
+        AnimatedContent(state.showsPause.takeUnless { state.isUnknown }, label = "play") {
+            val (icon, text) = when (it) {
+                true -> ImageVector.vectorResource(Media3R.drawable.media3_icon_pause) to R.string.pause
+                false -> ImageVector.vectorResource(Media3R.drawable.media3_icon_play) to R.string.play
+                null -> Icons.Default.Refresh to R.string.tv_ask
+            }
+            Icon(icon, stringResource(text), Modifier.size(30.dp), tint = if (state.canPlay) colors.onPrimary else colors.onSurface.copy(alpha = DISABLED))
         }
     }
 }

@@ -371,6 +371,7 @@
     <string name="tv_connecting">Menghubungkan…</string>
     <string name="tv_app_closed">%1$s tidak terbuka di TV</string>
     <string name="tv_not_connected">Belum terhubung ke %1$s</string>
+    <string name="tv_ask">Cek yang sedang diputar di TV</string>
     <string name="tv_off">TV mati</string>
     <string name="tv_nothing_on">Tidak ada yang diputar</string>
     <string name="tv_ad">Iklan sedang diputar. Akan dilewati begitu YouTube mengizinkan.</string>

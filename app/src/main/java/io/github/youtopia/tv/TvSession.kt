@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import org.json.JSONArray
 
 /** What YouTube, or SmartTube, on a TV can be told while the phone is connected to it. All of it fails with an [IOException] once it isn't. */
@@ -47,22 +48,41 @@ interface TvLink {
     /** Only those that a remote control for YouTube has: the arrows, [TvKey.Select] and [TvKey.Back]. */
     suspend fun press(key: TvKey)
 
+    /** What to go on with it by, see [TvWays.resume]. */
+    val left: LeftSession
+
     /** The TV goes on playing. */
     suspend fun close()
 }
 
+/**
+ * A connection that was neither closed nor listened to any more. For some time YouTube goes on taking down what the TV tells.
+ *
+ * @property lastEvent the last one that was heard of
+ */
+@Serializable
+data class LeftSession(val id: String, val secondId: String, val lastEvent: Int, val requests: Int, val commands: Int, val common: Map<String, String>)
+
 /** See [TvRemote.connect]. @param first what the TV's been told of right away */
-class TvSession internal constructor(private val open: (url: String) -> HttpURLConnection, private val common: Map<String, String>, first: String) : TvLink {
-    private var sessionId = ""
-    private var secondId = ""
-    @Volatile private var lastEvent = 0
+class TvSession private constructor(private val open: (url: String) -> HttpURLConnection, private val common: Map<String, String>, first: String, before: LeftSession?) : TvLink {
+    internal constructor(open: (url: String) -> HttpURLConnection, common: Map<String, String>, first: String) : this(open, common, first, before = null)
+    internal constructor(open: (url: String) -> HttpURLConnection, before: LeftSession) : this(open, before.common, first = "", before)
+
+    private var sessionId = before?.id.orEmpty()
+    private var secondId = before?.secondId.orEmpty()
+    @Volatile private var lastEvent = before?.lastEvent ?: 0
     private val atFirst: List<TvEvent>
-    override var isTvThere = false
+    override var isTvThere = before != null
         private set
 
     /** The TV takes them in the order they're numbered in. */
     private val order = Mutex()
-    private var commands = 0
+    private var commands = before?.commands ?: 0
+
+    /** The first one was the connection's own. */
+    private var requests = before?.requests ?: 1
+
+    override val left get() = LeftSession(sessionId, secondId, lastEvent, requests, commands, common)
 
     init {
         val reader = TvEventReader(StringReader(first))
@@ -150,17 +170,24 @@ class TvSession internal constructor(private val open: (url: String) -> HttpURLC
 
     private fun seconds(ms: Long) = "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
 
+    /** Whether YouTube still knows of it. The TV isn't told anything. Fails if YouTube can't be reached. */
+    internal suspend fun isAlive(): Boolean = order.withLock {
+        val answer = runInterruptible(Dispatchers.IO) { open.post(bind(), mapOf("count" to "0")) }
+        if (answer.status in ENDED) return false
+        answer.check()
+        true
+    }
+
     /** Fails if YouTube can't be reached, or the TV is gone. */
     private suspend fun tell(command: String, vararg parameters: Pair<String, String>) = order.withLock {
-        val number = commands++
-        val fields = mapOf("count" to "1", "ofs" to number.toString(), "req0__sc" to command) + parameters.associate { (name, value) -> "req0_$name" to value }
-        runInterruptible(Dispatchers.IO) { open.post(bind(number), fields) }.check()
+        val fields = mapOf("count" to "1", "ofs" to (commands++).toString(), "req0__sc" to command) + parameters.associate { (name, value) -> "req0_$name" to value }
+        runInterruptible(Dispatchers.IO) { open.post(bind(), fields) }.check()
     }
 
     override suspend fun close(): Unit = order.withLock {
         try {
             val fields = mapOf("ui" to "", "TYPE" to "terminate", "clientDisconnectReason" to "MDX_SESSION_DISCONNECT_REASON_DISCONNECTED_BY_USER")
-            runInterruptible(Dispatchers.IO) { open.post(bind(commands++), fields) }
+            runInterruptible(Dispatchers.IO) { open.post(bind(), fields) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
@@ -169,8 +196,7 @@ class TvSession internal constructor(private val open: (url: String) -> HttpURLC
         Unit
     }
 
-    /** The first request was the connection's own. */
-    private fun bind(number: Int) = "${TvRemote.LOUNGE}/bc/bind?" + (address() + ("RID" to (number + 2).toString())).encoded()
+    private fun bind() = "${TvRemote.LOUNGE}/bc/bind?" + (address() + ("RID" to (++requests).toString())).encoded()
 
     private companion object {
         const val CONNECT_MS = 10_000
